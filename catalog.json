@@ -1,0 +1,16 @@
+{
+  "generated": "2026-12-04T20:31:48.1191201Z",
+  "apps": [
+    {
+      "id": "appshub",
+      "version": "0.1.11",
+      "tag": "v0.1.11",
+      "asset": "appshub-win-x64-0.1.11.zip",
+      "size": 11713888,
+      "sha256": "37920628538494e28a830c6c44215b1c09887f55a2eb81ab09b37c9badcd2745",
+      "prerelease": false,
+      "published": "2026-12-04T20:31:48.1148434Z",
+      "notes": "Apps Hub 0.1.11 for Windows.\r\n\r\n- Update checks no longer ask the GitHub API, so they no longer run into its per-address request limit. The Hub reads a small `catalog.json` that each release publishes, and falls back to the release feed and the release's own checksums if that file is unavailable.\r\n- When a check cannot go through, the Hub says so plainly: when it last checked, that nothing is wrong with the install, when it will try again, and a button to open the release page.\r\n- One update check per app repository instead of one per app, the first check is spread out by a few seconds after launch, and a failed check is not repeated for fifteen minutes.\r\n- The update download is about 11 MB.\r\n\r\nOne-time setup: this build is framework-dependent, so Windows needs the Windows App Runtime 2.7. The setup script installs it automatically when it is missing (about 120 MB, once).\r\n\r\nNot done yet: Windows builds of Project Archiver, Video Assets and Build Apps; Arabic RTL interface; code signing.\r\n"
+    }
+  ]
+}
