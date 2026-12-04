@@ -167,6 +167,8 @@ public static class InstallService
             };
             InstalledStore.Save(all);
 
+            PruneOldVersions(id, version, previousVersion);
+
             Log.Info($"Install: {id} {version} is now current, previous was '{previousVersion}'");
             return new InstallResult { Ok = true, Message = "Installed", Folder = target, ExePath = exe };
         }
@@ -179,6 +181,57 @@ public static class InstallService
         {
             Log.Error($"Install failed for {id} {version}", ex);
             return new InstallResult { Message = $"Install failed: {ex.Message}" };
+        }
+    }
+
+    /// <summary>
+    /// Keeps the version the pointer names and the one a rollback would go to, and deletes
+    /// every other version folder for this app. Runs inside the same elevated install, so
+    /// it costs no extra prompt, and it is best effort: a file still in use, or a folder
+    /// that will not go away, is logged and retried on the next install. Cleanup never
+    /// turns a good install into a failed one.
+    /// </summary>
+    private static void PruneOldVersions(string id, string keepVersion, string keepPrevious)
+    {
+        try
+        {
+            var root = AppRoot(id);
+            if (!Directory.Exists(root)) return;
+
+            var runningFolder = "";
+            var processPath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(processPath))
+            {
+                var directory = Path.GetDirectoryName(processPath);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    runningFolder = directory.TrimEnd(Path.DirectorySeparatorChar);
+                }
+            }
+
+            foreach (var folder in Directory.GetDirectories(root))
+            {
+                var name = Path.GetFileName(folder);
+                if (string.Equals(name, keepVersion, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.IsNullOrEmpty(keepPrevious) &&
+                    string.Equals(name, keepPrevious, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.IsNullOrEmpty(runningFolder) &&
+                    string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar), runningFolder, StringComparison.OrdinalIgnoreCase)) continue;
+
+                try
+                {
+                    Directory.Delete(folder, true);
+                    Log.Info($"Install: removed the old version folder {folder}");
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Install: {folder} could not be removed yet, next install will retry: {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Install: old version cleanup was skipped: {ex.Message}");
         }
     }
 

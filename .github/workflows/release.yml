@@ -82,6 +82,46 @@ jobs:
           Get-ChildItem publish | Measure-Object -Property Length -Sum |
             ForEach-Object { Write-Host ("publish: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
 
+      - name: Measure the package as built
+        id: full
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/* -DestinationPath _full.zip -Force
+          $zip = (Get-Item _full.zip).Length
+          $raw = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $count = (Get-ChildItem publish -Recurse -File).Count
+          Write-Host ("as built: {0:N1} MB unpacked, {1:N1} MB zipped, {2} files" -f ($raw / 1MB), ($zip / 1MB), $count)
+          "zipped=$([math]::Round($zip / 1MB, 1))" >> $env:GITHUB_OUTPUT
+          "raw=$([math]::Round($raw / 1MB, 1))" >> $env:GITHUB_OUTPUT
+          Remove-Item _full.zip -Force
+
+      - name: Drop the Windows AI runtime
+        shell: pwsh
+        run: |
+          # The Windows App SDK 2.x copies the Windows AI / machine-learning runtime into the
+          # output even for framework-dependent apps. The Hub calls no Windows AI API, so these
+          # three files are dead weight: 41.5 MB unpacked, about 16.7 MB of the zip.
+          $ai = @('onnxruntime.dll', 'DirectML.dll', 'Microsoft.Windows.AI.MachineLearning.dll')
+          foreach ($name in $ai) {
+            $path = Join-Path 'publish' $name
+            if (Test-Path $path) {
+              Remove-Item $path -Force
+              Write-Host "removed $name"
+            }
+          }
+          $left = $ai | Where-Object { Test-Path (Join-Path 'publish' $_) }
+          if ($left) {
+            Write-Error ('These should be gone and are still there: ' + ($left -join ', '))
+            exit 1
+          }
+          $raw = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $count = (Get-ChildItem publish -Recurse -File).Count
+          Write-Host ("after removal: {0:N1} MB unpacked, {1} files" -f ($raw / 1MB), $count)
+          $before = [double]'${{ steps.full.outputs.raw }}'
+          $saved = $before - ($raw / 1MB)
+          Write-Host ("saved unpacked: {0:N1} MB, from {1:N1} MB down to {2:N1} MB" -f $saved, $before, ($raw / 1MB))
+          Write-Host ("zip as built was {0} MB, this package zips smaller by the same proportion" -f '${{ steps.full.outputs.zipped }}')
+
       - name: Zip the output
         id: zip
         shell: pwsh

@@ -13,7 +13,7 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         Load();
-        VersionText.Text = "AppsHub 0.1.9 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub 0.1.10 (M1 preview) · data folder: " + Log.DataDirectory;
     }
 
     private void Load()

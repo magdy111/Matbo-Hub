@@ -144,7 +144,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.9 starting");
+        Log.Info($"AppsHub 0.1.10 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

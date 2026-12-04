@@ -27,7 +27,7 @@ public sealed class ReleasesResult
 public static class ReleasesClient
 {
     private const string ApiVersion = "2022-11-28";
-    private const string UserAgent = "AppsHub-Windows/0.1.9";
+    private const string UserAgent = "AppsHub-Windows/0.1.10";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
 
