@@ -53,6 +53,9 @@ Name: "{userprograms}\Apps Hub"; Filename: "{app}\AppsHub.exe"; WorkingDir: "{ap
 ; a brace inside a [Run] parameter would be read as the start of an Inno constant.
 Filename: "curl.exe"; Parameters: "-fsSL --retry 2 -o ""{tmp}\WindowsAppRuntimeInstall-x64.exe"" ""https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe"""; StatusMsg: "Downloading the Windows App Runtime (about 120 MB, one time)..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
 Filename: "{tmp}\WindowsAppRuntimeInstall-x64.exe"; Parameters: "--quiet"; StatusMsg: "Installing the Windows App Runtime..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
+; Registering the helper here is what makes the first update quiet: the setup is already
+; elevated, so the task is created with no extra prompt, and Settings can put it back later.
+Filename: "{app}\AppsHub.exe"; Parameters: "--helper-register --quiet"; StatusMsg: "Setting up quiet updates..."; Flags: runhidden waituntilterminated
 Filename: "{app}\AppsHub.exe"; Description: "Start Apps Hub"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]

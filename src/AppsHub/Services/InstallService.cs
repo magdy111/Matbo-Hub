@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using AppsHub.Models;
 
 namespace AppsHub.Services;
@@ -115,11 +116,48 @@ public static class InstallService
     }
 
     /// <summary>
-    /// Elevated side: runs in the elevated instance of the same exe, with no window.
-    /// It re-checks the hash itself, because the file passed on the command line has
-    /// been sitting in a temp folder the unelevated process could also write to.
+    /// One permission prompt for the machine, then never again: the helper does the install
+    /// when it is registered and answering, and this falls back to a prompt when it is not.
+    /// A refusal from the helper is an answer, not a reason to ask Windows the same question.
     /// </summary>
+    public static async Task<InstallResult> RequestInstallAsync(string id, string version, string zipPath, string sha256)
+    {
+        var viaHelper = await HelperClient.InstallAsync(id, version, zipPath, sha256);
+        if (viaHelper is not null)
+        {
+            Log.Info($"Install: the helper answered ok={viaHelper.Ok} {viaHelper.Message}");
+            return viaHelper;
+        }
+
+        // Registered but not running happens after an idle exit or a reboot before logon.
+        // Asking the task to start it costs nothing and saves the prompt.
+        if (HelperTask.IsRegistered(out _) && HelperTask.Start(out var started))
+        {
+            Log.Info($"Install: asked the task to start the helper ({started})");
+            await Task.Delay(1500);
+
+            viaHelper = await HelperClient.InstallAsync(id, version, zipPath, sha256);
+            if (viaHelper is not null)
+            {
+                Log.Info($"Install: the helper answered after a start, ok={viaHelper.Ok}");
+                return viaHelper;
+            }
+        }
+
+        Log.Info("Install: the helper is not answering, asking Windows for permission instead");
+        return await Task.Run(() => RequestInstall(id, version, zipPath, sha256));
+    }
+
+    /// <summary>The permission-prompt path: the same work, run from an elevated copy of this exe.</summary>
     public static InstallResult ExecuteElevated(string id, string version, string zipPath, string expectedSha)
+        => ExecuteCore(id, version, zipPath, expectedSha);
+
+    /// <summary>
+    /// The work itself, shared by the elevated copy and the helper. It re-checks the hash,
+    /// because the file passed in has been sitting in a folder the unelevated process could
+    /// also write to.
+    /// </summary>
+    public static InstallResult ExecuteCore(string id, string version, string zipPath, string expectedSha)
     {
         try
         {

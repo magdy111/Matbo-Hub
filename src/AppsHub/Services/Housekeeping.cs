@@ -16,7 +16,14 @@ public static class Housekeeping
             var running = InstallService.RunningVersion(appId);
             if (!string.IsNullOrEmpty(running))
             {
-                InstallService.PruneOtherVersions(appId, running, HealthWatch.PreviousVersionFor(appId));
+                var pending = HealthWatch.PreviousVersionFor(appId);
+
+                // Pruning under Program Files needs administrator rights. The helper has
+                // them; without it the local attempt fails quietly, as it always did.
+                if (!HelperClient.TryPrune(appId, running, pending))
+                {
+                    InstallService.PruneOtherVersions(appId, running, pending);
+                }
             }
         }
         catch (Exception ex)

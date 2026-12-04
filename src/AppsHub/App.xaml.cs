@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AppsHub.Services;
@@ -48,6 +49,11 @@ public partial class App : Application
     {
         try
         {
+            if (TryRunHelperModes())
+            {
+                return;
+            }
+
             if (TryRunElevatedInstall())
             {
                 return;
@@ -269,6 +275,41 @@ public partial class App : Application
     /// does the work with no window, writes a small result file, and exits. Nothing else
     /// in the app runs in that mode.
     /// </summary>
+    /// <summary>
+    /// Two ways of running with no window at all: as the elevated helper, and as the one-time
+    /// registration the setup exe calls so the first update never shows a prompt.
+    /// </summary>
+    private static bool TryRunHelperModes()
+    {
+        var args = Environment.GetCommandLineArgs();
+
+        if (args.Any(a => a.Equals("--helper-serve", StringComparison.OrdinalIgnoreCase)))
+        {
+            Log.Info("Helper: running as the elevated helper");
+            var code = HelperServer.Run(idleMinutes: 360);
+            Environment.Exit(code);
+            return true;
+        }
+
+        if (args.Any(a => a.Equals("--helper-register", StringComparison.OrdinalIgnoreCase)))
+        {
+            var exe = Environment.ProcessPath ?? "";
+            var ok = HelperTask.Register(exe, out var message);
+            Log.Info($"Helper register: ok={ok} {message}");
+
+            if (ok)
+            {
+                HelperTask.Start(out var started);
+                Log.Info($"Helper register: start {started}");
+            }
+
+            Environment.Exit(ok ? 0 : 1);
+            return true;
+        }
+
+        return false;
+    }
+
     private static bool TryRunElevatedInstall()
     {
         var args = Environment.GetCommandLineArgs();
@@ -301,13 +342,29 @@ public partial class App : Application
 
         InstallService.WriteResultFile(result);
         Log.Info($"Elevated install finished: ok={result.Ok} {result.Message}");
+
+        // This copy is already elevated, so registering the helper here costs nothing and
+        // means the update after this one does not ask for permission at all.
+        if (result.Ok && string.Equals(id, "appshub", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrEmpty(result.ExePath))
+        {
+            var registered = HelperTask.Register(result.ExePath, out var message);
+            Log.Info($"Elevated install: helper registration ok={registered} {message}");
+
+            if (registered)
+            {
+                HelperTask.Start(out var started);
+                Log.Info($"Elevated install: helper start {started}");
+            }
+        }
+
         Environment.Exit(result.Ok ? 0 : 1);
         return true;
     }
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.16 starting");
+        Log.Info($"AppsHub 0.1.16.1 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

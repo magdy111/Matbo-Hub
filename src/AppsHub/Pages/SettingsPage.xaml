@@ -28,6 +28,17 @@
                 <NumberBox x:Name="IntervalBox" Minimum="1" Maximum="24" SpinButtonPlacementMode="Compact" MinWidth="160" />
             </StackPanel>
 
+            <StackPanel Spacing="6">
+                <TextBlock Text="Elevated helper" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="HelperText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
+                           TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Button Content="Put it back" Click="RepairHelper_Click" />
+                    <Button Content="Check again" Click="RefreshHelper_Click" />
+                </StackPanel>
+                <InfoBar x:Name="HelperBar" IsOpen="False" IsClosable="True" Severity="Informational" />
+            </StackPanel>
+
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
                 <Button Content="Check now" Click="Check_Click" />

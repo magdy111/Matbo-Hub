@@ -177,7 +177,7 @@ public sealed partial class AppDetailPage : Page
         }
 
         ProgressText.Text = "Checksum matched. Asking Windows for permission to write Program Files...";
-        var install = await Task.Run(() => InstallService.RequestInstall(_entry.Id, _release.Version, download.FilePath!, download.Sha256));
+        var install = await InstallService.RequestInstallAsync(_entry.Id, _release.Version, download.FilePath!, download.Sha256);
         SetBusy(false, "");
 
         if (install.Cancelled)

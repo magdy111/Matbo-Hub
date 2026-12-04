@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading.Tasks;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -13,7 +14,68 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         Load();
-        VersionText.Text = "AppsHub 0.1.16 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub 0.1.16.1 (M1 preview) · data folder: " + Log.DataDirectory;
+        LoadHelperState();
+    }
+
+    /// <summary>
+    /// Whether updates can install without a permission prompt, said plainly, with the one
+    /// button that fixes it when they cannot.
+    /// </summary>
+    private async void LoadHelperState()
+    {
+        // Asking the helper takes a moment when it is registered but not running; the page
+        // should not wait on that.
+        var state = await Task.Run(() => HelperTask.Query());
+
+        if (state.Registered && state.Running)
+        {
+            HelperText.Text = "Registered and running. Updates install without a permission prompt.";
+        }
+        else if (state.Registered)
+        {
+            HelperText.Text = "Registered, but not running right now. It starts with Windows; an update " +
+                              "in this session may still ask for permission once.";
+        }
+        else
+        {
+            HelperText.Text = "Not registered. Every update asks Windows for permission once. " +
+                              "Put it back and it stops asking.";
+        }
+
+        if (!string.IsNullOrEmpty(state.TaskExe))
+        {
+            HelperText.Text += "\nTask runs: " + state.TaskExe;
+        }
+
+        if (!state.KeyPresent)
+        {
+            HelperText.Text += "\nNo key file yet; one is made the first time the Hub asks the helper for something.";
+        }
+    }
+
+    private async void RepairHelper_Click(object sender, RoutedEventArgs e)
+    {
+        HelperBar.IsOpen = true;
+        HelperBar.Severity = InfoBarSeverity.Informational;
+        HelperBar.Title = "Setting up the helper";
+        HelperBar.Message = "Answering the Windows permission prompt if it appears...";
+
+        var worked = await Task.Run(() =>
+        {
+            var ok = HelperTask.RequestRegistration(out var text);
+            return (Ok: ok, Message: text);
+        });
+
+        HelperBar.Severity = worked.Ok ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
+        HelperBar.Title = worked.Ok ? "Helper registered" : "The helper was not registered";
+        HelperBar.Message = worked.Message;
+        LoadHelperState();
+    }
+
+    private void RefreshHelper_Click(object sender, RoutedEventArgs e)
+    {
+        LoadHelperState();
     }
 
     private void Load()
