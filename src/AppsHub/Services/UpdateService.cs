@@ -218,6 +218,11 @@ public sealed class UpdateService
                 row.Status = $"Up to date, {installedVersion}";
             }
 
+            if (row.HasUpdate)
+            {
+                row.Notes = (release.Notes ?? "").Trim();
+            }
+
             _rows.Add(row);
         }
 

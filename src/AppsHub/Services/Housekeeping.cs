@@ -16,7 +16,7 @@ public static class Housekeeping
             var running = InstallService.RunningVersion(appId);
             if (!string.IsNullOrEmpty(running))
             {
-                InstallService.PruneOtherVersions(appId, running);
+                InstallService.PruneOtherVersions(appId, running, HealthWatch.PreviousVersionFor(appId));
             }
         }
         catch (Exception ex)
@@ -25,6 +25,40 @@ public static class Housekeeping
         }
 
         CleanTemp();
+        CleanDownloads();
+    }
+
+    /// <summary>
+    /// Downloads live in the profile now so they can resume, which means they are no longer
+    /// cleared by Windows. Anything untouched for three days is stale: long enough that a
+    /// download someone means to finish is safe, short enough that the folder does not grow.
+    /// </summary>
+    private static void CleanDownloads()
+    {
+        try
+        {
+            var root = Path.Combine(Log.DataDirectory, "downloads");
+            if (!Directory.Exists(root)) return;
+
+            var cutoff = DateTime.UtcNow.AddDays(-3);
+            foreach (var folder in Directory.GetDirectories(root))
+            {
+                try
+                {
+                    if (Directory.GetLastWriteTimeUtc(folder) > cutoff) continue;
+                    Directory.Delete(folder, true);
+                    Log.Info($"Housekeeping: removed the stale download folder {folder}");
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Housekeeping: {folder} could not be removed: {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Housekeeping: download cleanup skipped: {ex.Message}");
+        }
     }
 
     /// <summary>

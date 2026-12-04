@@ -68,6 +68,9 @@
                             <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Text="{x:Bind Status}" Style="{StaticResource CaptionTextBlockStyle}"
                                        Opacity="0.75" />
+                            <TextBlock Text="{x:Bind Notes}" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Opacity="0.6" TextWrapping="Wrap" MaxLines="6"
+                                       Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                         </StackPanel>
                         <ProgressBar Grid.Column="1" Width="120" Value="0" Minimum="0" Maximum="100"
                                      VerticalAlignment="Center" Opacity="0.25" />

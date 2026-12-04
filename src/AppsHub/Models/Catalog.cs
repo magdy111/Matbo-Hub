@@ -40,4 +40,7 @@ public sealed class AppRow
     public string AvailableVersion { get; set; } = "";
     public string Status { get; set; } = "";
     public bool HasUpdate { get; set; }
+
+    /// <summary>What the release says changed, shown before an update is taken.</summary>
+    public string Notes { get; set; } = "";
 }

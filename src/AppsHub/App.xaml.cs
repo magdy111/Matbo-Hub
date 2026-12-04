@@ -55,6 +55,11 @@ public partial class App : Application
 
             LogStartupInfo();
 
+            // Before the single-instance wait, not after: the copy that started this one is
+            // holding the mutex and waiting for this line. Confirming later would leave both
+            // copies waiting on each other and roll back a perfectly good update.
+            HealthWatch.ConfirmStarted("appshub", InstallService.RunningVersion("appshub"));
+
             if (!TakeSingleInstance())
             {
                 Log.Info("OnLaunched: another copy of the Hub is already running, this one exits");
@@ -148,21 +153,72 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Starts the newly installed copy and lets the caller close this one. Deliberately
-    /// unelevated with UseShellExecute off: the install ran elevated, but the window the
-    /// person uses must not be an administrator window. False means nothing started, and
-    /// the caller keeps the current window alive and says so.
+    /// Starts the newly installed copy, waits for it to say it came up, and either steps
+    /// aside or puts this version back. Deliberately unelevated with UseShellExecute off:
+    /// the install ran elevated, but the window the person uses must not be an
+    /// administrator window. A null result means the new copy started and this one is
+    /// closing; anything else is the one line to show when it did not.
     /// </summary>
-    public static bool TryRelaunch(string? exePath)
+    public static async Task<string?> RelaunchAndWatchAsync(
+        string? exePath,
+        string id,
+        string newVersion,
+        string previousVersion)
+    {
+        if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+        {
+            Log.Warn($"Relaunch: there is no exe at '{exePath}'");
+            return $"The new version is not on disk, so nothing was started. You are still on {previousVersion}.";
+        }
+
+        // Written before the new copy starts, so a copy that confirms itself instantly is
+        // still seen as confirmed.
+        HealthWatch.Write(id, newVersion, previousVersion);
+
+        using var process = StartNewCopy(exePath);
+        if (process is null)
+        {
+            HealthWatch.Clear();
+            return $"Windows would not start {newVersion}. You are still on {previousVersion}.";
+        }
+
+        // Out of sight but alive: the tray stays, the window goes, so the person sees one
+        // Hub at a time instead of two windows during the hand-off.
+        Main?.HideForUpdate();
+
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(500);
+
+            if (HealthWatch.Read() is null)
+            {
+                Log.Info($"Relaunch: {newVersion} confirmed it started, closing {previousVersion}");
+                Shutdown();
+                return null;
+            }
+
+            if (process.HasExited)
+            {
+                Log.Warn($"Relaunch: {newVersion} exited with code {process.ExitCode} before confirming");
+                break;
+            }
+        }
+
+        // The new copy never confirmed. Stay on this one and say so in one line.
+        HealthWatch.Clear();
+        InstallService.SetPointer(id, previousVersion);
+        ShortcutService.PointAt(Environment.ProcessPath);
+        Main?.ShowAfterFailedUpdate();
+
+        Log.Warn($"Relaunch: {newVersion} did not start, staying on {previousVersion}");
+        return $"{newVersion} did not start. You are still on {previousVersion}.";
+    }
+
+    private static Process? StartNewCopy(string exePath)
     {
         try
         {
-            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
-            {
-                Log.Warn($"Relaunch: there is no exe at '{exePath}'");
-                return false;
-            }
-
             var startInfo = new ProcessStartInfo
             {
                 FileName = exePath,
@@ -171,20 +227,20 @@ public partial class App : Application
                 WorkingDirectory = Path.GetDirectoryName(exePath) ?? ""
             };
 
-            using var process = Process.Start(startInfo);
+            var process = Process.Start(startInfo);
             if (process is null)
             {
                 Log.Warn("Relaunch: Windows did not start the new copy");
-                return false;
+                return null;
             }
 
-            Log.Info($"Relaunch: started {exePath} (pid {process.Id}), this copy is closing");
-            return true;
+            Log.Info($"Relaunch: started {exePath} (pid {process.Id})");
+            return process;
         }
         catch (Exception ex)
         {
             Log.Warn($"Relaunch: the new copy did not start ({ex.Message})");
-            return false;
+            return null;
         }
     }
 
@@ -251,7 +307,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.15 starting");
+        Log.Info($"AppsHub 0.1.16 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

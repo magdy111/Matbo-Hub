@@ -176,7 +176,11 @@ public static class InstallService
             InstalledStore.Save(all);
 
             ArchiveZip(id, version, zipPath);
-            PruneOtherVersions(id, version);
+
+            // The new copy has to prove it started before the previous folder is allowed to
+            // go, so a version that dies on launch can be put back without a download.
+            HealthWatch.Write(id, version, previousVersion);
+            PruneOtherVersions(id, version, previousVersion);
 
             Log.Info($"Install: {id} {version} is now current, previous was '{previousVersion}'");
             return new InstallResult { Ok = true, Message = "Installed", Folder = target, ExePath = exe };
@@ -260,7 +264,7 @@ public static class InstallService
     /// inside the elevated install, where writing to Program Files is already permitted,
     /// and again at start-up, where the delete usually lacks the rights and simply logs.
     /// </summary>
-    public static void PruneOtherVersions(string id, string keepVersion)
+    public static void PruneOtherVersions(string id, string keepVersion, string keepWhilePending = "")
     {
         try
         {
@@ -292,6 +296,12 @@ public static class InstallService
                 if (!IsVersionName(name)) continue;
                 if (string.Equals(name, keepVersion, StringComparison.OrdinalIgnoreCase)) continue;
                 if (string.Equals(name, ArchiveName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.IsNullOrEmpty(keepWhilePending) &&
+                    string.Equals(name, keepWhilePending, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Info($"Install: {folder} stays until the new version confirms it started");
+                    continue;
+                }
 
                 var isRunning = string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar), runningFolder, StringComparison.OrdinalIgnoreCase);
 
@@ -413,6 +423,37 @@ public static class InstallService
         catch (Exception ex)
         {
             Log.Info($"Install: the archive cap was skipped ({ex.Message})");
+        }
+    }
+
+    /// <summary>Points the record at a version that is already on disk. No elevation needed.</summary>
+    public static bool SetPointer(string id, string version)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(version)) return false;
+
+            Directory.CreateDirectory(PointerFolder);
+            File.WriteAllText(PointerFile(id), version);
+
+            var all = InstalledStore.Load();
+            if (all.TryGetValue(id, out var state))
+            {
+                var exe = FindExe(VersionFolder(id, version), id);
+                state.Version = version;
+                if (exe is not null) state.Path = exe;
+                state.InstalledAt = DateTimeOffset.Now;
+                all[id] = state;
+                InstalledStore.Save(all);
+            }
+
+            Log.Info($"Install: pointer for {id} set back to {version}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Install: the pointer could not be set to {version} ({ex.Message})");
+            return false;
         }
     }
 

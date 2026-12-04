@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AppsHub.Models;
@@ -20,20 +22,20 @@ public sealed class DownloadResult
 }
 
 /// <summary>
-/// Downloads a release asset and refuses to hand it back unless its SHA-256 and its
-/// byte size match what the release published. No checksum means no install.
+/// Downloads a release asset and refuses to hand it back unless its SHA-256 and its byte
+/// size match what the release published. No checksum means no install.
 ///
-/// The file comes down in parallel ranged parts when the server supports ranges,
-/// because one stream is slow on a poor connection. Everything about that is best
-/// effort: if ranges are not offered, or any part fails, or the assembled file does
-/// not verify, the whole download is redone as a single stream. A download must never
-/// fail because of the fast path.
+/// Two things make it survive a poor connection. The file comes down in parallel ranged
+/// parts when the server supports ranges, and every part is kept on disk with its byte
+/// offsets in a small state file, so a download that stops resumes where it stopped
+/// instead of starting over. Both are best effort: no range support, a part that fails,
+/// or a hash that does not match all fall back to a plain single stream.
 /// </summary>
 public static class DownloadService
 {
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private static readonly JsonSerializerOptions StateOptions = new() { WriteIndented = true };
 
-    // Below this, splitting costs more than it saves.
     private const long ParallelThreshold = 4 * 1024 * 1024;
     private const int MaxParts = 8;
     private const long PartSize = 2 * 1024 * 1024;
@@ -47,14 +49,31 @@ public static class DownloadService
     {
         Directory.CreateDirectory(tempDir);
         var file = Path.Combine(tempDir, asset.Name);
-        if (File.Exists(file)) File.Delete(file);
+        var statePath = file + ".state.json";
 
         try
         {
-            var parallel = false;
+            // The checksum comes first now, because the resume state is keyed on it: a
+            // partial download of a different build must never be continued.
+            var expected = NormalizeDigest(asset.Digest);
+            if (string.IsNullOrEmpty(expected))
+            {
+                expected = await FetchChecksumAsync(release, asset.Name, token);
+            }
+
+            if (string.IsNullOrEmpty(expected))
+            {
+                return new DownloadResult { Message = "This release publishes no checksum, so it will not be installed" };
+            }
+
+            var state = LoadState(statePath, asset, expected);
+
+            var ranged = false;
+            long total = 0;
             try
             {
-                parallel = await TryParallelAsync(asset, file, progress, token);
+                total = await ProbeTotalAsync(asset.DownloadUrl, token);
+                ranged = total > 0 && (asset.Size <= 0 || asset.Size == total);
             }
             catch (OperationCanceledException)
             {
@@ -62,12 +81,20 @@ public static class DownloadService
             }
             catch (Exception ex)
             {
-                Log.Info($"Download: the parallel attempt for {asset.Name} stopped ({ex.Message}), using one stream");
-                parallel = false;
+                Log.Info($"Download: no range support for {asset.Name} ({ex.Message}), using one stream");
+                ranged = false;
             }
 
-            if (!parallel)
+            var completed = false;
+            if (ranged)
             {
+                completed = await DownloadPartsAsync(asset, file, state, statePath, total, progress, token);
+            }
+
+            if (!completed)
+            {
+                Log.Info($"Download: {asset.Name} is going down as a single stream");
+                CleanParts(file, statePath);
                 TryDelete(file);
                 var single = await DownloadSingleAsync(asset, file, progress, token);
                 if (!single)
@@ -80,32 +107,21 @@ public static class DownloadService
             if (asset.Size > 0 && actualSize != asset.Size)
             {
                 TryDelete(file);
+                CleanParts(file, statePath);
                 return new DownloadResult { Message = $"Size mismatch: the release says {asset.Size} bytes, the file is {actualSize}" };
             }
 
             var sha = await ComputeSha256Async(file, token);
-            var expected = NormalizeDigest(asset.Digest);
-
-            if (string.IsNullOrEmpty(expected))
-            {
-                expected = await FetchChecksumAsync(release, asset.Name, token);
-            }
-
-            if (string.IsNullOrEmpty(expected))
-            {
-                TryDelete(file);
-                return new DownloadResult { Message = "This release publishes no checksum, so it will not be installed" };
-            }
-
             if (!string.Equals(expected, sha, StringComparison.OrdinalIgnoreCase))
             {
                 Log.Warn($"Download: hash mismatch for {asset.Name}: expected {expected}, got {sha}");
 
-                if (parallel)
+                if (ranged)
                 {
-                    // The parts may have been assembled in a way we got wrong. One plain
-                    // attempt before telling the person the file is bad.
+                    // The parts may have been joined wrongly. One plain attempt before
+                    // telling the person the file is bad.
                     Log.Info($"Download: retrying {asset.Name} as one stream after a mismatch");
+                    CleanParts(file, statePath);
                     TryDelete(file);
                     if (await DownloadSingleAsync(asset, file, progress, token))
                     {
@@ -119,11 +135,225 @@ public static class DownloadService
                 }
 
                 TryDelete(file);
+                CleanParts(file, statePath);
                 return new DownloadResult { Message = $"Checksum mismatch: expected {expected}, got {sha}" };
             }
 
+            CleanParts(file, statePath);
             Log.Info($"Download: {asset.Name} verified, sha256 {sha}");
             return new DownloadResult { Ok = true, Sha256 = sha, FilePath = file };
+        }
+        catch (OperationCanceledException)
+        {
+            // A cancelled download keeps its parts on purpose, so the next attempt resumes.
+            Log.Info($"Download: {asset.Name} was cancelled, its parts stay for the next try");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Download failed for {asset.Name}", ex);
+            return new DownloadResult { Message = $"Download failed: {ex.Message}" };
+        }
+    }
+
+    // ---- resume state ------------------------------------------------------------------
+
+    private sealed class PartState
+    {
+        public long Start { get; set; }
+        public long End { get; set; }
+    }
+
+    private sealed class DownloadState
+    {
+        public string Asset { get; set; } = "";
+        public long Size { get; set; }
+        public string Sha256 { get; set; } = "";
+        public List<PartState> Parts { get; set; } = new();
+    }
+
+    private static string PartPath(string file, int index) => file + ".part" + index;
+
+    /// <summary>
+    /// Returns the state to continue from. A state that does not belong to this exact
+    /// asset and checksum is thrown away, parts included, so a resumed download can never
+    /// stitch two different builds together.
+    /// </summary>
+    private static DownloadState LoadState(string statePath, ReleaseAsset asset, string expected)
+    {
+        try
+        {
+            if (File.Exists(statePath))
+            {
+                var json = File.ReadAllText(statePath);
+                var saved = JsonSerializer.Deserialize<DownloadState>(json, StateOptions);
+                var sameAsset = saved is not null
+                    && string.Equals(saved.Asset, asset.Name, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(saved.Sha256, expected, StringComparison.OrdinalIgnoreCase)
+                    && (asset.Size <= 0 || saved.Size == asset.Size);
+
+                if (sameAsset && saved!.Parts.Count > 0)
+                {
+                    var bytes = 0L;
+                    for (var index = 0; index < saved.Parts.Count; index++)
+                    {
+                        var part = saved.Parts[index];
+                        var path = PartPath(Path.Combine(Path.GetDirectoryName(statePath) ?? "", asset.Name), index);
+                        if (File.Exists(path))
+                        {
+                            var length = new FileInfo(path).Length;
+                            var wanted = part.End - part.Start + 1;
+                            bytes += Math.Min(length, wanted);
+                        }
+                    }
+
+                    Log.Info($"Download: resuming {asset.Name} at {bytes} bytes from a previous attempt");
+                    return saved;
+                }
+
+                Log.Info($"Download: the saved state for {asset.Name} does not match this build, starting clean");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Download: the saved state could not be read ({ex.Message}), starting clean");
+        }
+
+        return new DownloadState { Asset = asset.Name, Size = asset.Size, Sha256 = expected };
+    }
+
+    private static void SaveState(string statePath, DownloadState state)
+    {
+        try
+        {
+            File.WriteAllText(statePath, JsonSerializer.Serialize(state, StateOptions));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Download: the resume state could not be saved ({ex.Message})");
+        }
+    }
+
+    private static void CleanParts(string file, string statePath)
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(file) ?? "";
+            var name = Path.GetFileName(file);
+            if (Directory.Exists(folder))
+            {
+                foreach (var stale in Directory.GetFiles(folder, name + ".part*"))
+                {
+                    TryDelete(stale);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Download: the part files could not be cleaned up ({ex.Message})");
+        }
+
+        TryDelete(statePath);
+    }
+
+    // ---- ranged download with resume ----------------------------------------------------
+
+    private static async Task<bool> DownloadPartsAsync(
+        ReleaseAsset asset,
+        string file,
+        DownloadState state,
+        string statePath,
+        long total,
+        IProgress<double>? progress,
+        CancellationToken token)
+    {
+        try
+        {
+            if (state.Parts.Count == 0)
+            {
+                var parts = (int)Math.Clamp(total / PartSize, 1, MaxParts);
+                if (total < ParallelThreshold) parts = 1;
+
+                var chunk = (total + parts - 1) / parts;
+                for (var index = 0; index < parts; index++)
+                {
+                    var start = index * chunk;
+                    if (start >= total) break;
+                    state.Parts.Add(new PartState { Start = start, End = Math.Min(total - 1, start + chunk - 1) });
+                }
+
+                SaveState(statePath, state);
+            }
+
+            var alreadyHave = 0L;
+            for (var index = 0; index < state.Parts.Count; index++)
+            {
+                var path = PartPath(file, index);
+                if (!File.Exists(path)) continue;
+                var wanted = state.Parts[index].End - state.Parts[index].Start + 1;
+                alreadyHave += Math.Min(new FileInfo(path).Length, wanted);
+            }
+
+            var counter = new ProgressCounter(total, progress, alreadyHave);
+            var tasks = new List<Task>();
+
+            for (var index = 0; index < state.Parts.Count; index++)
+            {
+                var part = state.Parts[index];
+                var path = PartPath(file, index);
+                var wanted = part.End - part.Start + 1;
+
+                var have = File.Exists(path) ? new FileInfo(path).Length : 0;
+                if (have > wanted)
+                {
+                    TryDelete(path);
+                    have = 0;
+                }
+
+                if (have == wanted) continue;
+
+                var from = part.Start + have;
+                var to = part.End;
+                tasks.Add(Task.Run(() => DownloadPartAsync(asset.DownloadUrl, path, from, to, counter, token), token));
+            }
+
+            if (tasks.Count == 0)
+            {
+                Log.Info($"Download: every part of {asset.Name} was already on disk");
+            }
+            else
+            {
+                await Task.WhenAll(tasks);
+                SaveState(statePath, state);
+            }
+
+            // Join the parts, in order, into the real file.
+            using (var output = File.Create(file))
+            {
+                for (var index = 0; index < state.Parts.Count; index++)
+                {
+                    var path = PartPath(file, index);
+                    if (!File.Exists(path))
+                    {
+                        Log.Info($"Download: part {index} of {asset.Name} is missing, starting over");
+                        return false;
+                    }
+
+                    using var input = File.OpenRead(path);
+                    await input.CopyToAsync(output, token);
+                }
+            }
+
+            var assembled = new FileInfo(file).Length;
+            if (assembled != total)
+            {
+                Log.Info($"Download: joined {assembled} bytes of {asset.Name} but expected {total}, starting over");
+                TryDelete(file);
+                return false;
+            }
+
+            Log.Info($"Download: {asset.Name} came down in {state.Parts.Count} part(s)");
+            return true;
         }
         catch (OperationCanceledException)
         {
@@ -131,13 +361,55 @@ public static class DownloadService
         }
         catch (Exception ex)
         {
-            Log.Error($"Download failed for {asset.Name}", ex);
-            TryDelete(file);
-            return new DownloadResult { Message = $"Download failed: {ex.Message}" };
+            Log.Info($"Download: the ranged attempt for {asset.Name} stopped ({ex.Message}), using one stream");
+            return false;
         }
     }
 
-    // ---- one stream --------------------------------------------------------------------
+    private static async Task DownloadPartAsync(
+        string url,
+        string path,
+        long from,
+        long to,
+        ProgressCounter counter,
+        CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Range = new RangeHeaderValue(from, to);
+
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        if (response.StatusCode != HttpStatusCode.PartialContent)
+        {
+            throw new InvalidOperationException($"range request answered {(int)response.StatusCode}");
+        }
+
+        await using var input = await response.Content.ReadAsStreamAsync(token);
+        await using var output = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None);
+
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), token);
+            counter.Add(read);
+        }
+    }
+
+    /// <summary>Asks for a single byte and reads how much there is. Zero means no ranges.</summary>
+    private static async Task<long> ProbeTotalAsync(string url, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Range = new RangeHeaderValue(0, 0);
+
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        if (response.StatusCode != HttpStatusCode.PartialContent) return 0;
+
+        var range = response.Content.Headers.ContentRange;
+        if (range is null || !range.HasLength || range.Length is null) return 0;
+        return range.Length.Value;
+    }
+
+    // ---- one stream ---------------------------------------------------------------------
 
     private static async Task<bool> DownloadSingleAsync(
         ReleaseAsset asset,
@@ -155,7 +427,7 @@ public static class DownloadService
             }
 
             var total = response.Content.Headers.ContentLength ?? asset.Size;
-            long written = 0;
+            var counter = new ProgressCounter(total, progress, 0);
             var buffer = new byte[81920];
 
             using (var input = await response.Content.ReadAsStreamAsync(token))
@@ -165,8 +437,7 @@ public static class DownloadService
                 while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
                 {
                     await output.WriteAsync(buffer.AsMemory(0, read), token);
-                    written += read;
-                    if (total > 0) progress?.Report(Math.Clamp((double)written / total, 0, 1));
+                    counter.Add(read);
                 }
             }
 
@@ -183,151 +454,9 @@ public static class DownloadService
         }
     }
 
-    // ---- parallel parts ----------------------------------------------------------------
-
-    private static async Task<bool> TryParallelAsync(
-        ReleaseAsset asset,
-        string file,
-        IProgress<double>? progress,
-        CancellationToken token)
-    {
-        if (string.IsNullOrEmpty(asset.DownloadUrl)) return false;
-
-        var total = await ProbeTotalAsync(asset.DownloadUrl, token);
-        if (total < ParallelThreshold) return false;
-        if (asset.Size > 0 && asset.Size != total)
-        {
-            Log.Info($"Download: {asset.Name} reports {total} bytes but the release says {asset.Size}, using one stream");
-            return false;
-        }
-
-        var parts = (int)Math.Clamp(total / PartSize, 2, MaxParts);
-        var chunk = (total + parts - 1) / parts;
-        var counter = new ProgressCounter(total, progress);
-        var partFiles = new List<string>();
-        var tasks = new List<Task>();
-
-        for (var index = 0; index < parts; index++)
-        {
-            var start = index * chunk;
-            if (start >= total) break;
-
-            var end = Math.Min(total - 1, start + chunk - 1);
-            var path = file + ".part" + index;
-            partFiles.Add(path);
-
-            var from = start;
-            var to = end;
-            tasks.Add(Task.Run(() => DownloadPartAsync(asset.DownloadUrl, path, from, to, counter, token), token));
-        }
-
-        if (tasks.Count < 2)
-        {
-            CleanupParts(partFiles);
-            return false;
-        }
-
-        try
-        {
-            await Task.WhenAll(tasks);
-        }
-        catch (Exception ex)
-        {
-            Log.Info($"Download: a part of {asset.Name} failed ({ex.Message}), using one stream");
-            CleanupParts(partFiles);
-            return false;
-        }
-
-        try
-        {
-            using (var output = File.Create(file))
-            {
-                foreach (var part in partFiles)
-                {
-                    using var input = File.OpenRead(part);
-                    await input.CopyToAsync(output, token);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Info($"Download: the parts of {asset.Name} could not be joined ({ex.Message}), using one stream");
-            CleanupParts(partFiles);
-            TryDelete(file);
-            return false;
-        }
-
-        CleanupParts(partFiles);
-
-        var assembled = new FileInfo(file).Length;
-        if (assembled != total)
-        {
-            Log.Info($"Download: joined {assembled} bytes of {asset.Name} but expected {total}, using one stream");
-            TryDelete(file);
-            return false;
-        }
-
-        Log.Info($"Download: {asset.Name} came down in {tasks.Count} parts");
-        return true;
-    }
-
     /// <summary>
-    /// Asks for a single byte and reads how much there is. Zero means the server will
-    /// not do ranges, and the caller falls back to one stream.
-    /// </summary>
-    private static async Task<long> ProbeTotalAsync(string url, CancellationToken token)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Range = new RangeHeaderValue(0, 0);
-
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        if (response.StatusCode != HttpStatusCode.PartialContent)
-        {
-            Log.Info($"Download: the server answered {(int)response.StatusCode} to a range request, so no parallel download");
-            return 0;
-        }
-
-        var range = response.Content.Headers.ContentRange;
-        if (range is null || !range.HasLength || range.Length is null)
-        {
-            return 0;
-        }
-
-        return range.Length.Value;
-    }
-
-    private static async Task DownloadPartAsync(
-        string url,
-        string path,
-        long start,
-        long end,
-        ProgressCounter counter,
-        CancellationToken token)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Range = new RangeHeaderValue(start, end);
-
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
-        if (response.StatusCode != HttpStatusCode.PartialContent)
-        {
-            throw new InvalidOperationException($"range request answered {(int)response.StatusCode}");
-        }
-
-        await using var input = await response.Content.ReadAsStreamAsync(token);
-        await using var output = File.Create(path);
-
-        var buffer = new byte[81920];
-        int read;
-        while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
-        {
-            await output.WriteAsync(buffer.AsMemory(0, read), token);
-            counter.Add(read);
-        }
-    }
-
-    /// <summary>
-    /// One counter for the whole download, so the bar moves on the total of all parts
-    /// instead of jumping around per part.
+    /// One counter for the whole download, starting from what was already on disk, so the
+    /// bar shows overall progress and picks up where a stopped download left off.
     /// </summary>
     private sealed class ProgressCounter
     {
@@ -335,43 +464,29 @@ public static class DownloadService
         private readonly IProgress<double>? _progress;
         private long _written;
 
-        public ProgressCounter(long total, IProgress<double>? progress)
+        public ProgressCounter(long total, IProgress<double>? progress, long alreadyHave)
         {
             _total = total;
             _progress = progress;
+            _written = alreadyHave;
+            Report();
         }
 
         public void Add(long bytes)
         {
-            var now = Interlocked.Add(ref _written, bytes);
-            if (_progress is not null && _total > 0)
-            {
-                _progress.Report(Math.Clamp((double)now / _total, 0, 1));
-            }
+            Interlocked.Add(ref _written, bytes);
+            Report();
+        }
+
+        private void Report()
+        {
+            if (_progress is null || _total <= 0) return;
+            var value = Math.Clamp((double)Interlocked.Read(ref _written) / _total, 0, 1);
+            _progress.Report(value);
         }
     }
 
-    private static void CleanupParts(List<string> parts)
-    {
-        foreach (var part in parts)
-        {
-            TryDelete(part);
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
-        catch
-        {
-            // a file left behind is a mess, not a failure
-        }
-    }
-
-    // ---- verification ------------------------------------------------------------------
+    // ---- verification -------------------------------------------------------------------
 
     private static async Task<string> FetchChecksumAsync(ReleaseInfo release, string assetName, CancellationToken token)
     {
@@ -413,5 +528,17 @@ public static class DownloadService
         await using var stream = File.OpenRead(path);
         var hash = await SHA256.HashDataAsync(stream, token);
         return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch
+        {
+            // a file left behind is a mess, not a failure
+        }
     }
 }
