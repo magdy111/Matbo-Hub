@@ -69,9 +69,7 @@ public sealed partial class AppDetailPage : Page
 
         var canOpen = state is not null && !string.IsNullOrEmpty(state.Path) && File.Exists(state.Path);
         OpenButton.IsEnabled = canOpen && !_busy;
-        RollbackButton.IsEnabled = state is not null
-            && !string.IsNullOrEmpty(state.PreviousVersion)
-            && !_busy;
+        RollbackButton.IsEnabled = InstallService.CanRollback(_id) && !_busy;
     }
 
     private async Task CheckAsync()

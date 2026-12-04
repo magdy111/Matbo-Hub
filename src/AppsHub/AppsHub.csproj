@@ -16,7 +16,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.13</Version>
+    <Version>0.1.14</Version>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ApplicationIcon>Assets\hub.ico</ApplicationIcon>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>

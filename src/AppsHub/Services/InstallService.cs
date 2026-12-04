@@ -167,7 +167,7 @@ public static class InstallService
             };
             InstalledStore.Save(all);
 
-            PruneOldVersions(id, version, previousVersion);
+            PruneOtherVersions(id, version, previousVersion);
 
             Log.Info($"Install: {id} {version} is now current, previous was '{previousVersion}'");
             return new InstallResult { Ok = true, Message = "Installed", Folder = target, ExePath = exe };
@@ -243,13 +243,16 @@ public static class InstallService
     }
 
     /// <summary>
-    /// Keeps the version the pointer names and the one a rollback would go to, and deletes
-    /// every other version folder for this app. Runs inside the same elevated install, so
-    /// it costs no extra prompt, and it is best effort: a file still in use, or a folder
-    /// that will not go away, is logged and retried on the next install. Cleanup never
-    /// turns a good install into a failed one.
+    /// Deletes old version folders for this app, keeping the one running and one version
+    /// back, so an upgrade stops piling up builds while Roll back still has something to
+    /// go to. Three things it never does: it never touches the folder the running process
+    /// is inside (Windows will not allow it anyway), it never touches a folder it did not
+    /// name as a version itself, and it never turns a failed delete into a failed install.
+    /// Runs inside the elevated install, where the write to Program Files is already
+    /// permitted, and again at start-up, where the delete usually needs rights the app
+    /// does not have and simply logs.
     /// </summary>
-    private static void PruneOldVersions(string id, string keepVersion, string keepPrevious)
+    public static void PruneOtherVersions(string id, string keepVersion, string keepPrevious)
     {
         try
         {
@@ -267,14 +270,30 @@ public static class InstallService
                 }
             }
 
+            // If this copy is not running from the install folder, we cannot tell which
+            // folder is in use, and guessing would delete the wrong thing.
+            if (string.IsNullOrEmpty(runningFolder) || !IsUnderFolder(runningFolder, root))
+            {
+                Log.Info("Install: version cleanup skipped, this copy is not running from the install folder");
+                return;
+            }
+
             foreach (var folder in Directory.GetDirectories(root))
             {
                 var name = Path.GetFileName(folder);
+                if (!IsVersionName(name)) continue;
                 if (string.Equals(name, keepVersion, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!string.IsNullOrEmpty(keepPrevious) &&
-                    string.Equals(name, keepPrevious, StringComparison.OrdinalIgnoreCase)) continue;
-                if (!string.IsNullOrEmpty(runningFolder) &&
-                    string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar), runningFolder, StringComparison.OrdinalIgnoreCase)) continue;
+                    string.Equals(name, keepPrevious, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Info($"Install: {folder} is kept as the rollback version");
+                    continue;
+                }
+                if (string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar), runningFolder, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Info($"Install: {folder} is in use right now, it goes on the next start");
+                    continue;
+                }
 
                 try
                 {
@@ -283,13 +302,81 @@ public static class InstallService
                 }
                 catch (Exception ex)
                 {
-                    Log.Warn($"Install: {folder} could not be removed yet, next install will retry: {ex.Message}");
+                    Log.Warn($"Install: {folder} could not be removed, trying again next time: {ex.Message}");
                 }
             }
         }
         catch (Exception ex)
         {
             Log.Warn($"Install: old version cleanup was skipped: {ex.Message}");
+        }
+    }
+
+    /// <summary>The version the app was on before the last install, or "" when there is none.</summary>
+    public static string PreviousVersion(string id)
+    {
+        try
+        {
+            var all = InstalledStore.Load();
+            return all.TryGetValue(id, out var state) ? state.PreviousVersion : "";
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>The version folder this process is running from, or "" when it is not installed.</summary>
+    public static string RunningVersion(string id)
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return "";
+            var folder = Path.GetDirectoryName(exe);
+            if (string.IsNullOrEmpty(folder)) return "";
+            if (!IsUnderFolder(folder, AppRoot(id))) return "";
+            return Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar));
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    public static bool IsUnderFolder(string path, string root)
+    {
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root)) return false;
+        var child = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var parent = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return child.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Only names this app produced, like 0.1.13, are ever deleted.</summary>
+    private static bool IsVersionName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        var digit = false;
+        foreach (var c in name)
+        {
+            if (char.IsDigit(c)) { digit = true; continue; }
+            if (c != '.') return false;
+        }
+        return digit;
+    }
+
+    /// <summary>True only when the earlier version is really on disk, so the button tells the truth.</summary>
+    public static bool CanRollback(string id)
+    {
+        try
+        {
+            var all = InstalledStore.Load();
+            if (!all.TryGetValue(id, out var state) || string.IsNullOrEmpty(state.PreviousVersion)) return false;
+            return Directory.Exists(VersionFolder(id, state.PreviousVersion));
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

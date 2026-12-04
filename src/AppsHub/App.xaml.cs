@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
 
@@ -51,10 +52,15 @@ public partial class App : Application
 
             LogStartupInfo();
 
-            if (InstallService.AdoptIfInstallerCopy("appshub"))
-            {
-                ShortcutService.PointAt(Environment.ProcessPath);
-            }
+            InstallService.AdoptIfInstallerCopy("appshub");
+
+            // Repaired on every start, not only after an install, so a shortcut that was
+            // deleted or left pointing at an old version fixes itself with nobody asked.
+            ShortcutService.Ensure();
+
+            // Best effort, on a background thread: old version folders and leftover
+            // downloads. Failing here changes nothing about the start.
+            _ = Task.Run(() => Housekeeping.Run("appshub"));
 
             Log.Info("OnLaunched: creating the window");
             Main = new MainWindow();
@@ -149,7 +155,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.13 starting");
+        Log.Info($"AppsHub 0.1.14 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");
