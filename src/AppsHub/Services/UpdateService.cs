@@ -126,14 +126,24 @@ public sealed class UpdateService
                 continue;
             }
 
-            if (latest is null || !latest.TryGetValue(entry.Id, out var result) || result.Release is null)
+            // Look the result up first and only then ask whether it carries a release.
+            // Keeping the lookup and the null check in one short-circuited condition left
+            // "result" unassigned whenever "latest" was null, which the compiler rejects.
+            ReleasesResult? result = null;
+            if (latest is not null && latest.TryGetValue(entry.Id, out var found))
+            {
+                result = found;
+            }
+
+            var release = result?.Release;
+
+            if (release is null)
             {
                 row.Status = result?.Message ?? "Not checked";
                 _rows.Add(row);
                 continue;
             }
 
-            var release = result.Release;
             row.AvailableVersion = release.Version;
 
             var asset = release.AppAsset(entry.Id);

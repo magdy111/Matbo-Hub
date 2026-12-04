@@ -31,7 +31,7 @@ if not exist "%PROJ%" (
   goto :end_fail
 )
 
-call :say "[1/3] Looking for the .NET 10 SDK..."
+call :say "[1/4] Looking for the .NET 10 SDK..."
 call :resolve
 if defined DOTNET goto :build
 
@@ -42,17 +42,12 @@ if not defined DOTNET goto :fail_install
 :build
 call :say "      Using %DOTNET%"
 call :say ""
-call :say "[2/3] Building. The first build downloads packages, so give it a few minutes..."
+call :say "[2/4] Building. The first build downloads packages, so give it a few minutes..."
 "%DOTNET%" publish "%PROJ%" -c Release -o "%OUT%" >>"%LOG%" 2>&1
 if errorlevel 1 goto :fail_build
 if not exist "%OUT%\AppsHub.exe" goto :fail_build
 call :say "      Build finished."
 call :say ""
-call :say "[3/3] Starting AppsHub in this window."
-call :say "      This window stays busy until AppsHub closes."
-call :say "      If nothing appears after a minute, close this window and send me the log."
-call :say ""
-
 set "DLLCOUNT=0"
 for /f %%c in ('dir /b "%OUT%\*.dll" 2^>nul ^| find /c /v ""') do set "DLLCOUNT=%%c"
 call :say "      Publish folder: %DLLCOUNT% dll files."
@@ -72,18 +67,27 @@ if exist "%OUT%\resources.pri" (
 )
 call :say ""
 
-rem This is a framework-dependent build: WinUI needs the Windows App SDK runtime,
-rem which is installed on the machine and is not carried in the publish folder.
-powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-AppxPackage -Name 'Microsoft.WindowsAppRuntime.2.7*')) { exit 1 }" >nul 2>&1
+rem ---- Windows App Runtime 2.7 -------------------------------------------------
+rem This build is framework-dependent: WinUI itself lives in the Windows App Runtime,
+rem which is installed on the machine instead of inside the publish folder.
+rem Automatic here, but not smaller: it is a one-time download of about 120 MB.
+call :say "[3/4] Checking the Windows App Runtime..."
+call :runtime_ready
 if not errorlevel 1 goto :runtime_ok
-call :say ""
-call :say "This build needs the Windows App Runtime 2.7, and it is not installed here."
-call :say "It is a one-time download of about 120 MB. Run it once, it asks for admin:"
-call :say "  https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe"
-call :say "Then double-click this file again."
-goto :end_fail
+call :say "      Not installed. Getting it now, one time, about 120 MB."
+call :install_runtime
+call :runtime_ready
+if errorlevel 1 goto :fail_runtime
+call :say "      Windows App Runtime 2.7: installed."
+goto :runtime_ok2
 :runtime_ok
-call :say "      Windows App Runtime 2.7: present."
+call :say "      Windows App Runtime 2.7: already present."
+:runtime_ok2
+call :say ""
+
+call :say "[4/4] Starting AppsHub in this window."
+call :say "      This window stays busy until AppsHub closes."
+call :say "      If nothing appears after a minute, close this window and send me the log."
 call :say ""
 
 "%OUT%\AppsHub.exe"
@@ -138,6 +142,64 @@ if /i "%CAND%"=="dotnet" (
 if errorlevel 1 exit /b 0
 set "DOTNET=%CAND%"
 exit /b 0
+
+rem ---- runtime helpers --------------------------------------------------------
+:runtime_ready
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Get-AppxPackage -Name 'Microsoft.WindowsAppRuntime.2.7*') { exit 0 } else { exit 1 }" >nul 2>&1
+exit /b %ERRORLEVEL%
+
+:install_runtime
+set "RTURL=https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe"
+set "RTEXE=%LOCALAPPDATA%\AppsHub\cache\WindowsAppRuntimeInstall-x64.exe"
+where winget >nul 2>&1
+if errorlevel 1 goto :runtime_download
+call :say "      Trying winget first. This can take a few minutes..."
+winget install --id Microsoft.WindowsAppRuntime.2 -e --source winget --accept-package-agreements --accept-source-agreements >>"%LOG%" 2>&1
+call :runtime_ready
+if not errorlevel 1 exit /b 0
+call :say "      winget did not finish it. Downloading the installer instead..."
+:runtime_download
+if not exist "%LOCALAPPDATA%\AppsHub\cache" mkdir "%LOCALAPPDATA%\AppsHub\cache" >nul 2>&1
+set "RTSIZE="
+if exist "%RTEXE%" for %%s in ("%RTEXE%") do set "RTSIZE=%%~zs"
+if "%RTSIZE%"=="125486904" (
+  call :say "      Already downloaded, reusing it."
+  goto :runtime_run
+)
+where curl >nul 2>&1
+if errorlevel 1 goto :runtime_ps_download
+call :say "      Downloading. It resumes if the connection drops."
+curl.exe -L -C - --retry 2 -o "%RTEXE%" "%RTURL%"
+if errorlevel 1 goto :runtime_download_failed
+goto :runtime_run
+:runtime_ps_download
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='Continue'; try { Invoke-WebRequest -Uri '%RTURL%' -OutFile '%RTEXE%' -UseBasicParsing } catch { exit 1 }"
+if errorlevel 1 goto :runtime_download_failed
+:runtime_run
+if not exist "%RTEXE%" goto :runtime_download_failed
+call :say "      Installing the runtime quietly..."
+"%RTEXE%" --quiet >>"%LOG%" 2>&1
+call :runtime_ready
+if not errorlevel 1 exit /b 0
+call :say "      That needs admin. Windows will ask once, click Yes."
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath '%RTEXE%' -ArgumentList '--quiet' -Verb RunAs -Wait -PassThru; exit $p.ExitCode } catch { exit 1 }"
+set "RTCODE=%ERRORLEVEL%"
+call :runtime_ready
+if not errorlevel 1 exit /b 0
+call :say "      The installer returned %RTCODE%."
+exit /b 1
+:runtime_download_failed
+call :say "      The download did not finish."
+exit /b 1
+
+:fail_runtime
+call :say ""
+call :say "ERROR: AppsHub cannot start without the Windows App Runtime 2.7."
+call :say "It is a one-time download of about 120 MB. Automatic, not smaller."
+call :say "If you are offline, run this again when you have a connection. Or get it by hand:"
+call :say "  %RTURL%"
+call :say "Run that file once, then double-click this file again."
+goto :end_fail
 
 :say
 echo(%~1
