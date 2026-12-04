@@ -1,16 +1,16 @@
 {
-  "generated": "2026-12-04T20:31:48.1191201Z",
+  "generated": "2026-12-04T20:40:30.7666711Z",
   "apps": [
     {
       "id": "appshub",
-      "version": "0.1.11",
-      "tag": "v0.1.11",
-      "asset": "appshub-win-x64-0.1.11.zip",
-      "size": 11713888,
-      "sha256": "37920628538494e28a830c6c44215b1c09887f55a2eb81ab09b37c9badcd2745",
+      "version": "0.1.13",
+      "tag": "v0.1.13",
+      "asset": "appshub-win-x64-0.1.13.zip",
+      "size": 11720579,
+      "sha256": "ca75f62a5b5710ffc6564762242d0f75ca0710a7e6cf2f960e23d83a022a042f",
       "prerelease": false,
-      "published": "2026-12-04T20:31:48.1148434Z",
-      "notes": "Apps Hub 0.1.11 for Windows.\r\n\r\n- Update checks no longer ask the GitHub API, so they no longer run into its per-address request limit. The Hub reads a small `catalog.json` that each release publishes, and falls back to the release feed and the release's own checksums if that file is unavailable.\r\n- When a check cannot go through, the Hub says so plainly: when it last checked, that nothing is wrong with the install, when it will try again, and a button to open the release page.\r\n- One update check per app repository instead of one per app, the first check is spread out by a few seconds after launch, and a failed check is not repeated for fifteen minutes.\r\n- The update download is about 11 MB.\r\n\r\nOne-time setup: this build is framework-dependent, so Windows needs the Windows App Runtime 2.7. The setup script installs it automatically when it is missing (about 120 MB, once).\r\n\r\nNot done yet: Windows builds of Project Archiver, Video Assets and Build Apps; Arabic RTL interface; code signing.\r\n"
+      "published": "2026-12-04T20:40:30.7622889Z",
+      "notes": "Apps Hub 0.1.13 for Windows.\r\n\r\n**Install it with `AppsHub-Setup-0.1.13.exe`.** One download, one Windows permission prompt, and the Hub ends up in `C:\\Program Files\\AppsHub` with a Start menu shortcut and an entry in Settings so you can uninstall it normally.\r\n\r\n- The installer builds again. The step that fetches the Windows App Runtime was written in a way the installer compiler reads as a broken constant, so the 0.1.12 build stopped before it produced anything. That step now uses the `curl.exe` that ships with Windows and holds no script block at all, so there is nothing left for the compiler to misread.\r\n- Updates come down in several parts at once instead of one stream, up to eight, which makes a slow connection go faster. If the server will not serve parts, or one part fails, or the joined file does not match the published SHA-256, the Hub quietly downloads it again the ordinary way. The download never fails because of this; the worst case is the old speed.\r\n- The Hub now points at `magdy111/Matbo-Hub`, the renamed repository, for its release feed, its update downloads and its catalog. Old links keep working, so nothing breaks for a copy that is already installed.\r\n- Update checks read the small `catalog.json` published with each release instead of the GitHub API, so they no longer hit its per-address request limit. When a check cannot go through, the Hub says when it last checked, that nothing is wrong with the install, when it will try again, and offers a button to open the release page.\r\n- The Start menu shortcut follows the version the Hub is actually running, including after an update.\r\n\r\nNot done yet: Windows builds of Project Archiver, Video Assets and Build Apps; Arabic RTL interface; code signing.\r\n"
     }
   ]
 }
