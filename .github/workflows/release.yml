@@ -167,6 +167,71 @@ jobs:
             gh release create $tag $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --generate-notes
           }
 
+      - name: Publish the catalog
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The Hub reads catalog.json instead of the GitHub API, so that no check depends
+          # on a per-IP request budget. This step is the only thing that has to be written
+          # by hand otherwise, so the workflow writes it and commits it to main.
+          $appId = 'appshub'
+          $version = '${{ steps.v.outputs.version }}'
+          $tag = '${{ steps.v.outputs.tag }}'
+          $zipName = '${{ steps.zip.outputs.name }}'
+
+          git fetch origin main --depth=1
+          git checkout -B catalog FETCH_HEAD
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          $size = (Get-Item $zipName).Length
+          $sha = (Get-Content SHA256SUMS.txt -Raw).Trim().Split(' ')[0].ToLower()
+          $notes = "Apps Hub $version"
+          if ('${{ steps.notes.outputs.file }}') {
+            $notes = Get-Content '${{ steps.notes.outputs.file }}' -Raw
+          }
+
+          $apps = @()
+          if (Test-Path catalog.json) {
+            $existing = Get-Content catalog.json -Raw | ConvertFrom-Json
+            if ($existing.apps) {
+              $apps = @($existing.apps | Where-Object { $_.id -ne $appId })
+            }
+          }
+
+          $apps += [ordered]@{
+            id = $appId
+            version = $version
+            tag = $tag
+            asset = $zipName
+            size = $size
+            sha256 = $sha
+            prerelease = ($version -match '-')
+            published = (Get-Date).ToUniversalTime().ToString('o')
+            notes = $notes
+          }
+
+          # -InputObject, not a pipe: a one-element array piped into ConvertTo-Json
+          # comes out as an object instead of an array, and the Hub expects an array.
+          $catalog = [ordered]@{
+            generated = (Get-Date).ToUniversalTime().ToString('o')
+            apps = $apps
+          }
+          Set-Content catalog.json -Value (ConvertTo-Json -InputObject $catalog -Depth 6) -Encoding utf8
+
+          Write-Host "catalog.json now lists $($apps.Count) app(s)"
+          Get-Content catalog.json
+
+          git add catalog.json
+          if (git diff --cached --quiet) {
+            Write-Host 'catalog.json was already up to date'
+          } else {
+            git commit -m "catalog: $appId $version"
+            git push origin HEAD:main
+            Write-Host 'catalog.json committed to main'
+          }
+
       - name: Upload the build log
         if: always()
         uses: actions/upload-artifact@v4

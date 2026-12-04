@@ -49,6 +49,7 @@ public sealed partial class UpdatesPage : Page
 
         if (state == Services.CheckState.NoSource)
         {
+            CheckBar.IsOpen = false;
             SourceBar.IsOpen = true;
             SourceBar.Severity = InfoBarSeverity.Warning;
             SourceBar.Title = "Nothing to check yet";
@@ -57,15 +58,32 @@ public sealed partial class UpdatesPage : Page
         }
         else if (state == Services.CheckState.Failed)
         {
-            SourceBar.IsOpen = true;
-            SourceBar.Severity = InfoBarSeverity.Error;
-            SourceBar.Title = "Could not reach the update source";
-            SourceBar.Message = "Check the repository name in the app list, then try again.";
-            SourceAction.Visibility = Visibility.Collapsed;
+            // Never a dead end: what happened, when we last knew something, and when the
+            // Hub tries again. No mention of rate limits, because the Hub no longer asks
+            // the API anything.
+            SourceBar.IsOpen = false;
+            CheckBar.IsOpen = true;
+            CheckBar.Severity = InfoBarSeverity.Warning;
+
+            var sentence = new System.Text.StringBuilder();
+            if (last is not null)
+            {
+                sentence.Append($"Last checked at {last.Value:HH:mm}. ");
+            }
+
+            sentence.Append("Nothing is wrong with your install.");
+            var next = App.Updates.NextCheckAt;
+            if (next is not null)
+            {
+                sentence.Append($" Trying again at {next.Value:HH:mm}.");
+            }
+
+            CheckBar.Message = sentence.ToString();
         }
         else
         {
             SourceBar.IsOpen = false;
+            CheckBar.IsOpen = false;
         }
 
         EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -75,7 +93,7 @@ public sealed partial class UpdatesPage : Page
 
     private async void CheckButton_Click(object sender, RoutedEventArgs e)
     {
-        await App.Updates.CheckAsync();
+        await App.Updates.CheckAsync(force: true);
     }
 
     private void UpdatesList_ItemClick(object sender, ItemClickEventArgs e)
@@ -89,5 +107,32 @@ public sealed partial class UpdatesPage : Page
     private void OpenSettings_Click(object sender, RoutedEventArgs e)
     {
         App.Main?.ShowSettings();
+    }
+
+    private async void OpenReleasePage_Click(object sender, RoutedEventArgs e)
+    {
+        var repo = FirstRepo();
+        if (string.IsNullOrEmpty(repo)) return;
+
+        var url = Services.ReleasesClient.LatestPageUrl(repo);
+
+        try
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri(url));
+        }
+        catch (Exception ex)
+        {
+            Services.Log.Warn($"Could not open {url}: {ex.Message}");
+        }
+    }
+
+    private static string FirstRepo()
+    {
+        foreach (var entry in AppRegistry.All)
+        {
+            if (entry.HasRepo) return entry.Repo;
+        }
+
+        return "";
     }
 }

@@ -23,12 +23,20 @@ public sealed class UpdateService
     private readonly List<AppRow> _rows = new();
     private Timer? _timer;
     private CancellationTokenSource? _cts;
+    private bool _busy;
+    private DateTimeOffset? _lastFailure;
 
     public event EventHandler? StateChanged;
 
     public CheckState State { get; private set; } = CheckState.Idle;
     public string StatusText { get; private set; } = "Not checked yet";
     public DateTimeOffset? LastChecked { get; private set; }
+
+    /// <summary>
+    /// When the next automatic attempt is due. Shown to the person when a check fails,
+    /// so a failure is never a dead end with no idea what happens next.
+    /// </summary>
+    public DateTimeOffset? NextCheckAt { get; private set; }
     public int UpdateCount { get; private set; }
     public IReadOnlyList<AppRow> Rows => _rows;
     public string Channel { get; private set; } = "stable";
@@ -37,7 +45,7 @@ public sealed class UpdateService
     {
         var settings = SettingsStore.Load();
         Channel = settings.Channel;
-        _ = CheckAsync();
+        _ = FirstCheckAsync();
         var interval = TimeSpan.FromHours(Math.Clamp(settings.CheckIntervalHours, 1, 24));
         _timer = new Timer(_ => _ = CheckAsync(), null, interval, interval);
         Log.Info($"Background check scheduled every {interval.TotalHours:0} h");
@@ -50,52 +58,93 @@ public sealed class UpdateService
         _cts?.Cancel();
     }
 
-    public async Task CheckAsync()
+    private async Task FirstCheckAsync()
     {
-        _cts?.Cancel();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        // Spread the first check out, so opening the Hub a few times in a row does not
+        // become a burst of requests.
+        var delay = TimeSpan.FromSeconds(Random.Shared.Next(30, 91));
+        Log.Info($"Updates: first check in {delay.TotalSeconds:0} s");
+        try
+        {
+            await Task.Delay(delay);
+        }
+        catch (Exception)
+        {
+            // a cancelled delay is not a problem, the check runs anyway
+        }
+
+        await CheckAsync();
+    }
+
+    /// <summary>
+    /// force: what a person pressing "Check now" means. A failed check is not repeated
+    /// automatically for fifteen minutes, so a bad connection cannot turn into a burst.
+    /// </summary>
+    public async Task CheckAsync(bool force = false)
+    {
+        if (_busy)
+        {
+            Log.Info("Updates: a check is already running");
+            return;
+        }
 
         var settings = SettingsStore.Load();
         Channel = settings.Channel;
-        LastChecked = DateTimeOffset.Now;
-        SetState(CheckState.Checking, "Checking GitHub Releases...");
 
-        var entries = AppRegistry.All;
-        var installed = InstalledStore.Load();
-        var withRepo = entries.Count(e => e.HasRepo);
-
-        if (withRepo == 0)
+        if (!force && _lastFailure is not null &&
+            DateTimeOffset.Now - _lastFailure.Value < TimeSpan.FromMinutes(15))
         {
-            BuildRows(entries, installed, null);
-            SetState(CheckState.NoSource, "No app has a repository yet");
+            Log.Info("Updates: skipped, the last check failed less than fifteen minutes ago");
             return;
         }
 
-        var latest = new Dictionary<string, ReleasesResult>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries.Where(e => e.HasRepo))
+        _busy = true;
+        try
         {
+            _cts?.Cancel();
+            _cts = new CancellationTokenSource();
+            var token = _cts.Token;
+
+            LastChecked = DateTimeOffset.Now;
+            SetState(CheckState.Checking, "Checking for updates...");
+
+            var entries = AppRegistry.All;
+            var installed = InstalledStore.Load();
+            var withRepo = entries.Count(e => e.HasRepo);
+
+            if (withRepo == 0)
+            {
+                BuildRows(entries, installed, null);
+                SetState(CheckState.NoSource, "No app has a repository yet");
+                return;
+            }
+
+            var latest = await ReleasesClient.GetLatestManyAsync(entries, Channel, token);
             if (token.IsCancellationRequested) return;
-            var result = await ReleasesClient.GetLatestAsync(entry, Channel, token);
-            latest[entry.Id] = result;
+
+            BuildRows(entries, installed, latest);
+
+            var succeeded = latest.Values.Count(r => r.Ok);
+            if (succeeded == 0)
+            {
+                _lastFailure = DateTimeOffset.Now;
+                NextCheckAt = _lastFailure.Value.AddMinutes(15);
+                SetState(CheckState.Failed, "Could not check for updates");
+                return;
+            }
+
+            _lastFailure = null;
+            NextCheckAt = DateTimeOffset.Now.AddHours(Math.Clamp(settings.CheckIntervalHours, 1, 24));
+
+            var summary = UpdateCount == 0
+                ? "Up to date"
+                : $"{UpdateCount} update{(UpdateCount == 1 ? "" : "s")} available";
+            SetState(CheckState.Ok, summary);
         }
-
-        if (token.IsCancellationRequested) return;
-
-        BuildRows(entries, installed, latest);
-
-        var succeeded = latest.Values.Count(r => r.Ok);
-        if (succeeded == 0)
+        finally
         {
-            var first = latest.Values.FirstOrDefault();
-            SetState(CheckState.Failed, first?.Message ?? "Could not read any release");
-            return;
+            _busy = false;
         }
-
-        var summary = UpdateCount == 0
-            ? "Up to date"
-            : $"{UpdateCount} update{(UpdateCount == 1 ? "" : "s")} available";
-        SetState(CheckState.Ok, summary);
     }
 
     private void BuildRows(

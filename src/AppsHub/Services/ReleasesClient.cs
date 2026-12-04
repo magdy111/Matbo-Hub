@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using AppsHub.Models;
 
 namespace AppsHub.Services;
@@ -16,47 +20,167 @@ public sealed class ReleasesResult
     public bool NotFound { get; init; }
     public bool RateLimited { get; init; }
     public bool NoRelease { get; init; }
-
+    public bool FromCache { get; init; }
     public bool Ok => Release is not null;
 }
 
 /// <summary>
-/// Reads GitHub Releases directly. No catalog file, nothing to host: the repository
-/// is the source of truth, and the release body is the "what's new" text.
+/// Finds the newest release of a repository without touching api.github.com.
+///
+/// The API allows 60 requests an hour per IP address, shared by everyone behind that
+/// address, and the Hub spent it fast enough that a normal person saw a rate-limit
+/// message minutes after installing. So the sources here are, in order:
+///
+///   1. catalog.json, committed to the repository by the release workflow: exact version,
+///      asset name, size and SHA-256 for every app, in one request.
+///   2. the releases feed (releases.atom) for the newest tag and its notes, plus
+///      SHA256SUMS.txt from the release for the asset name and the checksum.
+///   3. the last catalog we managed to read, kept on disk.
+///
+/// If all three fail the caller gets a "could not check" answer and shows the person a
+/// plain sentence plus a link to the release page. No route here uses an API budget.
 /// </summary>
 public static class ReleasesClient
 {
-    private const string ApiVersion = "2022-11-28";
-    private const string UserAgent = "AppsHub-Windows/0.1.10";
+    private const string UserAgent = "AppsHub-Windows/0.1.11";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
 
-    // repo -> (etag, body). Kept for the session so repeated checks cost a 304, not a full read.
-    private static readonly Dictionary<string, (string Etag, string Json)> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true
+    };
+
+    // repo -> (etag, body). Kept for the session so a repeat check costs a 304, not a body.
+    private static readonly Dictionary<string, (string Etag, string Body)> Cache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    public static string LatestPageUrl(string repo) => $"https://github.com/{repo}/releases/latest";
+
+    public static string CatalogUrl(string repo) => $"https://raw.githubusercontent.com/{repo}/main/catalog.json";
+
+    public static string AtomUrl(string repo) => $"https://github.com/{repo}/releases.atom";
+
+    public static string AssetUrl(string repo, string tag, string asset) =>
+        $"https://github.com/{repo}/releases/download/{tag}/{asset}";
+
+    public static string ChecksumUrl(string repo, string tag) => AssetUrl(repo, tag, "SHA256SUMS.txt");
+
+    private static string CacheFolder => Path.Combine(Log.DataDirectory, "catalog-cache");
+
+    private static string CacheFile(string repo) =>
+        Path.Combine(CacheFolder, repo.Replace('/', '_') + ".json");
 
     public static async Task<ReleasesResult> GetLatestAsync(RegistryEntry entry, string channel, CancellationToken token)
     {
-        if (!entry.HasRepo)
+        var all = await GetLatestManyAsync(new[] { entry }, channel, token);
+        return all.TryGetValue(entry.Id, out var one)
+            ? one
+            : new ReleasesResult { Message = "Could not check for updates" };
+    }
+
+    /// <summary>
+    /// One read per repository per check, shared by every app that lives in it.
+    /// </summary>
+    public static async Task<Dictionary<string, ReleasesResult>> GetLatestManyAsync(
+        IReadOnlyList<RegistryEntry> entries,
+        string channel,
+        CancellationToken token)
+    {
+        var results = new Dictionary<string, ReleasesResult>(StringComparer.OrdinalIgnoreCase);
+        var withRepo = entries.Where(e => e.HasRepo).ToList();
+
+        foreach (var group in withRepo.GroupBy(e => e.Repo, StringComparer.OrdinalIgnoreCase))
         {
-            return new ReleasesResult { Message = "No repository configured" };
+            var apps = group.ToList();
+            Dictionary<string, ReleasesResult> answers;
+            try
+            {
+                answers = await ReadRepoAsync(group.Key, apps, channel, token);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Updates: {group.Key} could not be read: {ex.GetType().Name}: {ex.Message}");
+                answers = ForAll(apps, new ReleasesResult { Message = "Could not check for updates" });
+            }
+
+            foreach (var pair in answers)
+            {
+                results[pair.Key] = pair.Value;
+            }
         }
 
-        var url = $"https://api.github.com/repos/{entry.Repo}/releases?per_page=20";
-        var key = entry.Repo;
+        return results;
+    }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        request.Headers.UserAgent.ParseAdd(UserAgent);
-        request.Headers.TryAddWithoutValidation("X-GitHub-Api-Version", ApiVersion);
-        if (Cache.TryGetValue(key, out var cached))
+    private static async Task<Dictionary<string, ReleasesResult>> ReadRepoAsync(
+        string repo,
+        List<RegistryEntry> apps,
+        string channel,
+        CancellationToken token)
+    {
+        var wantsBeta = string.Equals(channel, "beta", StringComparison.OrdinalIgnoreCase);
+
+        var catalog = await ReadCatalogAsync(repo, token);
+        if (catalog is not null)
         {
-            request.Headers.TryAddWithoutValidation("If-None-Match", cached.Etag);
+            var answers = FromCatalog(repo, apps, catalog, wantsBeta, fromCache: false);
+            SaveCache(repo, catalog);
+            return answers;
         }
 
-        HttpResponseMessage response;
+        var feed = await ReadFeedAsync(repo, apps, wantsBeta, token);
+        if (feed is not null)
+        {
+            return feed;
+        }
+
+        var cached = LoadCache(repo);
+        if (cached is not null)
+        {
+            Log.Warn($"Updates: {repo} is answering from the cached catalog");
+            return FromCatalog(repo, apps, cached, wantsBeta, fromCache: true);
+        }
+
+        return ForAll(apps, new ReleasesResult { Message = "Could not check for updates" });
+    }
+
+    // ---- 1. the catalog file -----------------------------------------------------------
+
+    private static async Task<CatalogFile?> ReadCatalogAsync(string repo, CancellationToken token)
+    {
         try
         {
-            response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, CatalogUrl(repo));
+            request.Headers.UserAgent.ParseAdd(UserAgent);
+            if (Cache.TryGetValue(repo, out var cached) && !string.IsNullOrEmpty(cached.Etag))
+            {
+                request.Headers.TryAddWithoutValidation("If-None-Match", cached.Etag);
+            }
+
+            using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseContentRead, token);
+
+            if (response.StatusCode == HttpStatusCode.NotModified && Cache.TryGetValue(repo, out var hit))
+            {
+                Log.Info($"Updates: catalog for {repo} unchanged (304)");
+                return ParseCatalog(hit.Body, repo);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warn($"Updates: catalog for {repo} returned {(int)response.StatusCode}");
+                return null;
+            }
+
+            var body = await response.Content.ReadAsStringAsync(token);
+            var etag = response.Headers.ETag?.Tag ?? "";
+            Cache[repo] = (etag, body);
+            return ParseCatalog(body, repo);
         }
         catch (OperationCanceledException)
         {
@@ -64,118 +188,302 @@ public static class ReleasesClient
         }
         catch (Exception ex)
         {
-            Log.Warn($"Releases: could not reach GitHub for {entry.Repo}: {ex.GetType().Name}: {ex.Message}");
-            return new ReleasesResult { Message = "Could not reach GitHub" };
-        }
-
-        using (response)
-        {
-            if (response.StatusCode == HttpStatusCode.NotModified && Cache.TryGetValue(key, out var hit))
-            {
-                Log.Info($"Releases: {entry.Repo} unchanged (304)");
-                return FromJson(hit.Json, entry, channel);
-            }
-
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                Log.Warn($"Releases: {entry.Repo} returned 404");
-                return new ReleasesResult
-                {
-                    NotFound = true,
-                    Message = "Repository not found, private, or the name is wrong"
-                };
-            }
-
-            var code = (int)response.StatusCode;
-            if (code == 403 || code == 429)
-            {
-                Log.Warn($"Releases: {entry.Repo} rate limited ({code})");
-                return new ReleasesResult
-                {
-                    RateLimited = true,
-                    Message = "GitHub rate limit reached, try again later"
-                };
-            }
-
-            if (!response.IsSuccessStatusCode)
-            {
-                Log.Warn($"Releases: {entry.Repo} returned {code}");
-                return new ReleasesResult { Message = $"GitHub returned {code}" };
-            }
-
-            var json = await response.Content.ReadAsStringAsync(token);
-            var etag = response.Headers.ETag?.Tag;
-            if (!string.IsNullOrWhiteSpace(etag))
-            {
-                Cache[key] = (etag!, json);
-            }
-
-            return FromJson(json, entry, channel);
+            Log.Warn($"Updates: catalog for {repo} could not be fetched: {ex.Message}");
+            return null;
         }
     }
 
-    private static ReleasesResult FromJson(string json, RegistryEntry entry, string channel)
+    private static CatalogFile? ParseCatalog(string json, string repo)
     {
         try
         {
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            // The file may arrive with a byte-order mark depending on who wrote it.
+            var catalog = JsonSerializer.Deserialize<CatalogFile>(json.TrimStart('\uFEFF'), JsonOptions);
+            if (catalog is null || catalog.Apps.Count == 0)
             {
-                return new ReleasesResult { Message = "Unexpected answer from GitHub" };
+                Log.Warn($"Updates: catalog for {repo} has no apps in it");
+                return null;
             }
 
-            var wantsBeta = string.Equals(channel, "beta", StringComparison.OrdinalIgnoreCase);
-
-            foreach (var item in doc.RootElement.EnumerateArray())
-            {
-                if (item.TryGetProperty("draft", out var draft) && draft.GetBoolean()) continue;
-
-                var prerelease = item.TryGetProperty("prerelease", out var pre) && pre.GetBoolean();
-                if (prerelease && !wantsBeta) continue;
-
-                var tag = item.TryGetProperty("tag_name", out var t) ? (t.GetString() ?? "") : "";
-                var version = NormalizeTag(tag);
-                if (string.IsNullOrEmpty(version)) continue;
-
-                var release = new ReleaseInfo
-                {
-                    Version = version,
-                    Tag = tag,
-                    Notes = item.TryGetProperty("body", out var body) ? (body.GetString() ?? "") : "",
-                    Prerelease = prerelease,
-                    PublishedAt = item.TryGetProperty("published_at", out var pub) && pub.ValueKind == JsonValueKind.String
-                        ? pub.GetDateTimeOffset()
-                        : null
-                };
-
-                if (item.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var asset in assets.EnumerateArray())
-                    {
-                        release.Assets.Add(new ReleaseAsset
-                        {
-                            Name = asset.TryGetProperty("name", out var n) ? (n.GetString() ?? "") : "",
-                            DownloadUrl = asset.TryGetProperty("browser_download_url", out var u) ? (u.GetString() ?? "") : "",
-                            Digest = asset.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String
-                                ? d.GetString()
-                                : null,
-                            Size = asset.TryGetProperty("size", out var s) && s.TryGetInt64(out var size) ? size : 0
-                        });
-                    }
-                }
-
-                Log.Info($"Releases: {entry.Repo} latest {channel} is {version} with {release.Assets.Count} assets");
-                return new ReleasesResult { Release = release };
-            }
-
-            return new ReleasesResult { NoRelease = true, Message = "No release yet" };
+            return catalog;
         }
         catch (Exception ex)
         {
-            Log.Error($"Releases: could not read the answer for {entry.Repo}", ex);
-            return new ReleasesResult { Message = "Could not read the release list" };
+            Log.Warn($"Updates: catalog for {repo} could not be read: {ex.Message}");
+            return null;
         }
     }
+
+    private static Dictionary<string, ReleasesResult> FromCatalog(
+        string repo,
+        List<RegistryEntry> apps,
+        CatalogFile catalog,
+        bool wantsBeta,
+        bool fromCache)
+    {
+        var results = new Dictionary<string, ReleasesResult>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var app in apps)
+        {
+            var entry = catalog.Apps.FirstOrDefault(a =>
+                string.Equals(a.Id, app.Id, StringComparison.OrdinalIgnoreCase));
+
+            if (entry is null || string.IsNullOrEmpty(entry.Version))
+            {
+                results[app.Id] = new ReleasesResult { NoRelease = true, Message = "No release yet" };
+                continue;
+            }
+
+            if (entry.Prerelease && !wantsBeta)
+            {
+                results[app.Id] = new ReleasesResult { NoRelease = true, Message = "Only a beta release so far" };
+                continue;
+            }
+
+            var tag = string.IsNullOrEmpty(entry.Tag) ? "v" + entry.Version : entry.Tag;
+            var asset = string.IsNullOrEmpty(entry.Asset) ? $"{app.Id}-win-x64-{entry.Version}.zip" : entry.Asset;
+
+            results[app.Id] = new ReleasesResult
+            {
+                FromCache = fromCache,
+                Message = fromCache ? "Using the last known versions" : "",
+                Release = new ReleaseInfo
+                {
+                    Version = entry.Version,
+                    Tag = tag,
+                    Notes = entry.Notes,
+                    Prerelease = entry.Prerelease,
+                    PublishedAt = ParseDate(entry.Published),
+                    Assets = new List<ReleaseAsset>
+                    {
+                        new ReleaseAsset
+                        {
+                            Name = asset,
+                            DownloadUrl = AssetUrl(repo, tag, asset),
+                            Digest = string.IsNullOrWhiteSpace(entry.Sha256) ? null : "sha256:" + entry.Sha256,
+                            Size = entry.Size
+                        }
+                    }
+                }
+            };
+        }
+
+        return results;
+    }
+
+    private static void SaveCache(string repo, CatalogFile catalog)
+    {
+        try
+        {
+            Directory.CreateDirectory(CacheFolder);
+            File.WriteAllText(CacheFile(repo), JsonSerializer.Serialize(catalog, JsonOptions));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: the catalog could not be cached: {ex.Message}");
+        }
+    }
+
+    private static CatalogFile? LoadCache(string repo)
+    {
+        try
+        {
+            var path = CacheFile(repo);
+            if (!File.Exists(path)) return null;
+            return ParseCatalog(File.ReadAllText(path), repo);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: the cached catalog could not be read: {ex.Message}");
+            return null;
+        }
+    }
+
+    // ---- 2. the release feed plus the checksums file ------------------------------------
+
+    private static async Task<Dictionary<string, ReleasesResult>?> ReadFeedAsync(
+        string repo,
+        List<RegistryEntry> apps,
+        bool wantsBeta,
+        CancellationToken token)
+    {
+        string xml;
+        try
+        {
+            xml = await GetStringAsync(AtomUrl(repo), token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: release feed for {repo} could not be read: {ex.Message}");
+            return null;
+        }
+
+        var newest = NewestFeedEntry(xml);
+        if (newest is null)
+        {
+            Log.Warn($"Updates: release feed for {repo} has no usable entries");
+            return null;
+        }
+
+        var tag = newest.Value.Tag;
+        var version = NormalizeTag(tag);
+        if (string.IsNullOrEmpty(version))
+        {
+            return null;
+        }
+
+        var prerelease = version.Contains('-', StringComparison.Ordinal);
+        if (prerelease && !wantsBeta)
+        {
+            return ForAll(apps, new ReleasesResult { NoRelease = true, Message = "Only a beta release so far" });
+        }
+
+        var checksums = await ReadChecksumsAsync(repo, tag, token);
+        var results = new Dictionary<string, ReleasesResult>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var app in apps)
+        {
+            var match = checksums.FirstOrDefault(pair =>
+                pair.Key.StartsWith(app.Id + "-", StringComparison.OrdinalIgnoreCase));
+
+            if (string.IsNullOrEmpty(match.Key))
+            {
+                results[app.Id] = new ReleasesResult { NoRelease = true, Message = "No release yet" };
+                continue;
+            }
+
+            results[app.Id] = new ReleasesResult
+            {
+                Release = new ReleaseInfo
+                {
+                    Version = version,
+                    Tag = tag,
+                    Notes = newest.Value.Notes,
+                    Prerelease = prerelease,
+                    Assets = new List<ReleaseAsset>
+                    {
+                        new ReleaseAsset
+                        {
+                            Name = match.Key,
+                            DownloadUrl = AssetUrl(repo, tag, match.Key),
+                            Digest = string.IsNullOrEmpty(match.Value) ? null : "sha256:" + match.Value,
+                            Size = 0
+                        }
+                    }
+                }
+            };
+        }
+
+        Log.Info($"Updates: {repo} answered from the release feed, newest {version}");
+        return results;
+    }
+
+    private static (string Tag, string Notes)? NewestFeedEntry(string xml)
+    {
+        try
+        {
+            var doc = XDocument.Parse(xml);
+            XNamespace ns = "http://www.w3.org/2005/Atom";
+            var root = doc.Root;
+            if (root is null) return null;
+
+            foreach (var entry in root.Elements(ns + "entry"))
+            {
+                var id = entry.Element(ns + "id")?.Value ?? "";
+                var slash = id.LastIndexOf('/');
+                if (slash < 0) continue;
+
+                var tag = id[(slash + 1)..].Trim();
+                if (string.IsNullOrEmpty(tag)) continue;
+
+                var content = entry.Element(ns + "content")?.Value ?? "";
+                return (tag, PlainText(content));
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: release feed could not be parsed: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static async Task<List<KeyValuePair<string, string>>> ReadChecksumsAsync(
+        string repo,
+        string tag,
+        CancellationToken token)
+    {
+        var list = new List<KeyValuePair<string, string>>();
+        try
+        {
+            var text = await GetStringAsync(ChecksumUrl(repo, tag), token);
+            foreach (var line in text.Split('\n'))
+            {
+                var trimmed = line.Trim();
+                if (trimmed.Length < 66) continue;
+
+                var parts = trimmed.Split(new[] { ' ', '\t', '*' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2) continue;
+
+                var hash = parts[0];
+                var name = parts[parts.Length - 1];
+                if (hash.Length != 64) continue;
+
+                list.Add(new KeyValuePair<string, string>(name, hash.ToLowerInvariant()));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: checksums for {repo} {tag} could not be read: {ex.Message}");
+        }
+
+        return list;
+    }
+
+    // ---- helpers -----------------------------------------------------------------------
+
+    private static async Task<string> GetStringAsync(string url, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.ParseAdd(UserAgent);
+        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseContentRead, token);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(token);
+    }
+
+    private static Dictionary<string, ReleasesResult> ForAll(List<RegistryEntry> apps, ReleasesResult answer)
+    {
+        var results = new Dictionary<string, ReleasesResult>(StringComparer.OrdinalIgnoreCase);
+        foreach (var app in apps)
+        {
+            results[app.Id] = answer;
+        }
+
+        return results;
+    }
+
+    private static string PlainText(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return "";
+        var text = Regex.Replace(html, "<[^>]+>", "\n");
+        text = WebUtility.HtmlDecode(text);
+        var lines = text.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0);
+        return string.Join("\n", lines);
+    }
+
+    private static DateTimeOffset? ParseDate(string text) =>
+        DateTimeOffset.TryParse(text, out var value) ? value : null;
 
     public static string NormalizeTag(string tag)
     {
@@ -183,5 +491,24 @@ public static class ReleasesClient
         var value = tag.Trim();
         if (value.StartsWith("v", StringComparison.OrdinalIgnoreCase)) value = value[1..];
         return value;
+    }
+
+    public sealed class CatalogFile
+    {
+        public string Generated { get; set; } = "";
+        public List<CatalogEntry> Apps { get; set; } = new();
+    }
+
+    public sealed class CatalogEntry
+    {
+        public string Id { get; set; } = "";
+        public string Version { get; set; } = "";
+        public string Tag { get; set; } = "";
+        public string Asset { get; set; } = "";
+        public long Size { get; set; }
+        public string Sha256 { get; set; } = "";
+        public bool Prerelease { get; set; }
+        public string Published { get; set; } = "";
+        public string Notes { get; set; } = "";
     }
 }

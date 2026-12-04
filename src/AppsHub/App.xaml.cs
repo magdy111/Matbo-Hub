@@ -61,7 +61,7 @@ public partial class App : Application
             Log.Info("OnLaunched: creating the tray icon");
             Tray = new TrayIcon();
             Tray.OpenRequested += (_, _) => ShowMainWindow();
-            Tray.CheckRequested += async (_, _) => await Updates.CheckAsync();
+            Tray.CheckRequested += async (_, _) => await Updates.CheckAsync(force: true);
             Tray.ExitRequested += (_, _) => Shutdown();
             Tray.Show("AppsHub - Windows apps");
             Log.Info("OnLaunched: tray icon done");
@@ -144,7 +144,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.10 starting");
+        Log.Info($"AppsHub 0.1.11 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

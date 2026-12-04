@@ -44,9 +44,16 @@
             </InfoBar.ActionButton>
         </InfoBar>
 
+        <InfoBar x:Name="CheckBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="0,16,0,0"
+                 Severity="Warning" Title="Could not check for updates" Message="">
+            <InfoBar.ActionButton>
+                <Button x:Name="ReleaseAction" Content="Open the release page" Click="OpenReleasePage_Click" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
         <TextBlock Grid.Row="3" Margin="0,16,0,8" TextWrapping="Wrap" Opacity="0.7"
                    Style="{StaticResource CaptionTextBlockStyle}"
-                   Text="This build checks versions only. Downloads and installs come with the next milestone." />
+                   Text="Updates come straight from the repository's own releases. Nothing is sent anywhere." />
 
         <ListView x:Name="UpdatesList" Grid.Row="4" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="UpdatesList_ItemClick">
