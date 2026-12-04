@@ -25,8 +25,14 @@ public sealed class ReleaseInfo
     {
         var zips = Assets.Where(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToList();
         if (zips.Count == 0) return null;
+
         var named = zips.FirstOrDefault(a => a.Name.StartsWith(id, StringComparison.OrdinalIgnoreCase));
-        return named ?? zips[0];
+        if (named is not null) return named;
+
+        // One zip in the release is unambiguous. Several means the release carries builds
+        // for more than one app, and taking the first would install the wrong app under
+        // this one's name, so report no build instead.
+        return zips.Count == 1 ? zips[0] : null;
     }
 
     public ReleaseAsset? ChecksumAsset() =>

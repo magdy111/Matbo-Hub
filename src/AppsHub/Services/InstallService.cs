@@ -33,6 +33,14 @@ public static class InstallService
 
     public static string VersionFolder(string id, string version) => Path.Combine(AppRoot(id), version);
 
+    private const string ArchiveName = "_archive";
+
+    // Never more than two packages kept: the newest two, oldest goes first.
+    private const int MaxArchivedVersions = 2;
+
+    /// <summary>Where the downloaded package for each version is kept, one zip per version.</summary>
+    public static string ArchiveFolder(string id) => Path.Combine(AppRoot(id), ArchiveName);
+
     private static string PointerFolder => Path.Combine(Log.DataDirectory, "pointers");
 
     private static string PointerFile(string id) => Path.Combine(PointerFolder, id + ".txt");
@@ -167,7 +175,8 @@ public static class InstallService
             };
             InstalledStore.Save(all);
 
-            PruneOtherVersions(id, version, previousVersion);
+            ArchiveZip(id, version, zipPath);
+            PruneOtherVersions(id, version);
 
             Log.Info($"Install: {id} {version} is now current, previous was '{previousVersion}'");
             return new InstallResult { Ok = true, Message = "Installed", Folder = target, ExePath = exe };
@@ -243,16 +252,15 @@ public static class InstallService
     }
 
     /// <summary>
-    /// Deletes old version folders for this app, keeping the one running and one version
-    /// back, so an upgrade stops piling up builds while Roll back still has something to
-    /// go to. Three things it never does: it never touches the folder the running process
-    /// is inside (Windows will not allow it anyway), it never touches a folder it did not
-    /// name as a version itself, and it never turns a failed delete into a failed install.
-    /// Runs inside the elevated install, where the write to Program Files is already
-    /// permitted, and again at start-up, where the delete usually needs rights the app
-    /// does not have and simply logs.
+    /// Deletes every version folder for this app except the one being installed, so nothing
+    /// is left behind. The folder the running process sits in is attempted too and will
+    /// normally refuse, which is expected and not worth a warning; the next update removes
+    /// it once it is no longer in use. It never touches a folder it did not name as a
+    /// version itself, and it never turns a failed delete into a failed install. Runs
+    /// inside the elevated install, where writing to Program Files is already permitted,
+    /// and again at start-up, where the delete usually lacks the rights and simply logs.
     /// </summary>
-    public static void PruneOtherVersions(string id, string keepVersion, string keepPrevious)
+    public static void PruneOtherVersions(string id, string keepVersion)
     {
         try
         {
@@ -283,22 +291,24 @@ public static class InstallService
                 var name = Path.GetFileName(folder);
                 if (!IsVersionName(name)) continue;
                 if (string.Equals(name, keepVersion, StringComparison.OrdinalIgnoreCase)) continue;
-                if (!string.IsNullOrEmpty(keepPrevious) &&
-                    string.Equals(name, keepPrevious, StringComparison.OrdinalIgnoreCase))
-                {
-                    Log.Info($"Install: {folder} is kept as the rollback version");
-                    continue;
-                }
-                if (string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar), runningFolder, StringComparison.OrdinalIgnoreCase))
-                {
-                    Log.Info($"Install: {folder} is in use right now, it goes on the next start");
-                    continue;
-                }
+                if (string.Equals(name, ArchiveName, StringComparison.OrdinalIgnoreCase)) continue;
+
+                var isRunning = string.Equals(folder.TrimEnd(Path.DirectorySeparatorChar), runningFolder, StringComparison.OrdinalIgnoreCase);
 
                 try
                 {
                     Directory.Delete(folder, true);
                     Log.Info($"Install: removed the old version folder {folder}");
+                }
+                catch (Exception ex) when (isRunning)
+                {
+                    // Windows does not let a process delete the folder it runs from. The
+                    // next update, started from a newer folder, gets it.
+                    Log.Info($"Install: {folder} is the copy doing this install, it goes on the next update ({ex.GetType().Name})");
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    Log.Info($"Install: {folder} needs rights this copy does not have, the next update will retry");
                 }
                 catch (Exception ex)
                 {
@@ -312,17 +322,97 @@ public static class InstallService
         }
     }
 
-    /// <summary>The version the app was on before the last install, or "" when there is none.</summary>
-    public static string PreviousVersion(string id)
+    /// <summary>
+    /// Keeps the downloaded package beside the installed versions, so a release that turns
+    /// out bad can be put back from the exact bytes that were checked. The file is byte
+    /// identical to the release asset, so this costs a rename, not another download. Runs
+    /// inside the elevated install because Program Files is not writable otherwise, and it
+    /// is best effort: failing to archive never fails an install that already worked.
+    /// </summary>
+    private static void ArchiveZip(string id, string version, string zipPath)
     {
         try
         {
-            var all = InstalledStore.Load();
-            return all.TryGetValue(id, out var state) ? state.PreviousVersion : "";
+            if (string.IsNullOrEmpty(version) || string.IsNullOrEmpty(zipPath) || !File.Exists(zipPath))
+            {
+                Log.Info("Install: nothing to archive for this install");
+                return;
+            }
+
+            var folder = ArchiveFolder(id);
+            Directory.CreateDirectory(folder);
+
+            // Trim before the new zip lands, so the folder never holds three even briefly.
+            TrimArchive(folder, version);
+
+            var target = Path.Combine(folder, version + ".zip");
+            if (File.Exists(target))
+            {
+                Log.Info($"Install: {version} is already archived at {target}");
+                return;
+            }
+
+            try
+            {
+                File.Move(zipPath, target);
+            }
+            catch (Exception)
+            {
+                File.Copy(zipPath, target, true);
+                try { File.Delete(zipPath); } catch { }
+            }
+
+            Log.Info($"Install: archived {version} at {target}");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return "";
+            Log.Warn($"Install: the downloaded package could not be archived: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Keeps the archive at two packages. The oldest goes first, compared as a version
+    /// rather than as text, so 0.1.9 sorts below 0.1.10. Runs before the new zip is added.
+    /// Best effort: a refused delete is logged at Info and the install carries on.
+    /// </summary>
+    private static void TrimArchive(string folder, string incomingVersion)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+
+            var existing = Directory.GetFiles(folder, "*.zip")
+                .Where(f => !Path.GetFileNameWithoutExtension(f).Equals(incomingVersion, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            while (existing.Count >= MaxArchivedVersions)
+            {
+                var oldest = existing[0];
+                foreach (var candidate in existing)
+                {
+                    var olderThanOldest = VersionUtil.Compare(
+                        Path.GetFileNameWithoutExtension(candidate),
+                        Path.GetFileNameWithoutExtension(oldest)) < 0;
+                    if (olderThanOldest) oldest = candidate;
+                }
+
+                try
+                {
+                    File.Delete(oldest);
+                    Log.Info($"Install: archive holds two, removed {Path.GetFileName(oldest)}");
+                }
+                catch (Exception ex)
+                {
+                    Log.Info($"Install: archive could not remove {Path.GetFileName(oldest)} ({ex.Message}), carrying on");
+                    break;
+                }
+
+                existing.Remove(oldest);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Info($"Install: the archive cap was skipped ({ex.Message})");
         }
     }
 

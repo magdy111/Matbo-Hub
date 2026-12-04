@@ -6,6 +6,7 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
 
 namespace AppsHub;
@@ -22,6 +23,7 @@ public sealed partial class MainWindow : Window
         TrySetBackdrop();
         TryExtendTitleBar();
         ResizeAndIcon();
+        SetTitleBarLogo();
 
         Activated += OnFirstActivated;
         Closed += OnClosed;
@@ -118,6 +120,40 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             Log.Warn($"Title bar: could not extend ({ex.Message})");
+        }
+    }
+
+    /// <summary>
+    /// The title bar carries the real logo when the icon files are there, and the Segoe
+    /// glyph when they are not, so a build missing an asset still looks deliberate rather
+    /// than empty.
+    /// </summary>
+    private void SetTitleBarLogo()
+    {
+        try
+        {
+            var scale = Content?.XamlRoot?.RasterizationScale ?? 1.0;
+            var file = scale >= 1.5 ? "hub-48.png" : "hub-32.png";
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", file);
+
+            if (!File.Exists(path))
+            {
+                path = Path.Combine(AppContext.BaseDirectory, "Assets", "hub-32.png");
+                if (!File.Exists(path))
+                {
+                    Log.Info("Title bar: no logo file, keeping the glyph");
+                    return;
+                }
+            }
+
+            AppLogo.Source = new BitmapImage(new Uri(path));
+            AppLogo.Visibility = Visibility.Visible;
+            AppLogoGlyph.Visibility = Visibility.Collapsed;
+            Log.Info($"Title bar: logo from {Path.GetFileName(path)}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Title bar: the logo could not be set, keeping the glyph ({ex.Message})");
         }
     }
 

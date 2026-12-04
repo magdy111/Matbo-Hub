@@ -16,7 +16,7 @@ public static class Housekeeping
             var running = InstallService.RunningVersion(appId);
             if (!string.IsNullOrEmpty(running))
             {
-                InstallService.PruneOtherVersions(appId, running, InstallService.PreviousVersion(appId));
+                InstallService.PruneOtherVersions(appId, running);
             }
         }
         catch (Exception ex)

@@ -16,7 +16,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.14</Version>
+    <Version>0.1.15</Version>
+    <Product>Apps Hub</Product>
+    <Company>Apps Hub</Company>
+    <FileDescription>Apps Hub</FileDescription>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ApplicationIcon>Assets\hub.ico</ApplicationIcon>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
@@ -32,6 +35,20 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Assets\hub-update.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Icon files the tray and the title bar use. Each is optional so a late asset
+         cannot break the build; the code falls back when one is missing. -->
+    <Content Include="Assets\tray-light.ico" Condition="Exists('Assets\tray-light.ico')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\tray-dark.ico" Condition="Exists('Assets\tray-dark.ico')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\hub-32.png" Condition="Exists('Assets\hub-32.png')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\hub-48.png" Condition="Exists('Assets\hub-48.png')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

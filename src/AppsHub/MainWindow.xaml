@@ -16,7 +16,10 @@
 
         <Grid x:Name="AppTitleBar" Height="48" Padding="16,0,0,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
-                <FontIcon Glyph="&#xE71D;" FontSize="16" />
+                <Grid x:Name="AppLogoHost" Width="20" Height="20" VerticalAlignment="Center">
+                    <Image x:Name="AppLogo" Stretch="Uniform" Visibility="Collapsed" />
+                    <FontIcon x:Name="AppLogoGlyph" Glyph="&#xE71D;" FontSize="16" />
+                </Grid>
                 <TextBlock Text="AppsHub" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
             </StackPanel>
         </Grid>

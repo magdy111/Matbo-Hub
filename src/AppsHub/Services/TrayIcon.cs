@@ -16,6 +16,7 @@ public sealed class TrayIcon : IDisposable
     private const int WM_LBUTTONDBLCLK = 0x0203;
     private const int WM_RBUTTONUP = 0x0205;
     private const int WM_CONTEXTMENU = 0x007B;
+    private const int WM_SETTINGCHANGE = 0x001A;
 
     private const int NIM_ADD = 0x00000000;
     private const int NIM_MODIFY = 0x00000001;
@@ -42,10 +43,20 @@ public sealed class TrayIcon : IDisposable
 
     private const int HWND_MESSAGE = -3;
 
+    private const int KEY_READ = 0x20019;
+    private const int REG_DWORD = 4;
+
+    private static readonly IntPtr HKEY_CURRENT_USER = new(unchecked((int)0x80000001));
+
     private static WndProcDelegate? _wndProc;   // keep the delegate alive for the window's lifetime
 
     private IntPtr _hwnd = IntPtr.Zero;
     private IntPtr _icon = IntPtr.Zero;
+    private IntPtr _baseIcon = IntPtr.Zero;
+    private IntPtr _updateIcon = IntPtr.Zero;
+    private bool _baseFromFile;
+    private bool _updateFromFile;
+    private bool _updateAvailable;
     private bool _added;
 
     public event EventHandler? OpenRequested;
@@ -58,7 +69,7 @@ public sealed class TrayIcon : IDisposable
     {
         Tooltip = tooltip;
         if (_hwnd == IntPtr.Zero) CreateWindow();
-        LoadIconImage();
+        _icon = BaseIcon();
         AddOrModifyIcon();
     }
 
@@ -96,18 +107,131 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
-    private void LoadIconImage()
+    /// <summary>
+    /// The notification area is dark by default and light when the person uses light mode,
+    /// so the icon comes in two colourways. A missing file falls back to the full-colour
+    /// app icon, and that to the Windows default, so the tray is never empty.
+    /// </summary>
+    private IntPtr BaseIcon()
     {
-        if (_icon != IntPtr.Zero) return;
-        var path = Path.Combine(AppContext.BaseDirectory, "Assets", "hub.ico");
-        if (File.Exists(path))
+        if (_baseIcon != IntPtr.Zero) return _baseIcon;
+
+        var light = LightTaskbarSetting();
+        var names = light is null
+            ? new[] { "hub.ico", "tray-light.ico" }
+            : light.Value != 0
+                ? new[] { "tray-dark.ico", "hub.ico" }
+                : new[] { "tray-light.ico", "hub.ico" };
+
+        foreach (var name in names)
         {
-            _icon = LoadImage(IntPtr.Zero, path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
+            var handle = LoadIconFile(name);
+            if (handle != IntPtr.Zero)
+            {
+                _baseIcon = handle;
+                _baseFromFile = true;
+                Log.Info($"Tray: using {name} (light taskbar: {(light is null ? "unknown" : light.Value.ToString())})");
+                return _baseIcon;
+            }
         }
-        if (_icon == IntPtr.Zero)
+
+        _baseIcon = LoadIcon(IntPtr.Zero, new IntPtr(IDI_APPLICATION));
+        _baseFromFile = false;
+        Log.Warn("Tray: no icon file was found, falling back to the Windows default icon");
+        return _baseIcon;
+    }
+
+    private IntPtr UpdateIcon()
+    {
+        if (_updateIcon != IntPtr.Zero) return _updateIcon;
+        _updateIcon = LoadIconFile("hub-update.ico");
+        _updateFromFile = _updateIcon != IntPtr.Zero;
+        return _updateIcon;
+    }
+
+    private static IntPtr LoadIconFile(string name)
+    {
+        try
         {
-            _icon = LoadIcon(IntPtr.Zero, new IntPtr(IDI_APPLICATION));
-            Log.Warn("Falling back to the default application icon in the tray");
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", name);
+            if (!File.Exists(path)) return IntPtr.Zero;
+            return LoadImage(IntPtr.Zero, path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Tray: {name} could not be loaded: {ex.Message}");
+            return IntPtr.Zero;
+        }
+    }
+
+    /// <summary>Swaps in the update badge, or back to the normal icon. Silent if the badge is missing.</summary>
+    public void SetUpdateAvailable(bool available)
+    {
+        if (_updateAvailable == available) return;
+        _updateAvailable = available;
+
+        var next = available ? UpdateIcon() : BaseIcon();
+        if (next == IntPtr.Zero || next == _icon) return;
+
+        _icon = next;
+        if (_added) AddOrModifyIcon();
+        Log.Info($"Tray: icon switched to {(available ? "the update badge" : "the normal icon")}");
+    }
+
+    /// <summary>Windows changed the taskbar theme while the Hub was running.</summary>
+    private void RefreshThemeIcon()
+    {
+        if (_updateAvailable) return;
+
+        var previous = _baseIcon;
+        var previousFromFile = _baseFromFile;
+        _baseIcon = IntPtr.Zero;
+        _baseFromFile = false;
+
+        var next = BaseIcon();
+        if (next == IntPtr.Zero) return;
+
+        _icon = next;
+        if (_added) AddOrModifyIcon();
+
+        if (previous != IntPtr.Zero && previous != next && previousFromFile)
+        {
+            DestroyIcon(previous);
+        }
+    }
+
+    /// <summary>1 when the taskbar is light, 0 when it is dark, null when Windows does not say.</summary>
+    private static int? LightTaskbarSetting()
+    {
+        try
+        {
+            if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                    0, KEY_READ, out var key) != 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                var data = new byte[4];
+                var size = data.Length;
+                if (RegQueryValueExW(key, "SystemUsesLightTheme", IntPtr.Zero, out var type, data, ref size) != 0)
+                {
+                    return null;
+                }
+                if (type != REG_DWORD || size < 4) return null;
+                return BitConverter.ToInt32(data, 0);
+            }
+            finally
+            {
+                RegCloseKey(key);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Tray: the taskbar theme could not be read: {ex.Message}");
+            return null;
         }
     }
 
@@ -141,6 +265,12 @@ public sealed class TrayIcon : IDisposable
 
     private IntPtr WindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
+        if (msg == WM_SETTINGCHANGE)
+        {
+            RefreshThemeIcon();
+            return DefWindowProc(hwnd, msg, wParam, lParam);
+        }
+
         if (msg == WM_TRAYICON)
         {
             var mouse = (int)lParam.ToInt64() & 0xFFFF;
@@ -207,16 +337,21 @@ public sealed class TrayIcon : IDisposable
             Shell_NotifyIcon(NIM_DELETE, ref data);
             _added = false;
         }
-        if (_icon != IntPtr.Zero)
-        {
-            DestroyIcon(_icon);
-            _icon = IntPtr.Zero;
-        }
+        _icon = IntPtr.Zero;
+        ReleaseIcon(ref _baseIcon, _baseFromFile);
+        ReleaseIcon(ref _updateIcon, _updateFromFile);
         if (_hwnd != IntPtr.Zero)
         {
             DestroyWindow(_hwnd);
             _hwnd = IntPtr.Zero;
         }
+    }
+
+    private static void ReleaseIcon(ref IntPtr handle, bool fromFile)
+    {
+        if (handle == IntPtr.Zero) return;
+        if (fromFile) DestroyIcon(handle);
+        handle = IntPtr.Zero;
     }
 
     private delegate IntPtr WndProcDelegate(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
@@ -322,4 +457,13 @@ public sealed class TrayIcon : IDisposable
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int RegOpenKeyExW(IntPtr key, string subKey, int options, int rights, out IntPtr result);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int RegQueryValueExW(IntPtr key, string valueName, IntPtr reserved, out int type, byte[] data, ref int size);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern int RegCloseKey(IntPtr key);
 }

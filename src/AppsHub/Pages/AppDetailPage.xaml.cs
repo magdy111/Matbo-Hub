@@ -187,14 +187,34 @@ public sealed partial class AppDetailPage : Page
             return;
         }
 
-        try { File.Delete(download.FilePath!); } catch { }
+        // The downloaded zip is no longer deleted here: the elevated install moves it into
+        // the archive folder, so a bad release can be put back later.
 
-        if (string.Equals(_entry.Id, "appshub", StringComparison.OrdinalIgnoreCase))
+        var isHub = string.Equals(_entry.Id, "appshub", StringComparison.OrdinalIgnoreCase);
+        if (isHub)
         {
             ShortcutService.PointAt(install.ExePath);
         }
 
         RefreshInstalled();
+
+        if (isHub)
+        {
+            // The running window is still the old build. Start the new one and step aside,
+            // and stay put with a clear message if it will not start.
+            SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
+                "Opening the new version...");
+            if (App.TryRelaunch(install.ExePath))
+            {
+                App.Shutdown();
+                return;
+            }
+
+            SetStatus(InfoBarSeverity.Warning, "Installed, but it did not reopen",
+                "Close the Hub and open it again to run the new version.");
+            return;
+        }
+
         SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
             $"Installed in {install.Folder}");
     }
@@ -235,6 +255,22 @@ public sealed partial class AppDetailPage : Page
         }
 
         RefreshInstalled();
+
+        if (string.Equals(_id, "appshub", StringComparison.OrdinalIgnoreCase))
+        {
+            ShortcutService.PointAt(result.ExePath);
+            SetStatus(InfoBarSeverity.Success, "Rolled back", "Opening the earlier version...");
+            if (App.TryRelaunch(result.ExePath))
+            {
+                App.Shutdown();
+                return;
+            }
+
+            SetStatus(InfoBarSeverity.Warning, "Rolled back, but it did not reopen",
+                "Close the Hub and open it again to run the earlier version.");
+            return;
+        }
+
         SetStatus(InfoBarSeverity.Success, "Rolled back", $"Now on the earlier version, in {result.Folder}");
     }
 

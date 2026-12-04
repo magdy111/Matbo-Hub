@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
@@ -9,6 +11,7 @@ namespace AppsHub;
 public partial class App : Application
 {
     private static bool _shuttingDown;
+    private static Mutex? _instanceMutex;
 
     public static MainWindow? Main { get; private set; }
     public static TrayIcon? Tray { get; private set; }
@@ -52,6 +55,13 @@ public partial class App : Application
 
             LogStartupInfo();
 
+            if (!TakeSingleInstance())
+            {
+                Log.Info("OnLaunched: another copy of the Hub is already running, this one exits");
+                Environment.Exit(0);
+                return;
+            }
+
             InstallService.AdoptIfInstallerCopy("appshub");
 
             // Repaired on every start, not only after an install, so a shortcut that was
@@ -77,9 +87,13 @@ public partial class App : Application
             Tray.Show("AppsHub - Windows apps");
             Log.Info("OnLaunched: tray icon done");
 
-            Updates.StateChanged += (_, _) => Tray?.SetTooltip(Updates.UpdateCount > 0
-                ? $"AppsHub - {Updates.UpdateCount} update(s) available"
-                : $"AppsHub - {Updates.StatusText}");
+            Updates.StateChanged += (_, _) =>
+            {
+                Tray?.SetTooltip(Updates.UpdateCount > 0
+                    ? $"AppsHub - {Updates.UpdateCount} update(s) available"
+                    : $"AppsHub - {Updates.StatusText}");
+                Tray?.SetUpdateAvailable(Updates.UpdateCount > 0);
+            };
 
             Updates.Start();
             Log.Info("OnLaunched: done");
@@ -91,6 +105,88 @@ public partial class App : Application
         }
     }
 
+
+    /// <summary>
+    /// One Hub per user session. A copy started by the update hand-off waits for the old one
+    /// to let go, so the two never overlap and no second window or stray tray icon appears.
+    /// If the lock cannot be taken at all, the app starts anyway rather than refusing to run.
+    /// </summary>
+    private static bool TakeSingleInstance()
+    {
+        try
+        {
+            _instanceMutex = new Mutex(false, @"Local\AppsHub.SingleInstance");
+            var wait = HasRelaunchFlag() ? TimeSpan.FromSeconds(30) : TimeSpan.Zero;
+
+            try
+            {
+                if (_instanceMutex.WaitOne(wait))
+                {
+                    Log.Info("Single instance: this copy owns the Hub");
+                    return true;
+                }
+            }
+            catch (AbandonedMutexException)
+            {
+                Log.Info("Single instance: the previous copy did not let go cleanly, taking over");
+                return true;
+            }
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Single instance: the check failed, starting anyway ({ex.Message})");
+            return true;
+        }
+    }
+
+    private static bool HasRelaunchFlag()
+    {
+        var args = Environment.GetCommandLineArgs();
+        return Array.Exists(args, a => a.Equals("--relaunch", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Starts the newly installed copy and lets the caller close this one. Deliberately
+    /// unelevated with UseShellExecute off: the install ran elevated, but the window the
+    /// person uses must not be an administrator window. False means nothing started, and
+    /// the caller keeps the current window alive and says so.
+    /// </summary>
+    public static bool TryRelaunch(string? exePath)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+            {
+                Log.Warn($"Relaunch: there is no exe at '{exePath}'");
+                return false;
+            }
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = exePath,
+                Arguments = "--relaunch",
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(exePath) ?? ""
+            };
+
+            using var process = Process.Start(startInfo);
+            if (process is null)
+            {
+                Log.Warn("Relaunch: Windows did not start the new copy");
+                return false;
+            }
+
+            Log.Info($"Relaunch: started {exePath} (pid {process.Id}), this copy is closing");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Relaunch: the new copy did not start ({ex.Message})");
+            return false;
+        }
+    }
 
     /// <summary>
     /// The elevated install instance is told which folder to keep its state in, so the record
@@ -155,7 +251,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.14 starting");
+        Log.Info($"AppsHub 0.1.15 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");
@@ -179,6 +275,15 @@ public partial class App : Application
         _shuttingDown = true;
 
         Log.Info("AppsHub shutting down");
+        try
+        {
+            _instanceMutex?.ReleaseMutex();
+        }
+        catch (Exception)
+        {
+            // not owned here, nothing to release
+        }
+
         try
         {
             Updates.Stop();
