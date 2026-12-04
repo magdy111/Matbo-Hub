@@ -1,16 +1,16 @@
 {
-  "generated": "2026-12-04T20:40:30.7666711Z",
+  "generated": "2026-12-04T20:46:14.4930481Z",
   "apps": [
     {
       "id": "appshub",
-      "version": "0.1.13",
-      "tag": "v0.1.13",
-      "asset": "appshub-win-x64-0.1.13.zip",
-      "size": 11720579,
-      "sha256": "ca75f62a5b5710ffc6564762242d0f75ca0710a7e6cf2f960e23d83a022a042f",
+      "version": "0.1.14",
+      "tag": "v0.1.14",
+      "asset": "appshub-win-x64-0.1.14.zip",
+      "size": 11722773,
+      "sha256": "9084eff9ab57b9307e7e677c5fa11055b2632e13a5791f57910c64c67edcb4aa",
       "prerelease": false,
-      "published": "2026-12-04T20:40:30.7622889Z",
-      "notes": "Apps Hub 0.1.13 for Windows.\r\n\r\n**Install it with `AppsHub-Setup-0.1.13.exe`.** One download, one Windows permission prompt, and the Hub ends up in `C:\\Program Files\\AppsHub` with a Start menu shortcut and an entry in Settings so you can uninstall it normally.\r\n\r\n- The installer builds again. The step that fetches the Windows App Runtime was written in a way the installer compiler reads as a broken constant, so the 0.1.12 build stopped before it produced anything. That step now uses the `curl.exe` that ships with Windows and holds no script block at all, so there is nothing left for the compiler to misread.\r\n- Updates come down in several parts at once instead of one stream, up to eight, which makes a slow connection go faster. If the server will not serve parts, or one part fails, or the joined file does not match the published SHA-256, the Hub quietly downloads it again the ordinary way. The download never fails because of this; the worst case is the old speed.\r\n- The Hub now points at `magdy111/Matbo-Hub`, the renamed repository, for its release feed, its update downloads and its catalog. Old links keep working, so nothing breaks for a copy that is already installed.\r\n- Update checks read the small `catalog.json` published with each release instead of the GitHub API, so they no longer hit its per-address request limit. When a check cannot go through, the Hub says when it last checked, that nothing is wrong with the install, when it will try again, and offers a button to open the release page.\r\n- The Start menu shortcut follows the version the Hub is actually running, including after an update.\r\n\r\nNot done yet: Windows builds of Project Archiver, Video Assets and Build Apps; Arabic RTL interface; code signing.\r\n"
+      "published": "2026-12-04T20:46:14.4890107Z",
+      "notes": "Apps Hub 0.1.14 for Windows.\r\n\r\n**Install it with `AppsHub-Setup-0.1.14.exe`.** One download, one Windows permission prompt, and the Hub ends up in `C:\\Program Files\\AppsHub` with a Start menu shortcut and an entry in Settings so you can uninstall it normally.\r\n\r\n- The Start menu entry now repairs itself. Every time the Hub starts it checks that `Apps Hub.lnk` is there and that it opens the build that is actually running, and writes it again if not. Delete it, or update the Hub, and it comes back on the next start with nothing to click.\r\n- Old versions no longer pile up. After an install or an update the Hub removes the version folders it no longer uses, so builds do not accumulate in `Program Files`. It always keeps the version it is running and the one before it, so \"Roll back\" still has somewhere to go. It never touches a folder that is in use, and if Windows refuses the delete it says nothing and tries again next time.\r\n- Leftover downloads are cleared. A download that was interrupted used to leave its zip in the temp folder for good; anything older than a day is now removed at start.\r\n- The \"Roll back\" button only lights up when an earlier version is really on disk, instead of offering a rollback that cannot work.\r\n- Updates come down in several parts at once instead of one stream, up to eight, which makes a slow connection go faster. If the server will not serve parts, or one part fails, or the joined file does not match the published SHA-256, the Hub quietly downloads it again the ordinary way.\r\n- The Hub points at `magdy111/Matbo-Hub` for its release feed, its update downloads and its catalog, and reads the small `catalog.json` published with each release instead of the GitHub API.\r\n\r\nNot done yet: Windows builds of Project Archiver, Video Assets and Build Apps; Arabic RTL interface; code signing.\r\n"
     }
   ]
 }
