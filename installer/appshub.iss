@@ -49,7 +49,9 @@ Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cr
 Name: "{userprograms}\Apps Hub"; Filename: "{app}\AppsHub.exe"; WorkingDir: "{app}"; IconFilename: "{app}\AppsHub.exe"; Comment: "Apps Hub"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""$ProgressPreference='SilentlyContinue'; try { Invoke-WebRequest -Uri 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile '{tmp}\WindowsAppRuntimeInstall-x64.exe' -UseBasicParsing } catch { exit 1 }"""; StatusMsg: "Downloading the Windows App Runtime (about 120 MB, one time)..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
+; curl.exe ships with Windows 10 1803 and later. No script block here on purpose:
+; a brace inside a [Run] parameter would be read as the start of an Inno constant.
+Filename: "curl.exe"; Parameters: "-fsSL --retry 2 -o ""{tmp}\WindowsAppRuntimeInstall-x64.exe"" ""https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe"""; StatusMsg: "Downloading the Windows App Runtime (about 120 MB, one time)..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
 Filename: "{tmp}\WindowsAppRuntimeInstall-x64.exe"; Parameters: "--quiet"; StatusMsg: "Installing the Windows App Runtime..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
 Filename: "{app}\AppsHub.exe"; Description: "Start Apps Hub"; Flags: nowait postinstall skipifsilent
 
@@ -66,6 +68,6 @@ var
   ResultCode: Integer;
   Params: String;
 begin
-  Params := '-NoProfile -ExecutionPolicy Bypass -Command "if (Get-AppxPackage -Name ''Microsoft.WindowsAppRuntime.2.7*'') { exit 0 } else { exit 1 }"';
+  Params := '-NoProfile -ExecutionPolicy Bypass -Command "exit [int](-not (Get-AppxPackage -Name ''Microsoft.WindowsAppRuntime.2.7*''))"';
   Result := not (Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0));
 end;

@@ -29,7 +29,7 @@ public static class AppRegistry
             Name = "Project Archiver",
             Description = "Archive finished projects and the media they use, then restore them later.",
             Glyph = "\uE7B8",
-            Repo = "magdy111/project-archiver",
+            Repo = "magdy111/Matbo-Hub",
             Notes = "Public repository, created by the user on 2026-12-04. No Windows build yet."
         },
         new RegistryEntry
@@ -38,7 +38,7 @@ public static class AppRegistry
             Name = "Apps Hub",
             Description = "The hub itself. Keep it current and it keeps everything else current.",
             Glyph = "\uE80F",
-            Repo = "magdy111/project-archiver",
+            Repo = "magdy111/Matbo-Hub",
             Notes = "The Hub releases live in the same repository as Project Archiver, one release per app version."
         }
     };
