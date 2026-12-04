@@ -1,0 +1,278 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using AppsHub.Models;
+using AppsHub.Services;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+
+namespace AppsHub.Pages;
+
+public sealed partial class AppDetailPage : Page
+{
+    private string _id = "";
+    private RegistryEntry? _entry;
+    private ReleaseInfo? _release;
+    private bool _busy;
+
+    public AppDetailPage()
+    {
+        InitializeComponent();
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        _id = e.Parameter as string ?? AppRegistry.All.FirstOrDefault()?.Id ?? "";
+        _entry = AppRegistry.All.FirstOrDefault(x => x.Id == _id);
+        _ = LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_entry is null)
+        {
+            SetStatus(InfoBarSeverity.Error, "Unknown app", "This app is not in the list.");
+            return;
+        }
+
+        NameText.Text = _entry.Name;
+        DescText.Text = _entry.Description;
+        RepoText.Text = _entry.HasRepo
+            ? $"Repository: {_entry.Repo}"
+            : "Repository: not set yet. This entry is a placeholder until the repository exists.";
+
+        RefreshInstalled();
+
+        if (!_entry.HasRepo)
+        {
+            InstallButton.IsEnabled = false;
+            CheckButton.IsEnabled = false;
+            SetStatus(InfoBarSeverity.Warning, "Waiting on the repository name",
+                "Nothing to check until this app has a GitHub repository with a release in it.");
+            return;
+        }
+
+        await CheckAsync();
+    }
+
+    private void RefreshInstalled()
+    {
+        var installed = InstalledStore.Load();
+        installed.TryGetValue(_id, out var state);
+
+        InstalledText.Text = state is null || string.IsNullOrEmpty(state.Version) ? "Not installed" : state.Version;
+
+        var canOpen = state is not null && !string.IsNullOrEmpty(state.Path) && File.Exists(state.Path);
+        OpenButton.IsEnabled = canOpen && !_busy;
+        RollbackButton.IsEnabled = state is not null
+            && !string.IsNullOrEmpty(state.PreviousVersion)
+            && !_busy;
+    }
+
+    private async Task CheckAsync()
+    {
+        if (_entry is null || !_entry.HasRepo) return;
+
+        SetBusy(true, "Checking GitHub Releases...");
+        ErrorText.Visibility = Visibility.Collapsed;
+
+        var result = await ReleasesClient.GetLatestAsync(_entry, App.Updates.Channel, CancellationToken.None);
+        _release = result.Release;
+
+        if (_release is null)
+        {
+            AvailableText.Text = "-";
+            SizeText.Text = "-";
+            PublishedText.Text = "-";
+            NotesPanel.Visibility = Visibility.Collapsed;
+            InstallButton.IsEnabled = false;
+
+            var severity = result.NotFound || result.RateLimited ? InfoBarSeverity.Error : InfoBarSeverity.Warning;
+            SetStatus(severity, result.Message, result.NotFound
+                ? "A private repository needs a sign-in, which comes with a later milestone."
+                : "");
+            SetBusy(false, "");
+            return;
+        }
+
+        AvailableText.Text = _release.Version + (_release.Prerelease ? " (beta)" : "");
+
+        var asset = _release.AppAsset(_entry.Id);
+        SizeText.Text = asset is null ? "no Windows build in this release" : FormatSize(asset.Size);
+        PublishedText.Text = _release.PublishedAt is null ? "-" : _release.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+
+        NotesText.Text = string.IsNullOrWhiteSpace(_release.Notes) ? "No notes for this release." : _release.Notes.Trim();
+        NotesPanel.Visibility = Visibility.Visible;
+
+        var installed = InstalledStore.Load();
+        installed.TryGetValue(_id, out var state);
+        var installedVersion = state?.Version ?? "";
+
+        if (asset is null)
+        {
+            InstallButton.Content = "Install";
+            InstallButton.IsEnabled = false;
+            SetStatus(InfoBarSeverity.Warning, "No Windows build in this release",
+                "The release exists but has no .zip for this app yet.");
+        }
+        else if (string.IsNullOrEmpty(installedVersion))
+        {
+            InstallButton.Content = "Install " + _release.Version;
+            InstallButton.IsEnabled = !_busy;
+            SetStatus(InfoBarSeverity.Informational, $"{_release.Version} is ready to install",
+                $"{FormatSize(asset.Size)} will be downloaded and checked before it runs.");
+        }
+        else if (VersionUtil.Compare(_release.Version, installedVersion) > 0)
+        {
+            InstallButton.Content = "Update to " + _release.Version;
+            InstallButton.IsEnabled = !_busy;
+            SetStatus(InfoBarSeverity.Informational, $"Update available: {installedVersion} to {_release.Version}", "");
+        }
+        else
+        {
+            InstallButton.Content = "Reinstall " + _release.Version;
+            InstallButton.IsEnabled = !_busy;
+            SetStatus(InfoBarSeverity.Success, "Up to date", $"Installed version {installedVersion}.");
+        }
+
+        SetBusy(false, "");
+    }
+
+    private async void Install_Click(object sender, RoutedEventArgs e)
+    {
+        if (_entry is null || _release is null) return;
+
+        var asset = _release.AppAsset(_entry.Id);
+        if (asset is null) return;
+
+        var temp = Path.Combine(Path.GetTempPath(), "AppsHub", $"{_entry.Id}-{_release.Version}");
+        var progress = new Progress<double>(value =>
+        {
+            DownloadBar.IsIndeterminate = false;
+            DownloadBar.Value = Math.Clamp(value * 100, 0, 100);
+            ProgressText.Text = $"{value * 100:0}% of {FormatSize(asset.Size)}";
+        });
+
+        SetBusy(true, $"Downloading {asset.Name}...");
+        ErrorText.Visibility = Visibility.Collapsed;
+        DownloadBar.IsIndeterminate = false;
+        DownloadBar.Value = 0;
+
+        var download = await DownloadService.DownloadAndVerifyAsync(_release, asset, temp, progress, CancellationToken.None);
+        if (!download.Ok || string.IsNullOrEmpty(download.FilePath))
+        {
+            SetBusy(false, "");
+            SetStatus(InfoBarSeverity.Error, "Download refused", download.Message);
+            ShowError(download.Message);
+            return;
+        }
+
+        ProgressText.Text = "Checksum matched. Asking Windows for permission to write Program Files...";
+        var install = await Task.Run(() => InstallService.RequestInstall(_entry.Id, _release.Version, download.FilePath!, download.Sha256));
+        SetBusy(false, "");
+
+        if (install.Cancelled)
+        {
+            SetStatus(InfoBarSeverity.Warning, "Install cancelled", install.Message);
+            return;
+        }
+
+        if (!install.Ok)
+        {
+            SetStatus(InfoBarSeverity.Error, "Install failed", install.Message);
+            ShowError(install.Message);
+            return;
+        }
+
+        try { File.Delete(download.FilePath!); } catch { }
+
+        RefreshInstalled();
+        SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
+            $"Installed in {install.Folder}");
+    }
+
+    private async void Check_Click(object sender, RoutedEventArgs e)
+    {
+        await CheckAsync();
+    }
+
+    private void Open_Click(object sender, RoutedEventArgs e)
+    {
+        var installed = InstalledStore.Load();
+        if (!installed.TryGetValue(_id, out var state) || string.IsNullOrEmpty(state.Path) || !File.Exists(state.Path))
+        {
+            SetStatus(InfoBarSeverity.Warning, "Nothing to open", "This app is not installed.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = state.Path, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not start the installed app", ex);
+            ShowError($"Could not start it: {ex.Message}");
+        }
+    }
+
+    private void Rollback_Click(object sender, RoutedEventArgs e)
+    {
+        var result = InstallService.Rollback(_id);
+        if (!result.Ok)
+        {
+            SetStatus(InfoBarSeverity.Error, "Rollback failed", result.Message);
+            ShowError(result.Message);
+            return;
+        }
+
+        RefreshInstalled();
+        SetStatus(InfoBarSeverity.Success, "Rolled back", $"Now on the earlier version, in {result.Folder}");
+    }
+
+    private void SetBusy(bool busy, string text)
+    {
+        _busy = busy;
+        ProgressPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        DownloadBar.IsIndeterminate = true;
+        ProgressText.Text = text;
+
+        CheckButton.IsEnabled = !busy;
+        InstallButton.IsEnabled = !busy && _release is not null;
+
+        if (!busy) RefreshInstalled();
+    }
+
+    private void SetStatus(InfoBarSeverity severity, string title, string message)
+    {
+        StatusBar.Severity = severity;
+        StatusBar.Title = title;
+        StatusBar.Message = message ?? "";
+        StatusBar.IsOpen = true;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorText.Visibility = Visibility.Visible;
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes <= 0) return "-";
+        string[] units = { "B", "KB", "MB", "GB" };
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return $"{value:0.#} {units[unit]}";
+    }
+}

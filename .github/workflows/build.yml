@@ -1,0 +1,54 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show the SDK in use
+        shell: pwsh
+        run: dotnet --info
+
+      - name: Restore
+        shell: pwsh
+        run: dotnet restore src/AppsHub/AppsHub.csproj 2>&1 | Tee-Object -FilePath build.log
+
+      - name: Publish (win-x64, framework-dependent)
+        shell: pwsh
+        run: dotnet publish src/AppsHub/AppsHub.csproj -c Release -o publish 2>&1 | Tee-Object -FilePath build.log -Append
+
+      - name: Zip the output
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath AppsHub-win-x64.zip -Force
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: AppsHub-win-x64
+          path: AppsHub-win-x64.zip
+          if-no-files-found: error
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: warn

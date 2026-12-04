@@ -1,0 +1,43 @@
+using System;
+using System.Collections.Generic;
+
+namespace AppsHub.Models;
+
+public sealed class Catalog
+{
+    public List<CatalogApp> Apps { get; set; } = new();
+}
+
+public sealed class CatalogApp
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Version { get; set; } = "";
+    public string Channel { get; set; } = "stable";
+    public string Url { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string Notes { get; set; } = "";
+    public string MinWindows { get; set; } = "";
+}
+
+public sealed class InstalledApp
+{
+    public string Version { get; set; } = "";
+    public string Path { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string PreviousVersion { get; set; } = "";
+    public DateTimeOffset? InstalledAt { get; set; }
+}
+
+public sealed class AppRow
+{
+    public string Id { get; set; } = "";
+    public bool HasRepo { get; set; } = true;
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string InstalledVersion { get; set; } = "";
+    public string AvailableVersion { get; set; } = "";
+    public string Status { get; set; } = "";
+    public bool HasUpdate { get; set; }
+}

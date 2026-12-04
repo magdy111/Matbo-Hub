@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppsHub.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,20">
+        <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Update source (catalog JSON)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBox x:Name="PrimaryBox" PlaceholderText="https://raw.githubusercontent.com/owner/repo/main/catalog.json" />
+                <TextBlock Text="Fallback source, used when the first one fails" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                <TextBox x:Name="FallbackBox" PlaceholderText="https://example.com/catalog.json" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Channel" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ComboBox x:Name="ChannelBox" MinWidth="180">
+                    <ComboBoxItem Content="stable" />
+                    <ComboBoxItem Content="beta" />
+                </ComboBox>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="Check for updates every (hours)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <NumberBox x:Name="IntervalBox" Minimum="1" Maximum="24" SpinButtonPlacementMode="Compact" MinWidth="160" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
+                <Button Content="Check now" Click="Check_Click" />
+                <Button Content="Open the data folder" Click="OpenData_Click" />
+            </StackPanel>
+
+            <InfoBar x:Name="SavedBar" IsOpen="False" IsClosable="True" Severity="Success"
+                     Title="Saved" Message="Settings were written to disk." />
+
+            <TextBlock x:Name="VersionText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,66 @@
+# NOT ACTIVE YET. This is the shape of the log-upload workflow for M1.
+# It only works after:
+#   1. a private repo exists for the logs (for example OWNER/appshub-logs), and
+#   2. a fine-grained token with "Issues: write" + "Contents: write" on that repo
+#      is saved as the secret LOGS_TOKEN in the app repo.
+# Copy it to .github/workflows/logs-repo.yml when those two exist, and replace OWNER.
+name: logs-repo
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: What this report is about
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and keep the full log
+        shell: pwsh
+        run: dotnet build src/AppsHub/AppsHub.csproj -c Release 2>&1 | Tee-Object -FilePath build.log
+
+      - name: Push the full log to the private logs repo
+        shell: pwsh
+        env:
+          LOGS_TOKEN: ${{ secrets.LOGS_TOKEN }}
+        run: |
+          if (-not $env:LOGS_TOKEN) {
+            Write-Host "LOGS_TOKEN is not set, skipping the upload."
+            exit 0
+          }
+          $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+          git clone --depth 1 "https://x-access-token:$env:LOGS_TOKEN@github.com/OWNER/appshub-logs.git" logs
+          New-Item -ItemType Directory -Force -Path "logs/builds" | Out-Null
+          Copy-Item build.log "logs/builds/build-$stamp.log"
+          Push-Location logs
+          git config user.name "appshub-bot"
+          git config user.email "appshub-bot@users.noreply.github.com"
+          git add builds
+          git commit -m "build log $stamp"
+          git push
+          Pop-Location
+
+      - name: Open one issue per report in the logs repo
+        shell: pwsh
+        env:
+          LOGS_TOKEN: ${{ secrets.LOGS_TOKEN }}
+          NOTE: ${{ inputs.note }}
+        run: |
+          if (-not $env:LOGS_TOKEN) { exit 0 }
+          $body = @{ title = "report: $env:NOTE"; body = "Full log: see builds/ in this repo. Commit ${{ github.sha }}." } | ConvertTo-Json
+          Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/OWNER/appshub-logs/issues" `
+            -Headers @{ Authorization = "Bearer $env:LOGS_TOKEN"; Accept = "application/vnd.github+json" } `
+            -Body $body -ContentType "application/json"

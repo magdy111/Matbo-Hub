@@ -1,0 +1,98 @@
+using System;
+using System.IO;
+
+namespace AppsHub.Services;
+
+public static class Log
+{
+    private static readonly object Gate = new();
+    private static string? _file;
+
+    /// <summary>
+    /// Set only by the elevated install instance, to the profile of the user who asked for
+    /// the install. Windows can run an elevated process under a different account when the
+    /// person has to type an administrator's password, and then the default folder would be
+    /// that other account's, where the Hub would never find its own state.
+    /// </summary>
+    public static string? DataDirectoryOverride { get; set; }
+
+    public static string DataDirectory =>
+        DataDirectoryOverride ??
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AppsHub");
+
+    public static string LogDirectory => Path.Combine(DataDirectory, "logs");
+
+    public static string LogFile => Path.Combine(LogDirectory, "hub.log");
+
+    public static string StartupErrorFile => Path.Combine(DataDirectory, "startup-error.txt");
+
+    public static void Info(string message) => Write("INFO", message);
+
+    public static void Warn(string message) => Write("WARN", message);
+
+    public static void Error(string message, Exception? ex = null) =>
+        Write("ERROR", ex is null ? message : $"{message} :: {Describe(ex)}");
+
+    /// <summary>
+    /// Something the app cannot recover from. Writes the log, writes a small
+    /// report file that is easy to send, and shows a message box.
+    /// </summary>
+    public static void Fatal(string context, Exception? ex, bool showBox = true)
+    {
+        var detail = ex is null ? "" : Environment.NewLine + Describe(ex);
+        Write("FATAL", context + detail);
+
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            File.AppendAllText(StartupErrorFile,
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {context}{detail}{Environment.NewLine}" +
+                $"App folder: {AppContext.BaseDirectory}{Environment.NewLine}" +
+                $"Log: {LogFile}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch
+        {
+            // ignore
+        }
+
+        if (showBox)
+        {
+            NativeMessageBox.ShowError(
+                $"{context}{Environment.NewLine}{Environment.NewLine}" +
+                $"{(ex is null ? "" : ex.GetType().Name + ": " + ex.Message + Environment.NewLine + Environment.NewLine)}" +
+                $"Details were written to:{Environment.NewLine}{StartupErrorFile}");
+        }
+    }
+
+    private static string Describe(Exception ex)
+    {
+        var text = $"{ex.GetType().Name}: {ex.Message}";
+        if (ex.InnerException is not null)
+        {
+            text += $" | inner: {ex.InnerException.GetType().Name}: {ex.InnerException.Message}";
+        }
+        if (!string.IsNullOrWhiteSpace(ex.StackTrace))
+        {
+            var first = ex.StackTrace!.Split('\n');
+            text += " | at " + first[0].Trim();
+        }
+        return text;
+    }
+
+    private static void Write(string level, string message)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                Directory.CreateDirectory(LogDirectory);
+                _file ??= LogFile;
+                File.AppendAllText(_file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{level}] {message}{Environment.NewLine}");
+            }
+        }
+        catch
+        {
+            // logging must never take the app down
+        }
+    }
+}
