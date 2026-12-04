@@ -26,7 +26,7 @@ public sealed class BuildRow
 
     public string LogButtonText { get; set; } = "View log";
     public Visibility LogButtonVisibility { get; set; } = Visibility.Visible;
-    public string BuildButtonText { get; set; } = "Rebuild";
-    public Style? BuildButtonStyle { get; set; }
+    public Visibility RebuildVisibility { get; set; } = Visibility.Visible;
+    public Visibility BuildVisibility { get; set; } = Visibility.Collapsed;
     public bool ButtonsEnabled { get; set; } = true;
 }

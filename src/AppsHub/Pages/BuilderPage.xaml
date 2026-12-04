@@ -123,8 +123,13 @@
                                     <Button Content="{x:Bind LogButtonText}" Click="RowLog_Click" Tag="{x:Bind Id}"
                                             Visibility="{x:Bind LogButtonVisibility}"
                                             IsEnabled="{x:Bind ButtonsEnabled}" />
-                                    <Button Content="{x:Bind BuildButtonText}" Click="RowBuild_Click" Tag="{x:Bind Id}"
-                                            Style="{x:Bind BuildButtonStyle}" IsEnabled="{x:Bind ButtonsEnabled}" />
+                                    <Button Content="Rebuild" Click="RowBuild_Click" Tag="{x:Bind Id}"
+                                            Visibility="{x:Bind RebuildVisibility}"
+                                            IsEnabled="{x:Bind ButtonsEnabled}" />
+                                    <Button Content="Build" Style="{StaticResource AccentButtonStyle}"
+                                            Click="RowBuild_Click" Tag="{x:Bind Id}"
+                                            Visibility="{x:Bind BuildVisibility}"
+                                            IsEnabled="{x:Bind ButtonsEnabled}" />
                                 </StackPanel>
                             </StackPanel>
                         </Grid>

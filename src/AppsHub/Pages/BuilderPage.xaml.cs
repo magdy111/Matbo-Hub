@@ -17,6 +17,7 @@ using Microsoft.UI.Xaml.Shapes;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Path = System.IO.Path;
 
 namespace AppsHub.Pages;
 
@@ -162,7 +163,7 @@ public sealed partial class BuilderPage : Page
                 row.TimeText = FriendlyTime(failure.At);
                 row.SubText = string.IsNullOrEmpty(failure.Duration) ? "" : $"Stopped after {failure.Duration}";
                 row.LogButtonText = "Open the log";
-                row.BuildButtonText = "Rebuild";
+                row.RebuildVisibility = Visibility.Visible;
             }
             else if (local is not null)
             {
@@ -173,7 +174,7 @@ public sealed partial class BuilderPage : Page
                 row.TimeText = FriendlyTime(local.BuiltAt);
                 row.SubText = string.IsNullOrEmpty(local.Duration) ? "" : $"Took {local.Duration}";
                 row.LogButtonText = "View log";
-                row.BuildButtonText = "Rebuild";
+                row.RebuildVisibility = Visibility.Visible;
             }
             else
             {
@@ -183,10 +184,8 @@ public sealed partial class BuilderPage : Page
                 row.TimeText = "Never built";
                 row.SubText = string.IsNullOrEmpty(project.Version) ? "" : $"Version {project.Version} from project";
                 row.LogButtonVisibility = Visibility.Collapsed;
-                row.BuildButtonText = "Build";
-                row.BuildButtonStyle = Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style)
-                    ? style as Style
-                    : null;
+                row.BuildVisibility = Visibility.Visible;
+                row.RebuildVisibility = Visibility.Collapsed;
             }
 
             if (_running) row.SubText = "One build runs at a time";
