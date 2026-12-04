@@ -47,7 +47,23 @@ public sealed partial class UpdatesPage : Page
             ? "Never checked"
             : $"Last checked {last.Value:HH:mm:ss}";
 
-        if (state == Services.CheckState.NoSource)
+        // Offline is not an error and never worded as one: it is the last good check, shown
+        // with the time it happened, and it clears itself when a live answer comes back.
+        var offline = App.Updates.IsOffline && state != Services.CheckState.Checking;
+        OfflineBar.IsOpen = offline;
+
+        if (offline)
+        {
+            SourceBar.IsOpen = false;
+            CheckBar.IsOpen = false;
+
+            var good = App.Updates.LastGoodCheck;
+            OfflineBar.Title = good is null
+                ? "Offline"
+                : $"Offline, showing what was checked at {good.Value:HH:mm}";
+            OfflineBar.Message = "Everything here comes from the last check that worked. The Hub tries again by itself.";
+        }
+        else if (state == Services.CheckState.NoSource)
         {
             CheckBar.IsOpen = false;
             SourceBar.IsOpen = true;

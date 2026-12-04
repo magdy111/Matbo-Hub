@@ -252,6 +252,56 @@ public sealed partial class AppDetailPage : Page
         await CheckAsync();
     }
 
+    /// <summary>
+    /// Writes one zip into the user's own reports folder. Nothing is uploaded and nothing is
+    /// shared: he can look at it, keep it, or send it wherever he wants.
+    /// </summary>
+    private async void Report_Click(object sender, RoutedEventArgs e)
+    {
+        if (_entry is null) return;
+
+        SetBusy(true, "Collecting the log...");
+        var result = await Task.Run(() => ProblemReport.Create(_entry.Id, _entry.Name));
+        SetBusy(false, "");
+
+        if (!result.Ok)
+        {
+            SetStatus(InfoBarSeverity.Warning, "The report was not written", result.Message);
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Report saved",
+            Content = new TextBlock
+            {
+                Text = $"Saved to:\n{result.Path}\n\nNothing was sent anywhere.",
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true
+            },
+            PrimaryButtonText = "Show the file",
+            CloseButtonText = "Close",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{result.Path}\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Report: Explorer could not be opened ({ex.Message})");
+        }
+    }
+
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         var installed = InstalledStore.Load();

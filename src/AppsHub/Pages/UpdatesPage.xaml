@@ -51,6 +51,10 @@
             </InfoBar.ActionButton>
         </InfoBar>
 
+        <InfoBar x:Name="OfflineBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="0,16,0,0"
+                 Severity="Informational" Title="Offline"
+                 Message="Everything here comes from the last check that worked." />
+
         <TextBlock Grid.Row="3" Margin="0,16,0,8" TextWrapping="Wrap" Opacity="0.7"
                    Style="{StaticResource CaptionTextBlockStyle}"
                    Text="Updates come straight from the repository's own releases. Nothing is sent anywhere." />

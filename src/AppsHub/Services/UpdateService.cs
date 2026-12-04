@@ -25,6 +25,7 @@ public sealed class UpdateService
     private CancellationTokenSource? _cts;
     private bool _busy;
     private DateTimeOffset? _lastFailure;
+    private DateTimeOffset? _offlineUntil;
 
     public event EventHandler? StateChanged;
 
@@ -38,6 +39,15 @@ public sealed class UpdateService
     /// </summary>
     public DateTimeOffset? NextCheckAt { get; private set; }
     public int UpdateCount { get; private set; }
+
+    /// <summary>
+    /// True when the last answer came from the saved catalog instead of the network, or when
+    /// nothing answered at all. The Hub says so plainly and stops hammering a dead connection.
+    /// </summary>
+    public bool IsOffline { get; private set; }
+
+    /// <summary>The last time an answer came straight from the network, for "checked at HH:mm".</summary>
+    public DateTimeOffset? LastGoodCheck { get; private set; }
     public IReadOnlyList<AppRow> Rows => _rows;
     public string Channel { get; private set; } = "stable";
 
@@ -98,6 +108,12 @@ public sealed class UpdateService
             return;
         }
 
+        if (!force && IsOffline && _offlineUntil is not null && DateTimeOffset.Now < _offlineUntil.Value)
+        {
+            Log.Info("Updates: offline, not trying again yet");
+            return;
+        }
+
         _busy = true;
         try
         {
@@ -124,11 +140,30 @@ public sealed class UpdateService
 
             BuildRows(entries, installed, latest);
 
+            // Offline is decided by where the answers came from, not by whether they arrived:
+            // the saved catalog still lists versions, and saying so is better than an error.
+            var answered = latest.Values.Where(r => r.Ok).ToList();
+            var anyLive = answered.Any(r => !r.FromCache);
+            if (anyLive)
+            {
+                IsOffline = false;
+                _offlineUntil = null;
+                LastGoodCheck = DateTimeOffset.Now;
+            }
+            else if (answered.Count > 0)
+            {
+                IsOffline = true;
+                _offlineUntil = DateTimeOffset.Now.AddMinutes(30);
+                Log.Info("Updates: every answer came from the saved catalog, treating this as offline");
+            }
+
             var succeeded = latest.Values.Count(r => r.Ok);
             if (succeeded == 0)
             {
                 _lastFailure = DateTimeOffset.Now;
-                NextCheckAt = _lastFailure.Value.AddMinutes(15);
+                IsOffline = true;
+                _offlineUntil = DateTimeOffset.Now.AddMinutes(30);
+                NextCheckAt = _offlineUntil;
                 SetState(CheckState.Failed, "Could not check for updates");
                 return;
             }
@@ -139,6 +174,14 @@ public sealed class UpdateService
             var summary = UpdateCount == 0
                 ? "Up to date"
                 : $"{UpdateCount} update{(UpdateCount == 1 ? "" : "s")} available";
+
+            if (IsOffline)
+            {
+                summary = LastGoodCheck is null
+                    ? "Offline, showing the catalog the Hub saved"
+                    : $"Offline, showing what was checked at {LastGoodCheck.Value:HH:mm}";
+            }
+
             SetState(CheckState.Ok, summary);
         }
         finally
@@ -194,6 +237,7 @@ public sealed class UpdateService
             }
 
             row.AvailableVersion = release.Version;
+            row.FromCache = result?.FromCache ?? false;
 
             var asset = release.AppAsset(entry.Id);
             if (asset is null)

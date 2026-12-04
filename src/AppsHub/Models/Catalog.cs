@@ -41,6 +41,9 @@ public sealed class AppRow
     public string Status { get; set; } = "";
     public bool HasUpdate { get; set; }
 
+    /// <summary>True when this row came from the saved catalog rather than the network.</summary>
+    public bool FromCache { get; set; }
+
     /// <summary>What the release says changed, shown before an update is taken.</summary>
     public string Notes { get; set; } = "";
 }

@@ -43,6 +43,7 @@
                 <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
                 <Button Content="Check now" Click="Check_Click" />
                 <Button Content="Open the data folder" Click="OpenData_Click" />
+                <Button Content="Copy settings" Click="CopySettings_Click" />
             </StackPanel>
 
             <InfoBar x:Name="SavedBar" IsOpen="False" IsClosable="True" Severity="Success"

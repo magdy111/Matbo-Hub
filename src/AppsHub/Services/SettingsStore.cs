@@ -10,6 +10,11 @@ public sealed class HubSettings
     public string FallbackSource { get; set; } = "";
     public string Channel { get; set; } = "stable";
     public int CheckIntervalHours { get; set; } = 6;
+
+    /// <summary>The window comes back the size it was left, on the screen it opens on.</summary>
+    public int WindowWidth { get; set; } = 1120;
+    public int WindowHeight { get; set; } = 740;
+    public bool WindowMaximized { get; set; }
 }
 
 public static class SettingsStore

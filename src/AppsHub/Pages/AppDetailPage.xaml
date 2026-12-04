@@ -27,6 +27,7 @@
                 <Button x:Name="CheckButton" Content="Check again" Click="Check_Click" />
                 <Button x:Name="OpenButton" Content="Open" Click="Open_Click" />
                 <Button x:Name="RollbackButton" Content="Roll back" Click="Rollback_Click" />
+                <Button x:Name="ReportButton" Content="Report a problem" Click="Report_Click" />
             </StackPanel>
 
             <Grid ColumnSpacing="32" RowSpacing="6" Margin="0,4,0,0">

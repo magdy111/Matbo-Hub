@@ -100,9 +100,15 @@ public partial class App : Application
 
             Updates.StateChanged += (_, _) =>
             {
-                Tray?.SetTooltip(Updates.UpdateCount > 0
-                    ? $"AppsHub - {Updates.UpdateCount} update(s) available"
-                    : $"AppsHub - {Updates.StatusText}");
+                var tooltip = Updates.IsOffline
+                    ? (Updates.LastGoodCheck is { } when
+                        ? $"AppsHub - offline, last check {when:HH:mm}"
+                        : "AppsHub - offline")
+                    : Updates.UpdateCount > 0
+                        ? $"AppsHub - {Updates.UpdateCount} update(s) available"
+                        : $"AppsHub - {Updates.StatusText}";
+
+                Tray?.SetTooltip(tooltip);
                 Tray?.SetUpdateAvailable(Updates.UpdateCount > 0);
             };
 
@@ -339,7 +345,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.17 starting");
+        Log.Info($"AppsHub 0.1.18 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

@@ -3,6 +3,7 @@ using System.IO;
 using AppsHub.Pages;
 using AppsHub.Services;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -69,8 +70,35 @@ public sealed partial class MainWindow : Window
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
+        SaveWindowSize();
         Log.Info("MainWindow: closed");
         App.Shutdown();
+    }
+
+    /// <summary>The size is remembered on close, and only when it is a real window size.</summary>
+    private void SaveWindowSize()
+    {
+        try
+        {
+            var settings = SettingsStore.Load();
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                settings.WindowMaximized = presenter.State == OverlappedPresenterState.Maximized;
+
+                if (presenter.State == OverlappedPresenterState.Restored)
+                {
+                    settings.WindowWidth = AppWindow.Size.Width;
+                    settings.WindowHeight = AppWindow.Size.Height;
+                }
+            }
+
+            SettingsStore.Save(settings);
+            Log.Info($"Window: remembered {settings.WindowWidth}x{settings.WindowHeight}, maximized={settings.WindowMaximized}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Window: the size could not be saved ({ex.Message})");
+        }
     }
 
     private void TrySetBackdrop()
@@ -190,7 +218,30 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            AppWindow.Resize(new SizeInt32(1120, 740));
+            var settings = SettingsStore.Load();
+            var width = Math.Clamp(settings.WindowWidth, 900, 6000);
+            var height = Math.Clamp(settings.WindowHeight, 600, 4000);
+
+            // Never wider than the screen this window opens on, so a size saved on a big
+            // monitor does not come back half off the edge of a laptop.
+            try
+            {
+                var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+                var work = area.WorkArea;
+                width = Math.Min(width, Math.Max(900, work.Width - 80));
+                height = Math.Min(height, Math.Max(600, work.Height - 80));
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Window: could not read the screen size ({ex.Message})");
+            }
+
+            AppWindow.Resize(new SizeInt32(width, height));
+
+            if (settings.WindowMaximized && AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.Maximize();
+            }
         }
         catch (Exception ex)
         {

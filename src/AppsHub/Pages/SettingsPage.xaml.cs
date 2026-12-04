@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
@@ -14,7 +15,7 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         Load();
-        VersionText.Text = "AppsHub 0.1.17 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub 0.1.18 (M1 preview) · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }
 
@@ -104,6 +105,55 @@ public sealed partial class SettingsPage : Page
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         await App.Updates.CheckAsync();
+    }
+
+    /// <summary>
+    /// A plain-text summary on the clipboard, so he can paste it when asking about anything
+    /// instead of being asked to go and find the values himself.
+    /// </summary>
+    private async void CopySettings_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var settings = SettingsStore.Load();
+            var installed = InstalledStore.Load();
+            // Asking the helper can block for a long time when it is registered but not
+            // answering, so it never runs on the UI thread.
+            var state = await Task.Run(() => HelperTask.Query());
+
+            var text = new System.Text.StringBuilder();
+            text.AppendLine("Apps Hub settings");
+            text.AppendLine($"Hub version: {typeof(SettingsPage).Assembly.GetName().Version}");
+            text.AppendLine($"Channel: {settings.Channel}");
+            text.AppendLine($"Check every: {settings.CheckIntervalHours} h");
+            text.AppendLine($"Primary source: {settings.PrimarySource}");
+            text.AppendLine($"Fallback source: {settings.FallbackSource}");
+            text.AppendLine($"Window: {settings.WindowWidth}x{settings.WindowHeight}, maximized={settings.WindowMaximized}");
+            text.AppendLine($"Helper: registered={state.Registered}, running={state.Running}, task={state.TaskExe}");
+            text.AppendLine($"Data folder: {Log.DataDirectory}");
+            text.AppendLine($"Install root: {InstallService.InstallRoot}");
+            text.AppendLine("Installed: " + (installed.Count == 0
+                ? "nothing yet"
+                : string.Join(", ", installed.Select(pair => $"{pair.Key} {pair.Value.Version}"))));
+
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(text.ToString());
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
+
+            SavedBar.Title = "Copied";
+            SavedBar.Message = "A summary of the settings is on the clipboard, ready to paste.";
+            SavedBar.Severity = InfoBarSeverity.Success;
+            SavedBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Settings: the summary could not be copied", ex);
+            SavedBar.Title = "Could not copy";
+            SavedBar.Message = ex.Message;
+            SavedBar.Severity = InfoBarSeverity.Warning;
+            SavedBar.IsOpen = true;
+        }
     }
 
     private void OpenData_Click(object sender, RoutedEventArgs e)
