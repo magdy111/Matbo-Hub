@@ -51,6 +51,11 @@ public partial class App : Application
 
             LogStartupInfo();
 
+            if (InstallService.AdoptIfInstallerCopy("appshub"))
+            {
+                ShortcutService.PointAt(Environment.ProcessPath);
+            }
+
             Log.Info("OnLaunched: creating the window");
             Main = new MainWindow();
             Log.Info("OnLaunched: window created");
@@ -144,7 +149,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.11 starting");
+        Log.Info($"AppsHub 0.1.12 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

@@ -191,6 +191,11 @@ public sealed partial class AppDetailPage : Page
 
         try { File.Delete(download.FilePath!); } catch { }
 
+        if (string.Equals(_entry.Id, "appshub", StringComparison.OrdinalIgnoreCase))
+        {
+            ShortcutService.PointAt(install.ExePath);
+        }
+
         RefreshInstalled();
         SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
             $"Installed in {install.Folder}");

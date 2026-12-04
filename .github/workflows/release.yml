@@ -133,12 +133,46 @@ jobs:
           "name=$name" >> $env:GITHUB_OUTPUT
           "size=$size" >> $env:GITHUB_OUTPUT
 
+      - name: Build the installer
+        id: setup
+        shell: pwsh
+        run: |
+          # Inno Setup, one exe, unsigned for now. It installs into the same
+          # apps\appshub\<version> layout the Hub uses, so a fresh install and a
+          # self-update end up in the same shape.
+          choco install innosetup --no-progress -y | Out-Null
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            Write-Error "ISCC.exe was not found at $iscc"
+            exit 1
+          }
+          $env:APPSHUB_VERSION = '${{ steps.v.outputs.version }}'
+          & $iscc 'installer\appshub.iss'
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error 'Inno Setup failed'
+            exit 1
+          }
+          $setup = Get-ChildItem dist -Filter 'AppsHub-Setup-*.exe' | Select-Object -First 1
+          if (-not $setup) {
+            Write-Error 'The installer was not produced'
+            exit 1
+          }
+          Write-Host ("installer: {0}, {1:N1} MB" -f $setup.Name, ($setup.Length / 1MB))
+          "name=$($setup.Name)" >> $env:GITHUB_OUTPUT
+
       - name: Write the checksums
         shell: pwsh
         run: |
-          $name = '${{ steps.zip.outputs.name }}'
-          $hash = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLower()
-          "$hash  $name" | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          $zipName = '${{ steps.zip.outputs.name }}'
+          $setupName = '${{ steps.setup.outputs.name }}'
+          $lines = @()
+          foreach ($name in @($zipName, $setupName)) {
+            $path = if (Test-Path $name) { $name } else { "dist\$name" }
+            $hash = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
+            $lines += "$hash  $name"
+          }
+          $lines | Set-Content -Path SHA256SUMS.txt -Encoding ascii
           Get-Content SHA256SUMS.txt
 
       - name: Release notes
@@ -160,11 +194,12 @@ jobs:
         run: |
           $tag = '${{ steps.v.outputs.tag }}'
           $zip = '${{ steps.zip.outputs.name }}'
+          $setup = "dist/${{ steps.setup.outputs.name }}"
           $notes = '${{ steps.notes.outputs.file }}'
           if ($notes) {
-            gh release create $tag $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --notes-file $notes
+            gh release create $tag $setup $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --notes-file $notes
           } else {
-            gh release create $tag $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --generate-notes
+            gh release create $tag $setup $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --generate-notes
           }
 
       - name: Publish the catalog
@@ -186,7 +221,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
           $size = (Get-Item $zipName).Length
-          $sha = (Get-Content SHA256SUMS.txt -Raw).Trim().Split(' ')[0].ToLower()
+          $zipLine = Get-Content SHA256SUMS.txt | Where-Object { $_ -match [regex]::Escape($zipName) } | Select-Object -First 1
+          $sha = ($zipLine -split '\s+')[0].ToLower()
           $notes = "Apps Hub $version"
           if ('${{ steps.notes.outputs.file }}') {
             $notes = Get-Content '${{ steps.notes.outputs.file }}' -Raw

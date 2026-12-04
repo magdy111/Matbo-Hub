@@ -185,6 +185,64 @@ public static class InstallService
     }
 
     /// <summary>
+    /// The setup exe writes the app into apps\appshub\&lt;version&gt; and then starts it. This
+    /// notices that, and records the install the same way the Hub records its own, without
+    /// asking Windows for anything. It also repairs the pointer when a newer setup replaced
+    /// an older version while the pointer still named the old one.
+    /// </summary>
+    public static bool AdoptIfInstallerCopy(string id)
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return false;
+
+            var folder = Path.GetDirectoryName(exe);
+            if (string.IsNullOrEmpty(folder)) return false;
+            folder = folder.TrimEnd(Path.DirectorySeparatorChar);
+
+            var root = AppRoot(id).TrimEnd(Path.DirectorySeparatorChar);
+            if (!folder.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var version = Path.GetFileName(folder);
+            if (string.IsNullOrEmpty(version)) return false;
+
+            var pointerVersion = CurrentVersion(id);
+            if (string.Equals(pointerVersion, version, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var all = InstalledStore.Load();
+            all.TryGetValue(id, out var previous);
+
+            Directory.CreateDirectory(PointerFolder);
+            File.WriteAllText(PointerFile(id), version);
+
+            all[id] = new InstalledApp
+            {
+                Version = version,
+                Path = exe,
+                Sha256 = "",
+                PreviousVersion = previous?.Version ?? "",
+                InstalledAt = DateTimeOffset.Now
+            };
+            InstalledStore.Save(all);
+
+            Log.Info($"Install: adopted the installed copy {version} at {folder}, pointer was '{pointerVersion}'");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Install: the installed copy could not be recorded: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Keeps the version the pointer names and the one a rollback would go to, and deletes
     /// every other version folder for this app. Runs inside the same elevated install, so
     /// it costs no extra prompt, and it is best effort: a file still in use, or a folder

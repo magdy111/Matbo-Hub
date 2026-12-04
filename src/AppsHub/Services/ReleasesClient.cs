@@ -42,7 +42,7 @@ public sealed class ReleasesResult
 /// </summary>
 public static class ReleasesClient
 {
-    private const string UserAgent = "AppsHub-Windows/0.1.11";
+    private const string UserAgent = "AppsHub-Windows/0.1.12";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
 
