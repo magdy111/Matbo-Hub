@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppsHub.Pages.BuilderPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:AppsHub.Models"
+    AllowDrop="True"
+    DragOver="Page_DragOver"
+    Drop="Page_Drop">
+
+    <Grid Padding="28,20,28,16" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid>
+            <StackPanel Spacing="4">
+                <TextBlock Text="Builder" Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock x:Name="ThisPcText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
+                           Text="This PC: reading the toolchain..." TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Content="+ Add project" Style="{StaticResource AccentButtonStyle}"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Click="AddProject_Click" />
+        </Grid>
+
+        <!-- The project that is building right now, with its five steps and its log. -->
+        <Border x:Name="ActiveCard" Grid.Row="1" Visibility="Collapsed" CornerRadius="8" Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <StackPanel Spacing="12">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Width="40" Height="40" CornerRadius="10" Background="{ThemeResource AccentFillColorDefaultBrush}">
+                        <FontIcon x:Name="ActiveIcon" Glyph="&#xE7B8;" FontSize="20" Foreground="White" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock x:Name="ActiveName" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="ActiveDetail" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Opacity="0.75" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Top">
+                        <StackPanel Spacing="2" HorizontalAlignment="Right">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                <ProgressRing x:Name="ActiveRing" IsActive="True" Width="16" Height="16" />
+                                <TextBlock x:Name="ActiveState" Text="Building" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="ActiveElapsed" Style="{StaticResource CaptionTextBlockStyle}"
+                                       Opacity="0.7" HorizontalAlignment="Right" />
+                        </StackPanel>
+                        <Button x:Name="CancelButton" Content="Cancel" VerticalAlignment="Top" Click="Cancel_Click" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel x:Name="StepsPanel" Orientation="Horizontal" Spacing="10" />
+
+                <Border CornerRadius="6" Padding="12" Height="200"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+                    <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="LogText" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"
+                                   IsTextSelectionEnabled="True" />
+                    </ScrollViewer>
+                </Border>
+
+                <Grid>
+                    <TextBlock x:Name="CountsText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
+                               VerticalAlignment="Center" Text="0 warnings, 0 errors so far" />
+                    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+                        <TextBlock Text="Log is saved as you go" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Opacity="0.6" VerticalAlignment="Center" />
+                        <HyperlinkButton Content="Open the log" Click="OpenActiveLog_Click" Padding="0" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <ListView x:Name="ProjectsList" SelectionMode="None" IsItemClickEnabled="False">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="models:BuildRow">
+                        <Grid Padding="0,10" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Width="40" Height="40" CornerRadius="10" Background="{x:Bind IconBackground}">
+                                <FontIcon Glyph="{x:Bind IconGlyph}" FontSize="20" Foreground="White" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Opacity="0.7" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="{x:Bind StatusGlyph}" FontSize="11"
+                                              Foreground="{x:Bind StatusBrush}"
+                                              Visibility="{x:Bind StatusGlyphVisibility}" />
+                                    <TextBlock Text="{x:Bind StatusText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{x:Bind StatusBrush}" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center" MinWidth="200">
+                                <TextBlock Text="{x:Bind TimeText}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           HorizontalAlignment="Right" />
+                                <TextBlock Text="{x:Bind SubText}" Style="{StaticResource CaptionTextBlockStyle}"
+                                           Opacity="0.7" HorizontalAlignment="Right" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+                                    <Button Content="{x:Bind LogButtonText}" Click="RowLog_Click" Tag="{x:Bind Id}"
+                                            Visibility="{x:Bind LogButtonVisibility}"
+                                            IsEnabled="{x:Bind ButtonsEnabled}" />
+                                    <Button Content="{x:Bind BuildButtonText}" Click="RowBuild_Click" Tag="{x:Bind Id}"
+                                            Style="{x:Bind BuildButtonStyle}" IsEnabled="{x:Bind ButtonsEnabled}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <Grid x:Name="EmptyState" Visibility="Collapsed">
+                <Rectangle StrokeDashArray="4,3" StrokeThickness="1" RadiusX="8" RadiusY="8"
+                           Stroke="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="520">
+                    <Border Width="56" Height="56" CornerRadius="14" HorizontalAlignment="Center"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}">
+                        <FontIcon Glyph="&#xE8F4;" FontSize="24" Foreground="White" />
+                    </Border>
+                    <TextBlock Text="No projects yet" Style="{StaticResource SubtitleTextBlockStyle}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock TextWrapping="Wrap" TextAlignment="Center" Opacity="0.75"
+                               Text="Point the Hub at a project folder or drop a .zip. It builds the app, adds it to All apps, and installs it like any other app." />
+                    <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                        <Button Content="Add project" Style="{StaticResource AccentButtonStyle}" Click="AddProject_Click" />
+                        <Button Content="Choose a zip" Click="ChooseZip_Click" />
+                    </StackPanel>
+                    <TextBlock Text="Needs a hubbuild.json, or a .NET project (.sln or .csproj)"
+                               Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="3">
+            <Rectangle StrokeDashArray="4,3" StrokeThickness="1" RadiusX="8" RadiusY="8"
+                       Stroke="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Grid Padding="16,12" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Drop a project folder or a .zip anywhere on this page"
+                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap"
+                               Text="A folder needs a hubbuild.json, or a .NET project the Builder can publish. A zip is unpacked to a staging folder first." />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Choose a zip" VerticalAlignment="Center" Click="ChooseZip_Click" />
+            </Grid>
+        </Grid>
+
+        <TextBlock x:Name="FooterText" Grid.Row="4" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6"
+                   TextWrapping="Wrap" />
+    </Grid>
+</Page>

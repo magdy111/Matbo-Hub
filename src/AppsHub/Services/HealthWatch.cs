@@ -93,6 +93,50 @@ public static class HealthWatch
         return true;
     }
 
+    private static string NoticeFile => Path.Combine(Log.DataDirectory, "notice.txt");
+
+    /// <summary>
+    /// One line left for the next start to show, used when an update had to be put back.
+    /// A plain file, so the copy that writes it needs no window and no elevation.
+    /// </summary>
+    public static void WriteNotice(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(Log.DataDirectory);
+            File.WriteAllText(NoticeFile, message);
+            Log.Info($"Health: notice written: {message}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Health: the notice could not be written ({ex.Message})");
+        }
+    }
+
+    public static string ReadNotice()
+    {
+        try
+        {
+            return File.Exists(NoticeFile) ? File.ReadAllText(NoticeFile).Trim() : "";
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    public static void ClearNotice()
+    {
+        try
+        {
+            if (File.Exists(NoticeFile)) File.Delete(NoticeFile);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Health: the notice could not be cleared ({ex.Message})");
+        }
+    }
+
     /// <summary>The version a pending update was coming from, for the start-up cleanup to keep.</summary>
     public static string PreviousVersionFor(string id)
     {

@@ -34,11 +34,6 @@
             SelectionChanged="Nav_SelectionChanged">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="AppsItem" Content="Apps" Tag="apps">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE71D;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
                 <NavigationViewItem Content="Updates" Tag="updates">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE895;" />
@@ -47,6 +42,19 @@
                 <NavigationViewItem Content="What was sent" Tag="sent">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE724;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+
+                <NavigationViewItemHeader Content="Library" />
+
+                <NavigationViewItem x:Name="AppsItem" Content="Apps" Tag="apps">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE71D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="BuilderItem" Content="Builder" Tag="builder">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE72E;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>

@@ -221,6 +221,7 @@ public sealed partial class MainWindow : Window
         {
             "updates" => typeof(UpdatesPage),
             "sent" => typeof(SentPage),
+            "builder" => typeof(BuilderPage),
             _ => typeof(AppsPage)
         };
 

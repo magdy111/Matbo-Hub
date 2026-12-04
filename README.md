@@ -1,4 +1,4 @@
-# AppsHub على ويندوز، نسخة 0.1.16.1
+# AppsHub على ويندوز، نسخة 0.1.17
 
 > **أسرع طريقة:** دبل كليك على `Setup-and-Run.cmd`.
 > بيتأكد من .NET 10، ولو مش موجود ينزّله، وبعدها يبني المشروع ويشغّل AppsHub، كله لوحده.
@@ -108,6 +108,7 @@ winapp run --debug-output
 - شاشة **Updates**: زرار "Check now" ونتيجة الفحص ووقت آخر فحص.
 - شاشة **What was sent**: بتقول إن مفيش أي حاجة بتترفع دلوقتي، وفين ملف اللوج.
 - **Settings**: تحط فيها لينك الكتالوج (JSON)، القناة (stable/beta)، وكل كام ساعة يفحص، وحالة المساعد (متسجّل / شغال) وزرار يرجّعه.
+- **Builder** (تحت Library في الشريط الجانبي): تجيب مجلد مشروع أو تسحب مجلد/zip على الصفحة، فيبني ويعمل zip ويضيف التطبيق للقائمة ويسطّبه ويفتحه، بخمس خطوات ولوج بيظهر سطر بسطر وزرار Cancel.
 
 ### التطبيقات بتتثبت فين
 
@@ -184,6 +185,7 @@ git push -u origin main
 - إن `dotnet publish` بيطلع نسخة تشتغل لوحدها
 - الـ workflow بتاع GitHub Actions (معملوش run)
 - المهمة المجدولة `AppsHub\Helper` والمساعد بتاعها: جداد في النسخة دي، ولسه متجربوش ولا مرة
+- صفحة **Builder** والبيلد نفسه: الكود موجود بس متجربش على مشروع حقيقي ولا مرة، وأول بيلد على جهازك هو الاختبار
 - أي حاجة عربية أو RTL (النسخة دي واجهتها إنجليزي، العربي في مرحلة جاية)
 
 لو ظهرت أخطاء كومبايل، ابعتها زي ما هي وأنا أصلحها وأبعتلك نسخة تانية.
@@ -202,9 +204,10 @@ Setup-and-Run.cmd        دبل كليك: يسطّب .NET 10 لو ناقص، ي�
 tools/install-dotnet.ps1 تسطيب .NET من غير صلاحيات أدمن
 src/AppsHub/            الكود
   MainWindow.xaml       النافذة والتنقل
-  Pages/                Apps / Updates / What was sent / Settings
+  Pages/                Apps / Updates / What was sent / Settings / Builder
   Services/             التراي، اللوج، الإعدادات، قراءة الكتالوج، التحديثات
                         والمساعد: HelperProtocol / HelperServer / HelperClient / HelperTask
+                        والبيلد: BuildManifest / BuildRunner / BuildStore / LocalCatalog
   Assets/               الأيقونات
 catalog/catalog.json    كتالوج تجريبي (بيتقرا من Settings)
 .github/workflows/build.yml   بيبني zip على كل push

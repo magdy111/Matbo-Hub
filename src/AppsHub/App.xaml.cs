@@ -159,94 +159,54 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Starts the newly installed copy, waits for it to say it came up, and either steps
-    /// aside or puts this version back. Deliberately unelevated with UseShellExecute off:
-    /// the install ran elevated, but the window the person uses must not be an
-    /// administrator window. A null result means the new copy started and this one is
-    /// closing; anything else is the one line to show when it did not.
+    /// Hands the restart to a detached step and steps aside. This process cannot do the swap
+    /// itself: its own exe is the one being replaced, and the new build has to start after
+    /// this one is gone, not before it.
     /// </summary>
-    public static async Task<string?> RelaunchAndWatchAsync(
-        string? exePath,
-        string id,
-        string newVersion,
-        string previousVersion)
+    public static bool StartUpdateHandoff(string id, string newExe, string newVersion, string previousVersion)
     {
-        if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+        if (string.IsNullOrEmpty(newExe) || !File.Exists(newExe))
         {
-            Log.Warn($"Relaunch: there is no exe at '{exePath}'");
-            return $"The new version is not on disk, so nothing was started. You are still on {previousVersion}.";
+            Log.Warn($"Update: there is no exe at '{newExe}'");
+            return false;
         }
 
-        // Written before the new copy starts, so a copy that confirms itself instantly is
-        // still seen as confirmed.
+        // Written before the launcher starts, so the new build clearing it is proof it came up.
         HealthWatch.Write(id, newVersion, previousVersion);
+        ShortcutService.PointAt(newExe);
 
-        using var process = StartNewCopy(exePath);
-        if (process is null)
-        {
-            HealthWatch.Clear();
-            return $"Windows would not start {newVersion}. You are still on {previousVersion}.";
-        }
-
-        // Out of sight but alive: the tray stays, the window goes, so the person sees one
-        // Hub at a time instead of two windows during the hand-off.
-        Main?.HideForUpdate();
-
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(500);
-
-            if (HealthWatch.Read() is null)
-            {
-                Log.Info($"Relaunch: {newVersion} confirmed it started, closing {previousVersion}");
-                Shutdown();
-                return null;
-            }
-
-            if (process.HasExited)
-            {
-                Log.Warn($"Relaunch: {newVersion} exited with code {process.ExitCode} before confirming");
-                break;
-            }
-        }
-
-        // The new copy never confirmed. Stay on this one and say so in one line.
-        HealthWatch.Clear();
-        InstallService.SetPointer(id, previousVersion);
-        ShortcutService.PointAt(Environment.ProcessPath);
-        Main?.ShowAfterFailedUpdate();
-
-        Log.Warn($"Relaunch: {newVersion} did not start, staying on {previousVersion}");
-        return $"{newVersion} did not start. You are still on {previousVersion}.";
-    }
-
-    private static Process? StartNewCopy(string exePath)
-    {
         try
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = exePath,
-                Arguments = "--relaunch",
+                FileName = newExe,
                 UseShellExecute = false,
-                WorkingDirectory = Path.GetDirectoryName(exePath) ?? ""
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetDirectoryName(newExe) ?? ""
             };
 
-            var process = Process.Start(startInfo);
-            if (process is null)
+            // ArgumentList quotes each value itself, so a path with spaces is safe.
+            startInfo.ArgumentList.Add("--update-launch");
+            startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+            startInfo.ArgumentList.Add(newExe);
+            startInfo.ArgumentList.Add(id);
+            startInfo.ArgumentList.Add(newVersion);
+            startInfo.ArgumentList.Add(previousVersion);
+
+            var launcher = Process.Start(startInfo);
+            if (launcher is null)
             {
-                Log.Warn("Relaunch: Windows did not start the new copy");
-                return null;
+                Log.Warn("Update: the launcher did not start");
+                return false;
             }
 
-            Log.Info($"Relaunch: started {exePath} (pid {process.Id})");
-            return process;
+            Log.Info($"Update: launcher {launcher.Id} is waiting for this copy to exit");
+            return true;
         }
         catch (Exception ex)
         {
-            Log.Warn($"Relaunch: the new copy did not start ({ex.Message})");
-            return null;
+            Log.Warn($"Update: the launcher could not start ({ex.Message})");
+            return false;
         }
     }
 
@@ -282,6 +242,21 @@ public partial class App : Application
     private static bool TryRunHelperModes()
     {
         var args = Environment.GetCommandLineArgs();
+
+        var launchIndex = Array.FindIndex(args, a => a.Equals("--update-launch", StringComparison.OrdinalIgnoreCase));
+        if (launchIndex >= 0 && args.Length >= launchIndex + 6)
+        {
+            _ = int.TryParse(args[launchIndex + 1], out var oldPid);
+            var code = UpdateLauncher.Run(
+                oldPid,
+                args[launchIndex + 2],
+                args[launchIndex + 3],
+                args[launchIndex + 4],
+                args[launchIndex + 5]);
+
+            Environment.Exit(code);
+            return true;
+        }
 
         if (args.Any(a => a.Equals("--helper-serve", StringComparison.OrdinalIgnoreCase)))
         {
@@ -364,7 +339,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.16.1 starting");
+        Log.Info($"AppsHub 0.1.17 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

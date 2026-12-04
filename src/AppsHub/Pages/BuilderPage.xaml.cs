@@ -1,0 +1,706 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using AppsHub.Models;
+using AppsHub.Services;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+
+namespace AppsHub.Pages;
+
+public sealed partial class BuilderPage : Page
+{
+    private static readonly SolidColorBrush Success = new(Microsoft.UI.ColorHelper.FromArgb(255, 15, 123, 15));
+    private static readonly SolidColorBrush Critical = new(Microsoft.UI.ColorHelper.FromArgb(255, 196, 43, 28));
+    private static readonly SolidColorBrush Accent = new(Microsoft.UI.ColorHelper.FromArgb(255, 0, 95, 184));
+    private static readonly SolidColorBrush Muted = new(Microsoft.UI.ColorHelper.FromArgb(255, 138, 138, 138));
+    private static readonly SolidColorBrush White = new(Microsoft.UI.ColorHelper.FromArgb(255, 255, 255, 255));
+
+    private static readonly string[] Glyphs = { "\uE714", "\uE7C3", "\uE8F1", "\uE7B8", "\uE8A5", "\uE8F4" };
+    private static readonly (byte R, byte G, byte B)[] Tints =
+    {
+        (0, 95, 184), (16, 124, 16), (136, 23, 152), (202, 80, 16), (0, 120, 120), (79, 84, 158)
+    };
+
+    private readonly ObservableCollection<BuildRow> _rows = new();
+    private readonly StringBuilder _log = new();
+    private readonly DispatcherTimer _elapsedTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _cursorTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly List<Border> _stepCircles = new();
+    private readonly List<FontIcon> _stepIcons = new();
+    private readonly List<TextBlock> _stepNumbers = new();
+    private readonly List<TextBlock> _stepLabels = new();
+
+    private CancellationTokenSource? _cts;
+    private DateTimeOffset _started;
+    private bool _running;
+    private bool _cursorOn = true;
+    private string _runningId = "";
+    private string _activeLogPath = "";
+
+    public BuilderPage()
+    {
+        InitializeComponent();
+        ProjectsList.ItemsSource = _rows;
+
+        _elapsedTimer.Tick += (_, _) =>
+        {
+            if (!_running) return;
+            var span = DateTimeOffset.Now - _started;
+            ActiveElapsed.Text = $"{(int)span.TotalMinutes:00}:{span.Seconds:00} elapsed";
+        };
+
+        _cursorTimer.Tick += (_, _) =>
+        {
+            _cursorOn = !_cursorOn;
+            RenderLog();
+        };
+
+        Loaded += (_, _) =>
+        {
+            Refresh();
+            _ = LoadThisPcAsync();
+        };
+    }
+
+    private async Task LoadThisPcAsync()
+    {
+        // The build number, not the registry: no extra package, and it is the number that
+        // actually decides what this machine can run.
+        var build = Environment.OSVersion.Version.Build;
+        var family = build >= 22000 ? "Windows 11" : "Windows 10";
+        var release = build switch
+        {
+            >= 26200 => "25H2",
+            >= 26100 => "24H2",
+            >= 22631 => "23H2",
+            >= 22621 => "22H2",
+            >= 22000 => "21H2",
+            >= 19045 => "22H2",
+            >= 19044 => "21H2",
+            _ => ""
+        };
+        var os = string.IsNullOrEmpty(release) ? family : $"{family} {release}";
+
+        var arch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
+        var sdk = await Task.Run(FindSdkVersion);
+        var sdkText = string.IsNullOrEmpty(sdk) ? "no .NET SDK found" : $".NET SDK {sdk} found";
+
+        ThisPcText.Text = $"This PC: {os} \u00B7 {arch} \u00B7 {sdkText} \u00B7 Apps install under {InstallService.InstallRoot}";
+        FooterText.Text = $"Source: Local projects \u00B7 Logs: {Path.Combine(Log.DataDirectory, "builds")}";
+    }
+
+    private static string FindSdkVersion()
+    {
+        try
+        {
+            var info = new ProcessStartInfo
+            {
+                FileName = "dotnet",
+                Arguments = "--version",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+
+            using var process = Process.Start(info);
+            if (process is null) return "";
+            var text = process.StandardOutput.ReadToEnd().Trim();
+            process.WaitForExit(5000);
+            return process.ExitCode == 0 ? text : "";
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    private void Refresh()
+    {
+        _rows.Clear();
+
+        var projects = BuildStore.Projects();
+        var failure = BuildStore.LastFailure();
+        var built = LocalCatalog.All();
+
+        foreach (var project in projects)
+        {
+            if (_running && string.Equals(project.Id, _runningId, StringComparison.OrdinalIgnoreCase)) continue;
+
+            var row = new BuildRow
+            {
+                Id = project.Id,
+                Name = project.Name,
+                Detail = DetailFor(project),
+                IconGlyph = GlyphFor(project.Id),
+                IconBackground = TintFor(project.Id),
+                ButtonsEnabled = !_running
+            };
+
+            var local = built.FirstOrDefault(a => string.Equals(a.Id, project.Id, StringComparison.OrdinalIgnoreCase));
+            var failed = failure is not null && string.Equals(failure.ProjectId, project.Id, StringComparison.OrdinalIgnoreCase);
+
+            if (failed)
+            {
+                row.StatusText = failure!.Message;
+                row.StatusGlyph = "\uE711";
+                row.StatusGlyphVisibility = Visibility.Visible;
+                row.StatusBrush = Critical;
+                row.TimeText = FriendlyTime(failure.At);
+                row.SubText = string.IsNullOrEmpty(failure.Duration) ? "" : $"Stopped after {failure.Duration}";
+                row.LogButtonText = "Open the log";
+                row.BuildButtonText = "Rebuild";
+            }
+            else if (local is not null)
+            {
+                row.StatusText = $"Built locally, {local.Version}";
+                row.StatusGlyph = "\uE73E";
+                row.StatusGlyphVisibility = Visibility.Visible;
+                row.StatusBrush = Success;
+                row.TimeText = FriendlyTime(local.BuiltAt);
+                row.SubText = string.IsNullOrEmpty(local.Duration) ? "" : $"Took {local.Duration}";
+                row.LogButtonText = "View log";
+                row.BuildButtonText = "Rebuild";
+            }
+            else
+            {
+                row.StatusText = "Not built yet";
+                row.StatusGlyphVisibility = Visibility.Collapsed;
+                row.StatusBrush = Muted;
+                row.TimeText = "Never built";
+                row.SubText = string.IsNullOrEmpty(project.Version) ? "" : $"Version {project.Version} from project";
+                row.LogButtonVisibility = Visibility.Collapsed;
+                row.BuildButtonText = "Build";
+                row.BuildButtonStyle = Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style)
+                    ? style as Style
+                    : null;
+            }
+
+            if (_running) row.SubText = "One build runs at a time";
+
+            _rows.Add(row);
+        }
+
+        var any = _rows.Count > 0;
+        ProjectsList.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        EmptyState.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static string DetailFor(BuildProject project)
+    {
+        var parts = new List<string> { project.Folder };
+        if (!string.IsNullOrEmpty(project.Framework)) parts.Add($".NET {project.Framework}");
+        parts.Add(project.UsedDotNetDefault ? "no manifest" : BuildManifest.FileName);
+        return string.Join(" \u00B7 ", parts);
+    }
+
+    private static string GlyphFor(string id) => Glyphs[Math.Abs(id.GetHashCode()) % Glyphs.Length];
+
+    private static SolidColorBrush TintFor(string id)
+    {
+        var tint = Tints[Math.Abs(id.GetHashCode()) % Tints.Length];
+        return new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, tint.R, tint.G, tint.B));
+    }
+
+    private static string FriendlyTime(string iso)
+    {
+        if (!DateTimeOffset.TryParse(iso, out var when)) return "";
+
+        var local = when.ToLocalTime();
+        var today = DateTimeOffset.Now.Date;
+        if (local.Date == today) return $"Today {local:HH:mm}";
+        if (local.Date == today.AddDays(-1)) return $"Yesterday {local:HH:mm}";
+        return local.ToString("d MMM HH:mm");
+    }
+
+    private async void AddProject_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+
+            if (App.Main is null) return;
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
+
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null) return;
+            await AddFolderAsync(folder.Path);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Builder: the folder picker failed", ex);
+            await ShowMessageAsync("Could not open the folder picker", ex.Message);
+        }
+    }
+
+    private async void ChooseZip_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FileOpenPicker();
+            picker.FileTypeFilter.Add(".zip");
+
+            if (App.Main is null) return;
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.Main));
+
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            await AddZipAsync(file.Path);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Builder: the zip picker failed", ex);
+            await ShowMessageAsync("Could not open the file picker", ex.Message);
+        }
+    }
+
+    private async Task AddFolderAsync(string path)
+    {
+        var (project, error) = await Task.Run(() => BuildManifest.Read(path));
+        if (project is null)
+        {
+            await ShowMessageAsync("That folder cannot be built", error);
+            return;
+        }
+
+        BuildStore.AddOrUpdate(project);
+        Log.Info($"Builder: added {project.Id} from {path}");
+        Refresh();
+    }
+
+    private async Task AddZipAsync(string zipPath)
+    {
+        var name = Path.GetFileNameWithoutExtension(zipPath);
+        var target = Path.Combine(Log.DataDirectory, "builds", "_staging", name);
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (Directory.Exists(target)) Directory.Delete(target, true);
+                Directory.CreateDirectory(target);
+                ZipFile.ExtractToDirectory(zipPath, target);
+            });
+        }
+        catch (Exception ex)
+        {
+            await ShowMessageAsync("The zip could not be unpacked", ex.Message);
+            return;
+        }
+
+        await AddFolderAsync(ProjectRootOf(target));
+    }
+
+    private static string ProjectRootOf(string staging)
+    {
+        try
+        {
+            var folders = Directory.GetDirectories(staging);
+            var files = Directory.GetFiles(staging);
+            if (folders.Length == 1 && files.Length == 0) return folders[0];
+        }
+        catch (Exception)
+        {
+        }
+
+        return staging;
+    }
+
+    private void Page_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        try
+        {
+            e.DragUIOverride.Caption = "Add to the Builder";
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private async void Page_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+
+        var items = await e.DataView.GetStorageItemsAsync();
+        foreach (var item in items)
+        {
+            if (item is StorageFolder folder)
+            {
+                await AddFolderAsync(folder.Path);
+            }
+            else if (item is StorageFile file && file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                await AddZipAsync(file.Path);
+            }
+            else
+            {
+                await ShowMessageAsync("That cannot be built", "Drop a project folder or a .zip.");
+            }
+        }
+    }
+
+    private void RowBuild_Click(object sender, RoutedEventArgs e)
+    {
+        var id = (sender as Button)?.Tag as string;
+        if (string.IsNullOrEmpty(id) || _running) return;
+
+        var project = BuildStore.Projects().FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (project is null) return;
+
+        StartBuild(project);
+    }
+
+    private async void RowLog_Click(object sender, RoutedEventArgs e)
+    {
+        var id = (sender as Button)?.Tag as string;
+        if (string.IsNullOrEmpty(id)) return;
+
+        var failure = BuildStore.LastFailure();
+        if (failure is not null && string.Equals(failure.ProjectId, id, StringComparison.OrdinalIgnoreCase))
+        {
+            await ShowLogAsync(failure.LogPath);
+            return;
+        }
+
+        var local = LocalCatalog.All().FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
+        await ShowLogAsync(local is null ? "" : BuildStore.LogPathFor(local.Id, local.Version));
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running)
+        {
+            CancelButton.IsEnabled = false;
+            CancelButton.Content = "Stopping...";
+            _cts?.Cancel();
+            return;
+        }
+
+        ActiveCard.Visibility = Visibility.Collapsed;
+    }
+
+    private async void OpenActiveLog_Click(object sender, RoutedEventArgs e)
+    {
+        await ShowLogAsync(_activeLogPath);
+    }
+
+    private async void StartBuild(BuildProject project)
+    {
+        if (_running) return;
+
+        _running = true;
+        _runningId = project.Id;
+        _log.Clear();
+        RenderLog();
+        CountsText.Text = "0 warnings, 0 errors so far";
+
+        ActiveCard.Visibility = Visibility.Visible;
+        ActiveName.Text = project.Name;
+        ActiveDetail.Text = DetailFor(project);
+        ActiveIcon.Glyph = GlyphFor(project.Id);
+        ActiveState.Text = "Building";
+        ActiveState.Foreground = Accent;
+        ActiveRing.IsActive = true;
+        ActiveRing.Visibility = Visibility.Visible;
+        ActiveElapsed.Text = "00:00 elapsed";
+        CancelButton.Content = "Cancel";
+        CancelButton.IsEnabled = true;
+
+        RenderSteps();
+        Refresh();
+
+        _started = DateTimeOffset.Now;
+        _elapsedTimer.Start();
+        _cursorTimer.Start();
+
+        _cts = new CancellationTokenSource();
+        var runner = new BuildRunner(project);
+        runner.LineAdded += (time, text) => AppendLine(time, text);
+        runner.StepChanged += (index, state) => UpdateStep(index, state);
+        runner.CountsChanged += (warnings, errors) => CountsText.Text = $"{warnings} warnings, {errors} errors so far";
+
+        BuildResult result;
+        try
+        {
+            result = await runner.RunAsync(_cts.Token);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Builder: the run stopped unexpectedly", ex);
+            result = new BuildResult { Ok = false, Message = $"The build stopped unexpectedly: {ex.Message}" };
+        }
+
+        _running = false;
+        _elapsedTimer.Stop();
+        _cursorTimer.Stop();
+        RenderLog();
+
+        ActiveRing.IsActive = false;
+        ActiveRing.Visibility = Visibility.Collapsed;
+        CancelButton.Content = "Close";
+        CancelButton.IsEnabled = true;
+        _activeLogPath = result.LogPath;
+
+        if (result.Ok)
+        {
+            ActiveState.Text = "Built";
+            ActiveState.Foreground = Success;
+            AppendLine(DateTimeOffset.Now.ToString("HH:mm:ss"), $"{project.Name} {result.Version} is installed");
+        }
+        else
+        {
+            ActiveState.Text = result.Cancelled ? "Cancelled" : "Stopped";
+            ActiveState.Foreground = result.Cancelled ? Muted : Critical;
+        }
+
+        Refresh();
+    }
+
+    private void RenderSteps()
+    {
+        StepsPanel.Children.Clear();
+        _stepCircles.Clear();
+        _stepIcons.Clear();
+        _stepNumbers.Clear();
+        _stepLabels.Clear();
+
+        for (var i = 0; i < BuildRunner.StepNames.Length; i++)
+        {
+            if (i > 0)
+            {
+                StepsPanel.Children.Add(new Rectangle
+                {
+                    Width = 20,
+                    Height = 1,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Fill = Muted
+                });
+            }
+
+            var icon = new FontIcon
+            {
+                FontSize = 10,
+                Glyph = "\uE73E",
+                Foreground = White,
+                Visibility = Visibility.Collapsed
+            };
+
+            var number = new TextBlock
+            {
+                Text = (i + 1).ToString(),
+                FontSize = 10,
+                Foreground = Muted,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var inner = new Grid();
+            inner.Children.Add(icon);
+            inner.Children.Add(number);
+
+            var circle = new Border
+            {
+                Width = 18,
+                Height = 18,
+                CornerRadius = new CornerRadius(9),
+                Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0, 0, 0, 0)),
+                BorderThickness = new Thickness(1),
+                BorderBrush = Muted,
+                Child = inner
+            };
+
+            var label = new TextBlock
+            {
+                Text = BuildRunner.StepNames[i],
+                FontSize = 12,
+                Foreground = Muted,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            item.Children.Add(circle);
+            item.Children.Add(label);
+            StepsPanel.Children.Add(item);
+
+            _stepCircles.Add(circle);
+            _stepIcons.Add(icon);
+            _stepNumbers.Add(number);
+            _stepLabels.Add(label);
+        }
+    }
+
+    private void UpdateStep(int index, BuildStepState state)
+    {
+        if (index < 0 || index >= _stepCircles.Count) return;
+
+        var circle = _stepCircles[index];
+        var icon = _stepIcons[index];
+        var number = _stepNumbers[index];
+        var label = _stepLabels[index];
+
+        icon.Visibility = Visibility.Collapsed;
+        icon.Glyph = "\uE73E";
+        number.Text = (index + 1).ToString();
+        number.Visibility = Visibility.Visible;
+        circle.BorderThickness = new Thickness(1);
+        circle.BorderBrush = Muted;
+        circle.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0, 0, 0, 0));
+        number.Foreground = Muted;
+        label.Foreground = Muted;
+
+        switch (state)
+        {
+            case BuildStepState.Running:
+                circle.Background = Accent;
+                circle.BorderBrush = Accent;
+                number.Foreground = White;
+                label.Foreground = Accent;
+                break;
+
+            case BuildStepState.Done:
+                circle.Background = Success;
+                circle.BorderBrush = Success;
+                number.Visibility = Visibility.Collapsed;
+                icon.Glyph = "\uE73E";
+                icon.Visibility = Visibility.Visible;
+                label.Foreground = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 32, 32, 32));
+                break;
+
+            case BuildStepState.Failed:
+                circle.Background = Critical;
+                circle.BorderBrush = Critical;
+                number.Visibility = Visibility.Collapsed;
+                icon.Visibility = Visibility.Visible;
+                icon.Glyph = "\uE711";
+                label.Foreground = Critical;
+                break;
+
+            case BuildStepState.Skipped:
+                number.Text = "\u2013";
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    private void AppendLine(string time, string text)
+    {
+        _log.Append(time).Append("  ").Append(text).Append('\n');
+        RenderLog();
+
+        try
+        {
+            LogScroll.UpdateLayout();
+            LogScroll.ChangeView(null, LogScroll.ScrollableHeight, null, true);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void RenderLog()
+    {
+        var cursor = _running && _cursorOn ? "\u258C" : "";
+        LogText.Text = _log.Length == 0 && cursor.Length == 0 ? "" : _log + cursor;
+    }
+
+    private async Task ShowLogAsync(string path)
+    {
+        var text = "No log has been written for this app yet.";
+        try
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                text = File.ReadAllText(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            text = $"The log could not be read: {ex.Message}";
+        }
+
+        var body = new TextBlock
+        {
+            Text = text,
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true
+        };
+
+        var scroll = new ScrollViewer
+        {
+            Content = body,
+            Height = 420,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+
+        var dialog = new ContentDialog
+        {
+            Title = "Build log",
+            Content = scroll,
+            PrimaryButtonText = "Show the file",
+            CloseButtonText = "Close",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        var answer = await dialog.ShowAsync();
+        if (answer != ContentDialogResult.Primary) return;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{path}\"",
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Builder: Explorer could not be opened ({ex.Message})");
+        }
+    }
+
+    private async Task ShowMessageAsync(string title, string message)
+    {
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+                CloseButtonText = "OK",
+                XamlRoot = XamlRoot
+            };
+
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Builder: could not show a message ({ex.Message})");
+        }
+    }
+}

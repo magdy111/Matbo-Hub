@@ -152,6 +152,13 @@ public sealed partial class AppDetailPage : Page
         // still name the version to go back to.
         var pointerBefore = InstallService.CurrentVersion(_entry.Id);
 
+        // Whether the old build is open right now, so an app update can close it and start
+        // the new one instead of leaving the old window in front of him.
+        var oldFolder = string.IsNullOrEmpty(pointerBefore) ? "" : InstallService.VersionFolder(_entry.Id, pointerBefore);
+        var appWasRunning = !string.IsNullOrEmpty(oldFolder) &&
+                            !string.Equals(_entry.Id, "appshub", StringComparison.OrdinalIgnoreCase) &&
+                            AppRelauncher.IsRunningUnder(oldFolder);
+
         // In the profile rather than %TEMP%, so a download that stops can resume on the
         // next attempt instead of being cleaned up by Windows.
         var temp = Path.Combine(Log.DataDirectory, "downloads", $"{_entry.Id}-{_release.Version}");
@@ -206,20 +213,33 @@ public sealed partial class AppDetailPage : Page
 
         if (isHub)
         {
-            // The running window is still the old build. Start the new one, wait for it to
-            // confirm it came up, and stay here with the previous version if it does not.
+            // The running window is still the old build. A detached step waits for this copy
+            // to exit, starts the new build, and puts the previous version back if it will not.
             var runningBefore = InstallService.RunningVersion("appshub");
             if (string.IsNullOrEmpty(runningBefore)) runningBefore = pointerBefore;
 
             SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
-                "Opening the new version...");
+                "Closing and opening the new version...");
 
-            var failure = await App.RelaunchAndWatchAsync(install.ExePath, "appshub", _release.Version, runningBefore);
-            if (failure is not null)
+            if (App.StartUpdateHandoff("appshub", install.ExePath, _release.Version, runningBefore))
             {
-                SetStatus(InfoBarSeverity.Warning, "The update did not start", failure);
+                App.Shutdown();
+                return;
             }
 
+            SetStatus(InfoBarSeverity.Warning, "Installed, but it did not reopen",
+                "Close the Hub and open it again to run the new version.");
+            return;
+        }
+
+        // An app that was open when its update landed is closed and started again, so the
+        // window in front of him is the new build and not the old one.
+        if (appWasRunning)
+        {
+            SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
+                "Closing the old copy and opening the new one...");
+            AppRelauncher.CloseUnder(oldFolder, TimeSpan.FromSeconds(5));
+            AppRelauncher.Start(install.ExePath);
             return;
         }
 
@@ -271,12 +291,14 @@ public sealed partial class AppDetailPage : Page
             ShortcutService.PointAt(result.ExePath);
             SetStatus(InfoBarSeverity.Success, "Rolled back", "Opening the earlier version...");
 
-            var failure = await App.RelaunchAndWatchAsync(result.ExePath, "appshub", target, runningBefore);
-            if (failure is not null)
+            if (App.StartUpdateHandoff("appshub", result.ExePath, target, runningBefore))
             {
-                SetStatus(InfoBarSeverity.Warning, "The earlier version did not start", failure);
+                App.Shutdown();
+                return;
             }
 
+            SetStatus(InfoBarSeverity.Warning, "The earlier version did not start",
+                "Close the Hub and open it again to run the earlier version.");
             return;
         }
 

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AppsHub.Models;
+using AppsHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -21,6 +22,17 @@ public sealed partial class AppsPage : Page
     {
         App.Updates.StateChanged += OnStateChanged;
         Refresh();
+
+        // One line, shown once, when an update had to be put back: which version he is on now.
+        var notice = HealthWatch.ReadNotice();
+        if (!string.IsNullOrEmpty(notice))
+        {
+            StatusBar.Title = notice;
+            StatusBar.Message = "";
+            StatusBar.Severity = InfoBarSeverity.Warning;
+            StatusBar.IsOpen = true;
+            HealthWatch.ClearNotice();
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)

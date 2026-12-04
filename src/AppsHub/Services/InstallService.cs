@@ -48,6 +48,22 @@ public static class InstallService
 
     private static string ResultFile => Path.Combine(Log.DataDirectory, "install-result.txt");
 
+    /// <summary>The exe inside a version folder, or "" when that version is not on disk.</summary>
+    public static string ExePathFor(string id, string version)
+    {
+        try
+        {
+            var folder = VersionFolder(id, version);
+            if (!Directory.Exists(folder)) return "";
+            return FindExe(folder, id) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Install: could not look up {id} {version} ({ex.Message})");
+            return "";
+        }
+    }
+
     public static string CurrentVersion(string id)
     {
         try
