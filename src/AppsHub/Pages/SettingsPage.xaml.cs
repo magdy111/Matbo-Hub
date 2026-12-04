@@ -15,7 +15,7 @@ public sealed partial class SettingsPage : Page
     {
         InitializeComponent();
         Load();
-        VersionText.Text = "AppsHub 0.1.18 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub 0.1.18.1 (M1 preview) · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }
 

@@ -79,6 +79,8 @@ public static class ProblemReport
         text.AppendLine($"Architecture: {RuntimeInformation.OSArchitecture}");
         text.AppendLine($"Data folder: {Log.DataDirectory}");
         text.AppendLine($"Install root: {InstallService.InstallRoot}");
+        text.AppendLine($"Machine name: {Environment.MachineName}");
+        text.AppendLine($"Machine fingerprint: {BuilderGate.MachineFingerprint()}");
         text.AppendLine();
         text.AppendLine("This file was made by the Hub on this machine. Nothing was uploaded.");
         return text.ToString();

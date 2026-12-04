@@ -29,6 +29,13 @@ public sealed partial class MainWindow : Window
         Activated += OnFirstActivated;
         Closed += OnClosed;
 
+        // The Builder is his own tool. On a machine that never carried Hub history before
+        // this version the row is absent rather than greyed out. See Services/BuilderGate.cs.
+        if (!BuilderGate.IsUnlocked())
+        {
+            BuilderItem.Visibility = Visibility.Collapsed;
+        }
+
         Nav.BackRequested += OnBackRequested;
         ContentFrame.Navigated += (_, _) => Nav.IsBackEnabled = ContentFrame.CanGoBack;
         Log.Info("MainWindow: ready");
@@ -272,7 +279,7 @@ public sealed partial class MainWindow : Window
         {
             "updates" => typeof(UpdatesPage),
             "sent" => typeof(SentPage),
-            "builder" => typeof(BuilderPage),
+            "builder" when BuilderGate.IsUnlocked() => typeof(BuilderPage),
             _ => typeof(AppsPage)
         };
 
