@@ -26,6 +26,7 @@ public sealed partial class AppDetailPage : Page
     private bool _notesOpen;
     private int _factColumns;
     private bool _topActionPossible;
+    private bool _heroArt;
 
     public AppDetailPage()
     {
@@ -135,12 +136,92 @@ public sealed partial class AppDetailPage : Page
         // The bar keeps its icon and its button at any width and gives up the name first.
         TopNameText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
 
+        // A picture behind the hero needs a different wash at a narrow width, and a shorter
+        // block, because the words then run across the middle of the picture.
+        if (_heroArt)
+        {
+            HeroPanel.MinHeight = narrow ? 240 : 280;
+            PaintScrim();
+        }
+
         var columns = width >= 1180 ? 3 : width >= 760 ? 2 : 1;
         if (columns != _factColumns)
         {
             _factColumns = columns;
             FillFacts();
         }
+    }
+
+    /// <summary>
+    /// The app's own picture behind the hero, edge to edge, so the page opens on the app rather
+    /// than on a flat block of colour. An app with no picture keeps the accent block, and the
+    /// scrim goes away with it.
+    /// </summary>
+    private void ShowHeroArt(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+        {
+            _heroArt = false;
+            HeroArtHost.Background = null;
+            HeroScrim.Background = null;
+            HeroPanel.MinHeight = 0;
+            return;
+        }
+
+        _heroArt = true;
+        HeroArtHost.Background = new ImageBrush
+        {
+            ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
+            {
+                UriSource = uri,
+                DecodePixelWidth = 1600
+            },
+            Stretch = Stretch.UniformToFill,
+            AlignmentX = AlignmentX.Center,
+            AlignmentY = AlignmentY.Center
+        };
+
+        HeroPanel.MinHeight = _narrow ? 240 : 280;
+        PaintScrim();
+    }
+
+    /// <summary>
+    /// The wash that keeps the words readable over a picture. On a wide window it is dark on the
+    /// side the words are on and clears towards the picture; on a narrow one, where the words sit
+    /// over the middle of the picture, it covers the whole block evenly. The colour is the same
+    /// black the carousel uses, never a box.
+    /// </summary>
+    private void PaintScrim()
+    {
+        if (!_heroArt)
+        {
+            HeroScrim.Background = null;
+            return;
+        }
+
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = _narrow ? new Windows.Foundation.Point(0, 0) : new Windows.Foundation.Point(0, 0.5),
+            EndPoint = _narrow ? new Windows.Foundation.Point(0, 1) : new Windows.Foundation.Point(1, 0.5)
+        };
+
+        brush.GradientStops.Add(new GradientStop
+        {
+            Color = Windows.UI.Color.FromArgb(_narrow ? (byte)222 : (byte)205, 0, 0, 0),
+            Offset = 0
+        });
+        brush.GradientStops.Add(new GradientStop
+        {
+            Color = Windows.UI.Color.FromArgb(_narrow ? (byte)196 : (byte)92, 0, 0, 0),
+            Offset = _narrow ? 0.8 : 0.55
+        });
+        brush.GradientStops.Add(new GradientStop
+        {
+            Color = Windows.UI.Color.FromArgb(_narrow ? (byte)178 : (byte)0, 0, 0, 0),
+            Offset = 1
+        });
+
+        HeroScrim.Background = brush;
     }
 
     /// <summary>The app's own published icon in the big tile; the drawn glyph stays if there is none.</summary>
@@ -231,6 +312,7 @@ public sealed partial class AppDetailPage : Page
             var knownNotes = Localization.Pick(known.Notes, known.NotesAr);
             NotesText.Text = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
             FillShots(known.Screenshots);
+            ShowHeroArt(known.Screenshots.FirstOrDefault());
             ShowIcon(known.IconUrl);
             NotesPanel.Visibility = Visibility.Visible;
             NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
@@ -424,6 +506,7 @@ public sealed partial class AppDetailPage : Page
         var notes = Localization.Pick(_release.Notes, _release.NotesAr);
         NotesText.Text = string.IsNullOrWhiteSpace(notes) ? Localization.T("detail.nonotes") : notes;
         FillShots(_release.Screenshots);
+        ShowHeroArt(_release.Screenshots.FirstOrDefault());
         ShowIcon(_release.IconUrl);
         NotesPanel.Visibility = Visibility.Visible;
         NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;

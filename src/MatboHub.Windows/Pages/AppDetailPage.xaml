@@ -52,8 +52,16 @@
             <!-- The hero, laid out the way the Store's app page does it: one block of colour with
                  the app's own icon, its name and what it is, and the one action that matters. -->
             <Border x:Name="HeroPanel" CornerRadius="{StaticResource CornerRadiusCard}"
-                    Padding="{StaticResource CardPadding}" Background="{ThemeResource AccentFillColorDefaultBrush}">
-                <Grid x:Name="HeaderGrid" ColumnSpacing="{StaticResource SpaceXl}" RowSpacing="{StaticResource SpaceM}">
+                    Background="{ThemeResource AccentFillColorDefaultBrush}">
+              <Grid>
+                <!-- The app's own picture, edge to edge behind the header, with a scrim over it so
+                     the name and the button stay readable. An app with no picture keeps the
+                     accent block on its own. -->
+                <Border x:Name="HeroArtHost" CornerRadius="{StaticResource CornerRadiusCard}" />
+                <Border x:Name="HeroScrim" CornerRadius="{StaticResource CornerRadiusCard}" />
+
+                <Grid x:Name="HeaderGrid" ColumnSpacing="{StaticResource SpaceXl}" RowSpacing="{StaticResource SpaceM}"
+                      Padding="{StaticResource CardPadding}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -81,13 +89,17 @@
                     <StackPanel x:Name="HeaderButtons" Grid.Row="1" Grid.Column="1" Orientation="Horizontal"
                                 Spacing="{StaticResource SpaceS}" VerticalAlignment="Center">
                         <Button x:Name="InstallButton" Tag="loc:action.install" Content="Install"
-                                Click="Install_Click" MinWidth="160" />
-                        <Button x:Name="OpenButton" Tag="loc:action.open" Content="Open" Click="Open_Click" />
-                        <Button x:Name="ShareButton" Click="Share_Click" Padding="{StaticResource InsetS}">
+                                Click="Install_Click" MinWidth="160"
+                                Background="White" Foreground="#FF1B1B1B" />
+                        <Button x:Name="OpenButton" Tag="loc:action.open" Content="Open" Click="Open_Click"
+                                Background="#40FFFFFF" Foreground="White" BorderBrush="#66FFFFFF" />
+                        <Button x:Name="ShareButton" Click="Share_Click" Padding="{StaticResource InsetS}"
+                                Background="#40FFFFFF" Foreground="White" BorderBrush="#66FFFFFF">
                             <FontIcon Glyph="&#xE72D;" FontSize="{StaticResource IconS}" />
                         </Button>
                     </StackPanel>
                 </Grid>
+              </Grid>
             </Border>
 
             <InfoBar x:Name="StatusBar" IsOpen="True" IsClosable="False" Severity="Informational"
