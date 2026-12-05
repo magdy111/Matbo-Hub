@@ -1,12 +1,12 @@
 {
   "name": "project-archiver",
   "productName": "Project Archiver",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Archive a Premiere Pro project with the media it uses, and restore it later.",
   "main": "main.js",
   "license": "MIT",
   "scripts": {
-    "test": "node test/run.js && node test/formats.js && node test/applog.js && node test/tokens.js"
+    "test": "node test/run.js && node test/formats.js && node test/applog.js && node test/tokens.js && node test/docs.js"
   },
   "dependencies": {
     "yauzl": "^3.0.0",

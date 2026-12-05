@@ -97,6 +97,21 @@ jobs:
           Get-ChildItem $out | Measure-Object -Property Length -Sum |
             ForEach-Object { Write-Host ("build: {0} files at the top level, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
 
+      - name: Put the instructions next to the exe
+        shell: pwsh
+        run: |
+          # Every release ships the same bilingual document inside the package and on
+          # the release page, so it cannot be forgotten for one version.
+          $doc = 'src/ProjectArchiver/docs/instructions-AR-EN.txt'
+          if (-not (Test-Path $doc)) {
+            Write-Error "The instructions file $doc is missing, so no release was made"
+            exit 1
+          }
+          $dest = 'src/ProjectArchiver/dist/ProjectArchiver-win32-x64/Read-me-AR-EN.txt'
+          Copy-Item $doc $dest -Force
+          Copy-Item $doc 'Read-me-AR-EN.txt' -Force
+          Write-Host "instructions staged at $dest ($((Get-Item $dest).Length) bytes)"
+
       - name: Zip the output
         id: zip
         shell: pwsh
@@ -121,9 +136,16 @@ jobs:
         shell: pwsh
         run: |
           $file = "release-notes/project-archiver-${{ steps.v.outputs.version }}.md"
+          $doc  = 'Read-me-AR-EN.txt'
           if (Test-Path $file) {
-            "file=$file" >> $env:GITHUB_OUTPUT
-            Write-Host "Using $file"
+            $body = Get-Content $file -Raw
+            if (Test-Path $doc) {
+              $body = $body + "`n`n---`n`n" + (Get-Content $doc -Raw)
+              Write-Host 'Instructions appended to the release notes'
+            }
+            Set-Content -Path 'release-notes-body.md' -Value $body -Encoding utf8
+            "file=release-notes-body.md" >> $env:GITHUB_OUTPUT
+            Write-Host "Using $file plus the instructions"
           } else {
             Write-Host 'No notes file for this version'
           }
@@ -160,7 +182,9 @@ jobs:
           $zip = '${{ steps.zip.outputs.name }}'
           $notes = '${{ steps.notes.outputs.file }}'
           $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
+          $doc = 'Read-me-AR-EN.txt'
           $files = @($zip, 'SHA256SUMS.txt') + $extra
+          if (Test-Path $doc) { $files += $doc }
           if ($notes) {
             gh release create $tag @files --title "Project Archiver ${{ steps.v.outputs.version }}" --notes-file $notes
           } else {

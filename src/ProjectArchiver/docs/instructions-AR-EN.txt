@@ -1,0 +1,82 @@
+Project Archiver - تعليمات التشغيل / How to use
+===============================================
+
+قبل البدء
+- نسخة تجريبية. اعمل دائمًا على نسخة من مشروعك، لا على الأصل.
+- التطبيق لا يحتاج إلى تثبيت ولا إلى صلاحيات مسؤول.
+
+1. فك الضغط والتشغيل
+- فك ضغط الملف في مجلد تستطيع الكتابة فيه، مثل سطح المكتب أو المستندات، وليس Program Files.
+- شغّل ProjectArchiver.exe.
+- عند أول تشغيل يظهر تحذير ويندوز لأن النسخة غير موقّعة: اضغط More info ثم Run anyway.
+
+2. اختيار المشروع
+- من صفحة "أرشفة"، اسحب ملف المشروع إلى المربع أو اضغط "اختيار ملف المشروع".
+- الصيغ المدعومة: ‎.prproj لـ Premiere Pro، و‎.aep و‎.aepx لـ After Effects، و‎.drp لـ DaVinci Resolve.
+- يعرض التطبيق عدد الملفات المستخدمة وغير المستخدمة والمفقودة وحجم الوسائط، ثم سطر "ما جرى التحقق منه وعلى ماذا". اقرأه قبل المتابعة.
+
+3. الأرشفة
+- اضغط "ابدأ الأرشفة" واختر مكان حفظ الأرشيف، وهو ملف ‎.zip.
+- ينسخ التطبيق الوسائط المستخدمة فقط، ويتحقق من كل ملف بعد النسخ إذا كان مفتاح التحقق مفعّلًا.
+- لا يعدّل ملف المشروع الأصلي ولا أي ملف وسائط.
+
+4. الاستعادة
+- من صفحة "استعادة": اختر الأرشيف، ثم مجلد الاستعادة، ثم "ابدأ الاستعادة".
+- تُكتب الوسائط داخل مجلد Media.
+- في Premiere Pro و After Effects يُكتب المشروع المعاد ربطه في أعلى المجلد، ويُحفظ الأصل دون تعديل في مجلد Original.
+- في DaVinci Resolve لا يُعدّل ملف ‎.drp إطلاقًا: يُنسخ كما هو، ثم تفتحه وتوجّه البرنامج إلى مجلد الوسائط باستخدام الملف Media-map.txt.
+- إذا وُجد في الوجهة ملف مختلف عن الأرشيف يتوقف التطبيق ويسألك: الاحتفاظ بالنسختين، أو الاستبدال، أو الإلغاء. لا يُستبدل شيء دون قرارك.
+
+5. الإعدادات: السجل والتقرير التلقائي
+- "تسجيل ما يجري في التطبيق": يكتب سجلًا على جهازك في المجلد ‎%LOCALAPPDATA%\ProjectArchiver\logs.
+- "إرسال تقرير تلقائي": عند حدوث عطل يُرسل تقريرًا قصيرًا إلى خادم خاص بنا حتى نعرف مكان المشكلة.
+- ما يُرسل: إصدار التطبيق، وإصدار ويندوز، والعملية، والمرحلة التي توقف عندها، والأعداد، ونطاق الحجم، وكود الخطأ ورسالته، وآخر أسطر السجل.
+- ما لا يُرسل: أسماء ملفاتك، ولا مساراتها، ولا اسم المستخدم، ولا اسم الجهاز، ولا أي وسائط.
+- أوقف المفتاح فلا يُرسل شيء إطلاقًا، ويبقى السجل على جهازك.
+- كل ما يكتبه التطبيق على جهازك في مجلد واحد: ‎%LOCALAPPDATA%\ProjectArchiver.
+
+6. ما لم يُختبر بعد
+- لم يُفتح أي مشروع داخل Premiere Pro أو After Effects أو DaVinci Resolve.
+- لا ملف ‎.aepx حقيقي، ولا ملف ‎.drp يشير إلى فيديو، ولا مشاريع كبيرة (عدة جيجابايت).
+- إذا توقفت العملية، أرسل لنا التقرير التلقائي أو ملف السجل، وسنعرف مكان المشكلة.
+
+---------------------------------------------------------------------
+
+Before you start
+- This is a beta. Always work on a copy of your project, never on the original.
+- The app needs no installation and no administrator rights.
+
+1. Unzip and run
+- Unzip the file into a folder you can write to, such as the Desktop or Documents, not Program Files.
+- Run ProjectArchiver.exe.
+- On first run Windows shows a warning because the build is not code-signed: click More info, then Run anyway.
+
+2. Choosing a project
+- On the Archive page, drag the project file onto the box, or click "Choose project file".
+- Supported formats: .prproj for Premiere Pro, .aep and .aepx for After Effects, .drp for DaVinci Resolve.
+- The app shows how many files are used, unused and missing, the media size, and a line saying what was verified and on what. Read it before you continue.
+
+3. Archiving
+- Click "Start archiving" and choose where to save the archive, a .zip file.
+- The app copies only the media the project uses, and verifies every file after copying if the verify switch is on.
+- It never modifies the original project file or any media file.
+
+4. Restoring
+- On the Restore page: choose the archive, choose the restore folder, then "Start restoring".
+- Media is written into a Media folder.
+- For Premiere Pro and After Effects the relinked project is written at the top of the folder, and the untouched original is kept in the Original folder.
+- For DaVinci Resolve the .drp is never modified: it is copied byte for byte, and you open it and point Resolve at the media folder using Media-map.txt.
+- If a file at the destination differs from the archive, the app stops and asks: keep both, replace, or cancel. Nothing is replaced without your answer.
+
+5. Settings: the log and the auto-report
+- "Log what the app is doing": writes a log on your machine in %LOCALAPPDATA%\ProjectArchiver\logs.
+- "Send an automatic report": when something fails, sends a short report to our own server so we can find the problem.
+- What it sends: app version, Windows version, the operation, the stage it reached, counts, a size range, the error code and message, and the last lines of the log.
+- What it does not send: your file names, your paths, your user name, your machine name, or any media.
+- Switch it off and nothing is sent at all; the log stays on your machine.
+- Everything the app writes on your machine lives in one folder: %LOCALAPPDATA%\ProjectArchiver.
+
+6. What has not been tested yet
+- No project has been opened inside Premiere Pro, After Effects or DaVinci Resolve.
+- No real .aepx file, no .drp that references video, and no large (multi-GB) project.
+- If an operation fails, send us the automatic report or the log file and we will find where it broke.
