@@ -366,7 +366,7 @@ class Transfer {
       this.log.info(`file copied${this.verify ? ' and verified' : ''}`);
     } catch (e) {
       if (e.code === 'PAUSED') { f.state = 'pending'; this.save(true); return; }
-      const cause = C.causeOf(e);
+      const cause = C.causeAt(e, j.dest);
       const prop = C.proposal(e, this.lang());
       f.tries = (f.tries || 0) + 1;
       f.cause = cause;

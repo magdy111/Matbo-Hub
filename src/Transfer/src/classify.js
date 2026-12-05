@@ -1,4 +1,5 @@
 'use strict';
+const path = require('path');
 // Every failure becomes one cause, one sentence saying what will happen, and one action.
 // Transient causes are retried automatically; decision causes wait for the user's click.
 // Nothing here touches the source file. Ever.
@@ -75,6 +76,15 @@ const BY_CODE = {
   EIO: 'io', EMFILE: 'io'
 };
 
+// The same error means different things on the two ends of a copy. A file that is gone
+// from the destination side is the drive or the folder going away, not the source file.
+function causeAt(err, destRoot) {
+  const c = causeOf(err);
+  if (c !== 'source-gone' || !err || !err.path || !destRoot) return c;
+  const inside = path.resolve(err.path).startsWith(path.resolve(destRoot) + path.sep);
+  return inside ? 'drive-offline' : c;
+}
+
 function causeOf(err) {
   if (!err) return 'unknown';
   if (err.cause && CAUSES[err.cause]) return err.cause;
@@ -99,4 +109,4 @@ function summaryOf(err) {
   return p.cause + (err && err.code ? ' (' + String(err.code).slice(0, 20) + ')' : '');
 }
 
-module.exports = { CAUSES, causeOf, proposal, summaryOf };
+module.exports = { CAUSES, causeOf, causeAt, proposal, summaryOf };
