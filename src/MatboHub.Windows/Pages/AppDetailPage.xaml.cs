@@ -153,7 +153,7 @@ public sealed partial class AppDetailPage : Page
         TopNameText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
 
         // The hero is shorter on a narrow window, where its words wrap onto more lines.
-        HeroPanel.MinHeight = narrow ? 200 : 220;
+        HeroPanel.MinHeight = 0;   // hug what it holds: no reserved colour field
 
         var columns = width >= 1180 ? 3 : width >= 760 ? 2 : 1;
         if (columns != _factColumns)
@@ -175,7 +175,7 @@ public sealed partial class AppDetailPage : Page
     /// </summary>
     private void PaintHero()
     {
-        HeroPanel.MinHeight = _narrow ? 200 : 220;
+        HeroPanel.MinHeight = 0;
 
         var brush = new LinearGradientBrush
         {
