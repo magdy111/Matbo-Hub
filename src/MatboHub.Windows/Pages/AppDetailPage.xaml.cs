@@ -1394,8 +1394,9 @@ public sealed partial class AppDetailPage : Page
             return;
         }
 
-        foreach (var url in list)
+        for (var index = 0; index < list.Count; index++)
         {
+            var url = list[index];
             // The frame takes its height from the window it holds, so a panel is never a crop of
             // somebody's UI with a row sliced off the bottom. The width is fixed and generous
             // enough that the app's own text is readable without opening the picture.
@@ -1412,12 +1413,36 @@ public sealed partial class AppDetailPage : Page
                 }
             };
 
-            ShotsStrip.Children.Add(new Border
+            // The caption is part of the panel: it says the one thing this screen is for, and
+            // it is written for the panel rather than taken from the release.
+            var panel = new StackPanel
+            {
+                Spacing = 8,
+                VerticalAlignment = VerticalAlignment.Top
+            };
+
+            var caption = Models.ShotCaptions.For(_entry?.Id ?? "", index);
+            if (!string.IsNullOrEmpty(caption))
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = caption,
+                    Width = 560,
+                    FontSize = 14,
+                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    MaxLines = 1,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            }
+
+            panel.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(Tokens.RadiusButton),
                 VerticalAlignment = VerticalAlignment.Top,
                 Child = image
             });
+
+            ShotsStrip.Children.Add(panel);
         }
 
         ShotsEmpty.Visibility = Visibility.Collapsed;

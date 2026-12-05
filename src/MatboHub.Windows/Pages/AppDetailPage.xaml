@@ -59,6 +59,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -80,7 +81,7 @@
                                    Style="{StaticResource TextBodyStyle}" />
                     </StackPanel>
 
-                    <StackPanel x:Name="HeaderButtons" Grid.Row="1" Grid.Column="1" Orientation="Horizontal"
+                    <StackPanel x:Name="HeaderButtons" Grid.Row="0" Grid.Column="2" Orientation="Horizontal"
                                 Spacing="{StaticResource SpaceS}" VerticalAlignment="Center">
                         <Button x:Name="InstallButton" Tag="loc:action.install" Content="Install"
                                 Click="Install_Click" MinWidth="160"
