@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T11:49:31.066Z",
+  "generated": "2026-12-05T12:12:23.982Z",
   "apps": [
     {
       "id": "appshub",
@@ -39,31 +39,31 @@
     },
     {
       "id": "matbo-hub",
-      "version": "0.1.33",
-      "tag": "matbo-hub-v0.1.33",
+      "version": "0.1.34",
+      "tag": "matbo-hub-v0.1.34",
       "platforms": [
         "windows-x64"
       ],
       "downloads": {
         "windows-x64": {
-          "asset": "matbohub-win-x64-0.1.33.zip",
-          "size": 12206971,
-          "sha256": "e24abac3f408aaf52ea6ef968beb4a432f7950bf9a7a10ca37c2a137194b8787",
-          "setup": "MatboHub-Setup-0.1.33.exe",
-          "setupSize": 9375253,
-          "setupSha256": "766feaf574969ec08c4f84a8a635bcb74509842127230928e28d7b90d41ce73f"
+          "asset": "matbohub-win-x64-0.1.34.zip",
+          "size": 12240270,
+          "sha256": "300c95c3a0f42843db06ccf53dc97559eff0bfbad94281a4f23054aa035be551",
+          "setup": "MatboHub-Setup-0.1.34.exe",
+          "setupSize": 9377399,
+          "setupSha256": "306cf2d568f06b50f671e1152879547dd849efac0a87dbb4ef34499f3760d51d"
         }
       },
-      "asset": "matbohub-win-x64-0.1.33.zip",
-      "size": 12206971,
-      "sha256": "e24abac3f408aaf52ea6ef968beb4a432f7950bf9a7a10ca37c2a137194b8787",
+      "asset": "matbohub-win-x64-0.1.34.zip",
+      "size": 12240270,
+      "sha256": "300c95c3a0f42843db06ccf53dc97559eff0bfbad94281a4f23054aa035be551",
       "publicAsset": "",
       "publicSize": 0,
       "publicSha256": "",
       "prerelease": false,
-      "published": "2026-12-05T11:38:55Z",
-      "notes": "matbo-hub 0.1.33",
-      "notesAr": "",
+      "published": "2026-12-05T12:12:22Z",
+      "notes": "- Video Assets: a \"Panels in your editor\" section on the app page installs the panel for Premiere Pro and DaVinci Resolve if they are on the PC.",
+      "notesAr": "- Video Assets: قسم «البانلات في برنامج المونتاج» في صفحة التطبيق يثبّت البانل في Premiere Pro وDaVinci Resolve إن كانا موجودين على الجهاز.",
       "screenshots": [],
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/matbohub-256.png"
     },
