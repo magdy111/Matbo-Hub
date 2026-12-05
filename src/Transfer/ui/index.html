@@ -180,7 +180,7 @@ const T = {
   pasteUnavailable:'غير متاح على هذا الجهاز، ويعمل Ctrl+V بالطريقة المعتادة',
   pasteStopped:'عاد Ctrl+V إلى نسخ ويندوز بعد ثلاث محاولات فاشلة. يمكن تشغيله مرة أخرى من الإعدادات.',
   destNeeded:'اختر مكان النقل أولًا', freeSpace:'المساحة الفارغة: {s}', picked:'تم اختيار {n} عنصرًا',
-  noJob:'لا توجد مهمة', errPick:'تعذّر الاختيار'
+  noJob:'لا توجد مهمة', errPick:'تعذّر الاختيار', waitDrive:'بانتظار عودة القرص'
  },
  en: {
   dropTitle:'Drop files or folders here', dropSub:'Or click to choose. They are copied in order and every file is verified.',
@@ -204,7 +204,7 @@ const T = {
   pasteUnavailable:'Not available on this PC, and Ctrl+V works normally',
   pasteStopped:'Ctrl+V went back to Windows copy after three failed attempts. You can turn it on again in Settings.',
   destNeeded:'Choose a destination first', freeSpace:'Free space: {s}', picked:'{n} items chosen',
-  noJob:'No job', errPick:'Could not open the picker'
+  noJob:'No job', errPick:'Could not open the picker', waitDrive:'Waiting for the drive'
  }
 };
 let L = localStorage.trLang || 'ar';
@@ -273,7 +273,7 @@ function render() {
   $('bar').style.width = pctv + '%';
   $('jobCard').className = 'card' + (job.state === 'done' ? ' done' : (job.state === 'waiting' ? ' warnstate' : ''));
   const active = (s.active && s.active[0]) || null;
-  $('jname').textContent = job.state === 'done' ? T[L].done : (job.state === 'waiting' ? T[L].waiting : (job.state === 'paused' ? T[L].paused : (active ? active.name : T[L].running)));
+  $('jname').textContent = job.state === 'done' ? T[L].done : (job.state === 'waiting' ? (job.waitingForDrive ? T[L].waitDrive : T[L].waiting) : (job.state === 'paused' ? T[L].paused : (active ? active.name : T[L].running)));
   $('speed').textContent = job.state === 'running' ? f(T[L].speed, { s: sp(s.speed || 0) }) : '';
   $('eta').textContent = job.state === 'running' && s.eta ? f(T[L].eta, { t: dur(s.eta) }) : '';
   $('cnt').textContent = f(T[L].of, { d: nf(c.copied || 0), t: nf(c.total || 0) });

@@ -187,7 +187,8 @@ class Transfer {
 
   pause() {
     const j = this.state.job;
-    if (!j || j.state !== 'running') return;
+    if (!j || (j.state !== 'running' && !j.waitingForDrive)) return;
+    j.waitingForDrive = false;
     this.stopped = true;
     j.state = 'paused';
     this.save(true);
@@ -467,6 +468,39 @@ class Transfer {
     return p;
   }
 
+  // The drive card says "I will wait for the drive, then carry on from where it stopped",
+  // so this is that wait: the destination is tried every few seconds until it answers, and
+  // then the files it was holding carry on from the bytes they already have.
+  async waitForDrive(j, files) {
+    if (this.driveWait) return;
+    this.driveWait = true;
+    j.waitingForDrive = true;
+    this.save(true); this.push(true);
+    try {
+      const every = this.driveWaitMs || 5000, tries = Math.ceil(3600000 / every); // an hour
+      for (let i = 0; i < tries; i++) {
+        await new Promise(r => setTimeout(r, every));
+        if (this.state.job !== j || j.state === 'cancelled' || this.stopped) return;
+        if (!(await this.driveIsBack(j.dest))) continue;
+        for (const f of files) if (f.state === 'blocked' || f.state === 'pending') { f.state = 'pending'; f.tries = 0; }
+        j.waitingForDrive = false;
+        if (j.state === 'waiting') j.state = 'running';
+        this.log.info('the drive is back, carrying on');
+        this.save(true); this.push(true);
+        this.pump();
+        return;
+      }
+      this.log.warn('the drive did not come back within the hour');
+    } finally {
+      this.driveWait = false;
+      j.waitingForDrive = false;
+    }
+  }
+
+  async driveIsBack(dest) {
+    try { await fsp.mkdir(dest, { recursive: true }); await fsp.access(dest); return true; } catch { return false; }
+  }
+
   // The user's click. Every one of these says what it will do before it does it.
   async approve(problemId, action) {
     const j = this.state.job; if (!j) return;
@@ -477,6 +511,12 @@ class Transfer {
     p.closed = true;
     p.action = action || p.action;
     this.log.info(`problem approved: ${p.cause} -> ${p.action} (${targets.length} file(s))`);
+    // Waiting for the drive is a wait, not another try straight away.
+    if (p.cause === 'drive-offline' && p.action === 'retry') {
+      this.save(true); this.push(true);
+      this.waitForDrive(j, targets).catch(e => this.log.error('drive wait: ' + (e && e.message)));
+      return;
+    }
     for (const f of targets) {
       const oldPart = path.join(j.dest, f.rel) + PART;
       if (p.action === 'skip') { f.state = 'skipped'; f.done = 0; await this.dropPart(j, oldPart); }
@@ -556,7 +596,7 @@ class Transfer {
     const eta = speed > 1024 ? Math.round((totalBytes - doneBytes) / speed) : 0;
     const active = j.files.filter(f => f.state === 'copying' || f.state === 'verifying').map(f => ({ id: f.id, name: path.basename(f.rel), size: f.size, done: f.done || 0, state: f.state }));
     return {
-      job: { id: j.id, dest: j.dest, state: j.state, files: j.files.length },
+      job: { id: j.id, dest: j.dest, state: j.state, files: j.files.length, waitingForDrive: !!j.waitingForDrive },
       counts: this.counts(), speed, eta, doneBytes, totalBytes, active,
       problems: j.problems.filter(p => !p.closed).map(p => {
         const ids = (Array.isArray(p.files) && p.files.length) ? p.files : (p.fileId ? [p.fileId] : []);
