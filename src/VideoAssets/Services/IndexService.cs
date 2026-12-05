@@ -175,8 +175,43 @@ public static class IndexService
                 foreach (var file in files) Take(scene, file);
             }
 
-            // A scene is a subfolder. Files sitting loose in the project folder are kept
-            // together as Unsorted rather than being dropped.
+            // A scene is a top-level subfolder, and everything under it belongs to that
+            // scene however deep it sits. A folder that is a link is not followed, so a
+            // junction pointing at its own parent cannot walk forever.
+            void TakeTree(string scene, string directory, int depth)
+            {
+                TakeScene(scene, directory);
+                if (depth >= 12) return;
+
+                string[] subs;
+                try
+                {
+                    subs = Directory.GetDirectories(directory);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Index: {directory} could not be listed ({ex.Message})");
+                    return;
+                }
+
+                Array.Sort(subs, StringComparer.OrdinalIgnoreCase);
+                foreach (var sub in subs)
+                {
+                    token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue;
+                    }
+                    catch (Exception)
+                    {
+                        continue;
+                    }
+                    TakeTree(scene, sub, depth + 1);
+                }
+            }
+
+            // Files sitting loose in the project folder are kept together as Unsorted
+            // rather than being dropped.
             TakeScene("Unsorted", folder);
 
             string[] directories;
@@ -194,7 +229,7 @@ public static class IndexService
             foreach (var directory in directories)
             {
                 token.ThrowIfCancellationRequested();
-                TakeScene(Path.GetFileName(directory), directory);
+                TakeTree(Path.GetFileName(directory), directory, 0);
             }
 
             items.Sort((a, b) =>
