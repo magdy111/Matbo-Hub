@@ -166,6 +166,7 @@ const T = {
   altRetry:'أعد المحاولة', altSkip:'تخطَّ هذا الملف', altKeepBoth:'احفظ النسختين', altReplace:'استبدل الموجود', altShorten:'قصّر الاسم',
   files:'الملفات', showList:'عرض القائمة', hideList:'إخفاء القائمة',
   settings:'الإعدادات', done:'اكتمل النقل', paused:'متوقف مؤقتًا', waiting:'بانتظار قرارك', running:'جارٍ النقل', cancelled:'أُلغي',
+  ready:'جاهز للبدء', 'needs-dest':'بانتظار مكان النقل',
   speed:'{s}/ث', eta:'متبقٍ {t}', of:'{d} من {t}', fileOf:'{i} من {n} ملفًا',
   setTitle:'الإعدادات', setLog:'تسجيل ما يجري في التطبيق في ملف على جهازك',
   setRep:'إرسال تقرير تلقائي عند العطل، وتقرير قصير عند النجاح',
@@ -190,6 +191,7 @@ const T = {
   altRetry:'Retry', altSkip:'Skip this file', altKeepBoth:'Keep both', altReplace:'Replace existing', altShorten:'Shorten the name',
   files:'Files', showList:'Show list', hideList:'Hide list',
   settings:'Settings', done:'Transfer complete', paused:'Paused', waiting:'Waiting for you', running:'Copying', cancelled:'Cancelled',
+  ready:'Ready to start', 'needs-dest':'Needs a destination',
   speed:'{s}/s', eta:'{t} left', of:'{d} of {t}', fileOf:'{i} of {n} files',
   setTitle:'Settings', setLog:'Write what the app does to a log file on this PC',
   setRep:'Send a report automatically on failure, and a short one on success',
@@ -273,7 +275,7 @@ function render() {
   $('bar').style.width = pctv + '%';
   $('jobCard').className = 'card' + (job.state === 'done' ? ' done' : (job.state === 'waiting' ? ' warnstate' : ''));
   const active = (s.active && s.active[0]) || null;
-  $('jname').textContent = job.state === 'done' ? T[L].done : (job.state === 'waiting' ? (job.waitingForDrive ? T[L].waitDrive : T[L].waiting) : (job.state === 'paused' ? T[L].paused : (active ? active.name : T[L].running)));
+  $('jname').textContent = job.state === 'done' ? T[L].done : (job.state === 'waiting' ? (job.waitingForDrive ? T[L].waitDrive : T[L].waiting) : (job.state === 'paused' ? T[L].paused : (active ? active.name : (T[L][job.state] || T[L].running))));
   $('speed').textContent = job.state === 'running' ? f(T[L].speed, { s: sp(s.speed || 0) }) : '';
   $('eta').textContent = job.state === 'running' && s.eta ? f(T[L].eta, { t: dur(s.eta) }) : '';
   $('cnt').textContent = f(T[L].of, { d: nf(c.copied || 0), t: nf(c.total || 0) });
