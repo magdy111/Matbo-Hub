@@ -568,11 +568,11 @@ public sealed partial class AppDetailPage : Page
         // In the profile rather than %TEMP%, so a download that stops can resume on the
         // next attempt instead of being cleaned up by Windows.
         var temp = Path.Combine(Log.DataDirectory, "downloads", $"{_entry.Id}-{_release.Version}");
-        var progress = new Progress<double>(value =>
+        var progress = new Progress<DownloadProgress>(report =>
         {
             DownloadBar.IsIndeterminate = false;
-            Motion.Progress(DownloadBar, Math.Clamp(value * 100, 0, 100));
-            ProgressText.Text = string.Format(Localization.T("detail.progress"), $"{value * 100:0}", FormatSize(asset.Size));
+            Motion.Progress(DownloadBar, Math.Clamp(report.Fraction * 100, 0, 100));
+            ProgressText.Text = Describe(report, asset.Size);
         });
 
         SetBusy(true, string.Format(Localization.T("detail.downloading"), asset.Name));
@@ -580,7 +580,18 @@ public sealed partial class AppDetailPage : Page
         DownloadBar.IsIndeterminate = false;
         DownloadBar.Value = 0;
 
-        var download = await DownloadService.DownloadAndVerifyAsync(_release, asset, temp, progress, CancellationToken.None);
+        // The transfer belongs to the app, not to this page: leaving the page does not stop it,
+        // coming back finds it still running, and a second press joins it instead of starting a
+        // second one over the same files.
+        var download = await TransferService.StartAsync(_entry.Id, _entry.Name, _release.Version, _release, asset, temp);
+
+        if (download.Cancelled)
+        {
+            SetBusy(false, "");
+            SetStatus(InfoBarSeverity.Warning, Localization.T("transfer.stage.cancelled"), Localization.T("transfer.cancelled"));
+            return;
+        }
+
         if (!download.Ok || string.IsNullOrEmpty(download.FilePath))
         {
             SetBusy(false, "");
@@ -590,8 +601,11 @@ public sealed partial class AppDetailPage : Page
         }
 
         ProgressText.Text = Localization.T("detail.verifying");
+        TransferService.Mark(TransferStage.Installing);
+
         var install = await InstallService.RequestInstallAsync(_entry.Id, _release.Version, download.FilePath!, download.Sha256);
         SetBusy(false, "");
+        TransferService.Mark(install.Ok ? TransferStage.Done : TransferStage.Failed, install.Message);
 
         if (install.Cancelled)
         {
@@ -930,12 +944,62 @@ public sealed partial class AppDetailPage : Page
         SetStatus(InfoBarSeverity.Success, Localization.T("detail.rolledback"), string.Format(Localization.T("detail.rolledback.at"), result.Folder));
     }
 
+    /// <summary>
+    /// The transfer's own words: what is left, how fast it is arriving, and how long that leaves.
+    /// An average since the start would hide a stall, so the speed is the short window the
+    /// transfer reports.
+    /// </summary>
+    private static string Describe(DownloadProgress report, long fallbackTotal)
+    {
+        if (report.Stage == DownloadStage.Checking) return Localization.T("transfer.stage.checking");
+
+        var total = report.Total > 0 ? report.Total : fallbackTotal;
+        var done = FormatSize(report.BytesDone);
+        var all = FormatSize(total);
+
+        if (report.BytesPerSecond <= 0 || report.TimeLeft is null)
+        {
+            return string.Format(Localization.T("transfer.rate.unknown"), done, all);
+        }
+
+        return string.Format(Localization.T("transfer.rate"), done, all,
+            FormatSize((long)report.BytesPerSecond), Clock(report.TimeLeft.Value));
+    }
+
+    private static string Clock(TimeSpan left)
+    {
+        if (left.TotalHours >= 1) return $"{(int)left.TotalHours}h {left.Minutes}m";
+        if (left.TotalMinutes >= 1) return $"{(int)left.TotalMinutes}m {left.Seconds}s";
+        return $"{Math.Max(0, left.Seconds)}s";
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        var state = TransferService.Current;
+
+        if (state is null || !state.Cancellable || !TransferService.Cancel())
+        {
+            // Past the point where stopping is honest: say what can happen instead of
+            // pretending the button cancelled something.
+            SetStatus(InfoBarSeverity.Informational, Localization.T("transfer.toolate.title"), Localization.T("transfer.toolate"));
+            return;
+        }
+
+        CancelButton.IsEnabled = false;
+        CancelButton.Content = Localization.T("transfer.cancelling");
+        ProgressText.Text = Localization.T("transfer.cancelling");
+    }
+
     private void SetBusy(bool busy, string text)
     {
         _busy = busy;
         ProgressPanel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         DownloadBar.IsIndeterminate = true;
         ProgressText.Text = text;
+
+        CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        CancelButton.IsEnabled = true;
+        CancelButton.Content = Localization.T("transfer.cancel");
 
         CheckButton.IsEnabled = !busy;
         InstallButton.IsEnabled = !busy && _release is not null;

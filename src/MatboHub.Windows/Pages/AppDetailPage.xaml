@@ -102,6 +102,8 @@
             <StackPanel x:Name="ProgressPanel" Spacing="{StaticResource SpaceXs}" Visibility="Collapsed">
                 <ProgressBar x:Name="DownloadBar" Minimum="0" Maximum="100" Value="0" />
                 <TextBlock x:Name="ProgressText" Opacity="0.7" Style="{StaticResource TextCaptionStyle}" />
+                <Button x:Name="CancelButton" Tag="loc:transfer.cancel" Content="Cancel" Click="Cancel_Click"
+                        HorizontalAlignment="Left" Visibility="Collapsed" Margin="0,4,0,0" />
             </StackPanel>
 
             <Grid x:Name="BodyGrid" ColumnSpacing="{StaticResource SpaceXxl}" Margin="{StaticResource MarginTopXs}">
