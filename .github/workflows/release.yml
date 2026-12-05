@@ -7,7 +7,9 @@ name: release
 on:
   push:
     tags:
-      - 'v*'
+      # Only the Hub's own tags. 'v*' also matched video-assets-v0.1.0 and started a
+      # second Hub release for every app tag.
+      - 'v[0-9]*'
   workflow_dispatch:
     inputs:
       version:

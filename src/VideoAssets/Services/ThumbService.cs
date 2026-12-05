@@ -117,8 +117,9 @@ public static class ThumbService
             var frame = await composition.GetThumbnailAsync(at, Width, Height, VideoFramePrecision.NearestFrame);
             if (frame is null) return;
 
-            using var source = await frame.GetStreamAsync();
-            using var input = source.AsStreamForRead();
+            // ImageStream is an IRandomAccessStream, so this reads the JPEG the frame was
+            // encoded as without going through a file first.
+            using var input = frame.AsStreamForRead();
             using var output = File.Create(cache);
             await input.CopyToAsync(output).ConfigureAwait(false);
         }
