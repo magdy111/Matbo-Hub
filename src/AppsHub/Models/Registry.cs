@@ -11,6 +11,12 @@ public sealed class RegistryEntry
     public string Repo { get; init; } = "";
     public string Notes { get; init; } = "";
 
+    /// <summary>
+    /// The folder this app keeps its own data in, under the user's LocalAppData. Used when the
+    /// app is removed and he asks for its data to go too. Empty means the app keeps none.
+    /// </summary>
+    public string DataFolder { get; init; } = "";
+
     public bool HasRepo => !string.IsNullOrWhiteSpace(Repo);
 }
 
@@ -29,6 +35,7 @@ public static class AppRegistry
             Description = "A project folder, scene by scene, with a note and the script beside the frames, favourites, and the shots you already used.",
             Glyph = "\uE714",
             Repo = "magdy111/Matbo-Hub",
+            DataFolder = "VideoAssets",
             Notes = "The first real Windows app. Installs to Program Files\\AppsHub\\apps\\video-assets."
         },
         new RegistryEntry

@@ -18,6 +18,9 @@ public sealed class CatalogApp
     public string Url { get; set; } = "";
     public string Sha256 { get; set; } = "";
     public string Notes { get; set; } = "";
+
+    /// <summary>The changelog in Arabic. Empty means the English one is shown.</summary>
+    public string NotesAr { get; set; } = "";
     public string MinWindows { get; set; } = "";
 }
 
@@ -46,4 +49,7 @@ public sealed class AppRow
 
     /// <summary>What the release says changed, shown before an update is taken.</summary>
     public string Notes { get; set; } = "";
+
+    /// <summary>The same text in Arabic, when the catalog carries it.</summary>
+    public string NotesAr { get; set; } = "";
 }

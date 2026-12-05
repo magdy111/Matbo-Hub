@@ -80,6 +80,10 @@ internal static class AppCard
 
         border.Child = grid;
         border.PointerPressed += (_, _) => open(row);
+
+        // The lift under the pointer and the give on press, the same movement the Store uses.
+        // Nothing waits on it: the click opens the app first.
+        Motion.Lift(border);
         return border;
     }
 

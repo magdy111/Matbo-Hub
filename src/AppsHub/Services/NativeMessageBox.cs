@@ -10,7 +10,11 @@ namespace AppsHub.Services;
 public static class NativeMessageBox
 {
     private const uint MB_ICONERROR = 0x00000010;
+    private const uint MB_ICONQUESTION = 0x00000020;
+    private const uint MB_ICONINFORMATION = 0x00000040;
     private const uint MB_SETFOREGROUND = 0x00010000;
+    private const uint MB_YESNO = 0x00000004;
+    private const int IdYes = 6;
 
     public static void ShowError(string text, string caption = "AppsHub")
     {
@@ -21,6 +25,34 @@ public static class NativeMessageBox
         catch
         {
             // nothing left to do; the log file is the fallback
+        }
+    }
+
+    /// <summary>
+    /// A yes/no question with no window behind it, for the modes that run without the Hub's
+    /// UI - a removal started from Settings > Apps, where there is nothing to host a dialog.
+    /// </summary>
+    public static bool Confirm(string text, string caption = "AppsHub")
+    {
+        try
+        {
+            return MessageBoxW(IntPtr.Zero, text, caption, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IdYes;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static void ShowInfo(string text, string caption = "AppsHub")
+    {
+        try
+        {
+            MessageBoxW(IntPtr.Zero, text, caption, MB_ICONINFORMATION | MB_SETFOREGROUND);
+        }
+        catch
+        {
+            // the log is the fallback
         }
     }
 

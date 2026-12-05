@@ -216,6 +216,8 @@ public sealed class BuildRunner
         }
 
         Write($"Installed in {install.Folder}");
+        ShortcutService.EnsureApp(_project.Name, install.ExePath);
+        InstalledAppsService.Sync();
         Set(4, BuildStepState.Done);
 
         if (_project.LaunchAfterInstall && !string.IsNullOrEmpty(install.ExePath))

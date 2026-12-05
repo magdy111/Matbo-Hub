@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -34,6 +35,13 @@ public sealed class HelperReply
     public string Message { get; set; } = "";
     public string Folder { get; set; } = "";
     public string ExePath { get; set; } = "";
+
+    /// <summary>
+    /// What this helper can do. An older helper answers a ping without this list, which the
+    /// Hub reads as "nothing beyond the four ops it always had", so the two versions never
+    /// have to be upgraded together and the pipe name never changes.
+    /// </summary>
+    public List<string> Ops { get; set; } = new();
 }
 
 /// <summary>
@@ -44,6 +52,9 @@ public sealed class HelperReply
 public static class HelperProtocol
 {
     public const string PipeName = "AppsHub-helper-v1";
+
+    /// <summary>Everything this build's helper understands. Advertised in the ping reply.</summary>
+    public static readonly string[] SupportedOps = { "ping", "install", "prune", "register-task", "uninstall" };
     public const int MaxSkewSeconds = 120;
     private const int MaxMessage = 64 * 1024;
 

@@ -24,7 +24,7 @@ public sealed class UpdateService
     private Timer? _timer;
     private CancellationTokenSource? _cts;
     private bool _busy;
-    private DateTimeOffset? _lastFailure;
+    private int _failures;
     private DateTimeOffset? _offlineUntil;
 
     public event EventHandler? StateChanged;
@@ -56,9 +56,37 @@ public sealed class UpdateService
         var settings = SettingsStore.Load();
         Channel = settings.Channel;
         _ = FirstCheckAsync();
-        var interval = TimeSpan.FromHours(Math.Clamp(settings.CheckIntervalHours, 1, 24));
-        _timer = new Timer(_ => _ = CheckAsync(), null, interval, interval);
-        Log.Info($"Background check scheduled every {interval.TotalHours:0} h");
+        _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
+        Log.Info($"Background check scheduled every {Interval.TotalMinutes:0} min");
+    }
+
+    /// <summary>
+    /// The cadence in force. Five minutes by default, and the setting only offers 1, 5, 10, 30
+    /// and 60, so a wrong number can never turn into a check every second.
+    /// </summary>
+    public static TimeSpan Interval
+    {
+        get
+        {
+            try
+            {
+                return TimeSpan.FromMinutes(Math.Clamp(SettingsStore.Load().CheckIntervalMinutes, 1, 60));
+            }
+            catch (Exception)
+            {
+                return TimeSpan.FromMinutes(5);
+            }
+        }
+    }
+
+    /// <summary>Picks up a new interval without an extra check and without a second timer.</summary>
+    public void Restart()
+    {
+        _timer?.Dispose();
+        _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
+        NextCheckAt = DateTimeOffset.Now.Add(Interval);
+        Log.Info($"Background check now every {Interval.TotalMinutes:0} min");
+        SetState(State, StatusText);
     }
 
     public void Stop()
@@ -70,9 +98,9 @@ public sealed class UpdateService
 
     private async Task FirstCheckAsync()
     {
-        // Spread the first check out, so opening the Hub a few times in a row does not
-        // become a burst of requests.
-        var delay = TimeSpan.FromSeconds(Random.Shared.Next(30, 91));
+        // Eight seconds after the window appears: long enough that the first paint is not
+        // competing with a network call, short enough that the rows are never stale for long.
+        var delay = TimeSpan.FromSeconds(8);
         Log.Info($"Updates: first check in {delay.TotalSeconds:0} s");
         try
         {
@@ -101,14 +129,9 @@ public sealed class UpdateService
         var settings = SettingsStore.Load();
         Channel = settings.Channel;
 
-        if (!force && _lastFailure is not null &&
-            DateTimeOffset.Now - _lastFailure.Value < TimeSpan.FromMinutes(15))
-        {
-            Log.Info("Updates: skipped, the last check failed less than fifteen minutes ago");
-            return;
-        }
-
-        if (!force && IsOffline && _offlineUntil is not null && DateTimeOffset.Now < _offlineUntil.Value)
+        // One gate for every kind of waiting: a failed check backs off, and while it waits
+        // nothing goes out. A person pressing the button skips the wait.
+        if (!force && _offlineUntil is not null && DateTimeOffset.Now < _offlineUntil.Value)
         {
             Log.Info("Updates: offline, not trying again yet");
             return;
@@ -148,6 +171,7 @@ public sealed class UpdateService
             {
                 IsOffline = false;
                 _offlineUntil = null;
+                _failures = 0;
                 LastGoodCheck = DateTimeOffset.Now;
             }
             else if (answered.Count > 0)
@@ -160,16 +184,21 @@ public sealed class UpdateService
             var succeeded = latest.Values.Count(r => r.Ok);
             if (succeeded == 0)
             {
-                _lastFailure = DateTimeOffset.Now;
+                // Nothing answered. The wait doubles each time, up to half an hour, so a dead
+                // connection costs a handful of requests a day and never a dialog.
+                _failures++;
+                var wait = TimeSpan.FromMinutes(Math.Min(30, Math.Pow(2, Math.Min(_failures, 5))));
                 IsOffline = true;
-                _offlineUntil = DateTimeOffset.Now.AddMinutes(30);
+                _offlineUntil = DateTimeOffset.Now.Add(wait);
                 NextCheckAt = _offlineUntil;
+                Log.Info($"Updates: check failed {_failures} time(s), next try in {wait.TotalMinutes:0} min");
                 SetState(CheckState.Failed, "Could not check for updates");
                 return;
             }
 
-            _lastFailure = null;
-            NextCheckAt = DateTimeOffset.Now.AddHours(Math.Clamp(settings.CheckIntervalHours, 1, 24));
+            _failures = 0;
+            _offlineUntil = null;
+            NextCheckAt = DateTimeOffset.Now.Add(Interval);
 
             var summary = UpdateCount == 0
                 ? "Up to date"
@@ -265,6 +294,7 @@ public sealed class UpdateService
             if (row.HasUpdate)
             {
                 row.Notes = (release.Notes ?? "").Trim();
+                row.NotesAr = (release.NotesAr ?? "").Trim();
             }
 
             _rows.Add(row);

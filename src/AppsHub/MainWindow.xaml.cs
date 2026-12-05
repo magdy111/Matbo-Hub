@@ -30,20 +30,65 @@ public sealed partial class MainWindow : Window
         Activated += OnFirstActivated;
         Closed += OnClosed;
 
+        // X does not end the Hub. The window goes away, the process stays, the checks keep
+        // running, and Exit on the tray icon is the only thing that really stops it.
+        AppWindow.Closing += (_, args) =>
+        {
+            if (App.Quitting) return;
+
+            args.Cancel = true;
+            SaveWindowSize();
+
+            try
+            {
+                AppWindow.Hide();
+                Log.Info("Window: closed to the tray, still running");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Window: could not hide to the tray ({ex.Message})");
+                App.Quitting = true;
+                App.Shutdown();
+            }
+        };
+
         // The Builder is his own tool. On a machine that never carried Hub history before
         // this version the row is absent rather than greyed out. See Services/BuilderGate.cs.
         BuilderNav.Visibility = BuilderGate.IsUnlocked() ? Visibility.Visible : Visibility.Collapsed;
 
-        ContentFrame.Navigated += (_, _) => UpdateRail();
+        ContentFrame.Navigated += (_, e) =>
+        {
+            UpdateRail();
+
+            // Every page lands the same way, and because a language switch rebuilds the page in
+            // place, the switch gets the same transition without a second code path.
+            if (e.Content is FrameworkElement page) Motion.SwapIn(page);
+        };
         Localization.Changed += (_, _) => OnLanguageChanged();
         App.Updates.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateCheckState);
         ApplyLanguage();
         Log.Info("MainWindow: ready");
     }
 
+    private bool _foregroundArmed;
+
     private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
     {
-        if (_started) return;
+        if (_started)
+        {
+            // Brought forward again: check if the last good one is older than a minute. The
+            // service refuses while it is backing off, so this cannot turn into a burst.
+            if (!_foregroundArmed) return;
+
+            var last = App.Updates.LastGoodCheck;
+            if (last is null || DateTimeOffset.Now - last.Value > TimeSpan.FromMinutes(1))
+            {
+                _ = App.Updates.CheckAsync();
+            }
+
+            return;
+        }
+
         _started = true;
 
         try
@@ -55,6 +100,7 @@ public sealed partial class MainWindow : Window
                 ContentFrame.Navigate(typeof(AppsPage));
             }
             Log.Info("MainWindow: first page shown");
+            _foregroundArmed = true;
         }
         catch (Exception ex)
         {
@@ -179,6 +225,34 @@ public sealed partial class MainWindow : Window
         {
             Log.Warn($"Title bar: the logo could not be set, keeping the glyph ({ex.Message})");
         }
+    }
+
+    /// <summary>Back from the tray: the window is shown again before it is brought forward.</summary>
+    public void ShowFromTray()
+    {
+        try
+        {
+            AppWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Window: could not be shown from the tray ({ex.Message})");
+        }
+
+        try
+        {
+            if (AppWindow.Presenter is OverlappedPresenter presenter &&
+                presenter.State == OverlappedPresenterState.Minimized)
+            {
+                presenter.Restore();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Window: could not be restored ({ex.Message})");
+        }
+
+        Activate();
     }
 
     /// <summary>Out of sight during an update hand-off, with the tray left running.</summary>

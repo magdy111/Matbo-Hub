@@ -12,6 +12,16 @@ namespace AppsHub;
 public partial class App : Application
 {
     private static bool _shuttingDown;
+
+    /// <summary>
+    /// True once something really means to end the Hub - the tray's Exit, an update hand-off,
+    /// or a shutdown. Until then closing the window only hides it.
+    /// </summary>
+    public static bool Quitting
+    {
+        get => _shuttingDown;
+        set => _shuttingDown = value;
+    }
     private static Mutex? _instanceMutex;
 
     public static MainWindow? Main { get; private set; }
@@ -62,6 +72,16 @@ public partial class App : Application
                 return;
             }
 
+            if (TryRunElevatedUninstall())
+            {
+                return;
+            }
+
+            if (TryRunRemove())
+            {
+                return;
+            }
+
             Localization.Load();
 
             LogStartupInfo();
@@ -83,6 +103,11 @@ public partial class App : Application
             // Repaired on every start, not only after an install, so a shortcut that was
             // deleted or left pointing at an old version fixes itself with nobody asked.
             ShortcutService.Ensure();
+
+            // The same for the Settings > Apps entries: every installed app is rewritten to
+            // point at the exe that exists now, and an entry whose app was deleted by hand is
+            // taken away instead of sitting there dead.
+            _ = Task.Run(() => InstalledAppsService.Sync());
 
             // Best effort, on a background thread: old version folders and leftover
             // downloads. Failing here changes nothing about the start.
@@ -229,6 +254,11 @@ public partial class App : Application
     private static void ApplyStateOverride(string[] args)
     {
         var install = Array.FindIndex(args, x => x.Equals("--install", StringComparison.OrdinalIgnoreCase));
+        if (install < 0)
+        {
+            install = Array.FindIndex(args, x => x.Equals("--uninstall", StringComparison.OrdinalIgnoreCase));
+        }
+
         if (install < 0) return;
 
         var state = Array.FindIndex(args, x => x.Equals("--state", StringComparison.OrdinalIgnoreCase));
@@ -348,6 +378,100 @@ public partial class App : Application
         return true;
     }
 
+    /// <summary>
+    /// The elevated half of a removal: "--uninstall id --state folder", no window, one answer
+    /// in the same result file the elevated install uses, then exit. The folder it deletes is
+    /// rebuilt from the id inside HelperServer, so no path is ever taken from here.
+    /// </summary>
+    private static bool TryRunElevatedUninstall()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var index = Array.FindIndex(args, a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return false;
+
+        if (args.Length < index + 2)
+        {
+            Log.Error("Elevated uninstall: no app id was given");
+            Environment.Exit(2);
+            return true;
+        }
+
+        var id = args[index + 1];
+        Log.Info($"Elevated uninstall: {id}");
+
+        HelperReply reply;
+        try
+        {
+            reply = HelperServer.RemoveApp(id);
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal("The elevated removal failed", ex, showBox: false);
+            reply = new HelperReply { Ok = false, Message = ex.Message };
+        }
+
+        InstallService.WriteResultFile(new InstallResult
+        {
+            Ok = reply.Ok,
+            Message = reply.Message,
+            Folder = reply.Folder
+        });
+
+        Log.Info($"Elevated uninstall finished: ok={reply.Ok} {reply.Message}");
+        Environment.Exit(reply.Ok ? 0 : 1);
+        return true;
+    }
+
+    /// <summary>
+    /// What Settings > Apps > Uninstall runs: "--remove id --state folder". There is no window
+    /// to host a dialog, so the question is a plain message box, and the work itself is the same
+    /// UninstallService the Hub's own Remove button uses.
+    /// </summary>
+    private static bool TryRunRemove()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var index = Array.FindIndex(args, a => a.Equals("--remove", StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return false;
+
+        if (args.Length < index + 2)
+        {
+            NativeMessageBox.ShowError("No app was named to remove.");
+            Environment.Exit(2);
+            return true;
+        }
+
+        var id = args[index + 1];
+        var name = InstalledAppsService.DisplayName(id);
+
+        Log.Info($"Remove: asked to remove {id}");
+
+        if (!NativeMessageBox.Confirm(
+                $"Remove {name} from this PC?\n\nIts files, its Start menu entry and its entry in Settings > Apps go.\n\n{name}'s own data stays.",
+                "Remove " + name))
+        {
+            Log.Info($"Remove: {id} was not confirmed");
+            Environment.Exit(0);
+            return true;
+        }
+
+        InstallResult result;
+        try
+        {
+            result = UninstallService.RemoveApp(id, removeDataFolder: false);
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal($"Remove: {id} failed", ex, showBox: false);
+            result = new InstallResult { Message = ex.Message };
+        }
+
+        if (result.Ok) NativeMessageBox.ShowInfo($"{name} was removed.");
+        else if (!result.Cancelled) NativeMessageBox.ShowError($"Could not remove {name}.\n\n{result.Message}");
+
+        Environment.Exit(result.Ok ? 0 : 1);
+        return true;
+    }
+
     private static void LogStartupInfo()
     {
         Log.Info($"AppsHub 0.1.19.1 starting");
@@ -365,7 +489,7 @@ public partial class App : Application
     public static void ShowMainWindow()
     {
         if (Main is null) return;
-        Main.Activate();
+        Main.ShowFromTray();
     }
 
     public static void Shutdown()

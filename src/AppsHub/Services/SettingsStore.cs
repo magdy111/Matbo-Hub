@@ -9,10 +9,21 @@ public sealed class HubSettings
     public string PrimarySource { get; set; } = "";
     public string FallbackSource { get; set; } = "";
     public string Channel { get; set; } = "stable";
-    public int CheckIntervalHours { get; set; } = 6;
+    /// <summary>Kept only so an older settings file still reads; the Hub now counts minutes.</summary>
+    public int CheckIntervalHours { get; set; }
+
+    /// <summary>How often the Hub checks in the background. One of 1, 5, 10, 30, 60.</summary>
+    public int CheckIntervalMinutes { get; set; } = 5;
 
     /// <summary>"en" or "ar". The interface switches in place and remembers the choice.</summary>
     public string Language { get; set; } = "en";
+
+    /// <summary>
+    /// Where the report button sends its log. Empty means the address compiled into the app is
+    /// used. Kept in settings so a dead endpoint can be pointed somewhere else by editing one
+    /// file, without waiting for a build.
+    /// </summary>
+    public string LogEndpoint { get; set; } = "";
 
     /// <summary>The window comes back the size it was left, on the screen it opens on.</summary>
     public int WindowWidth { get; set; } = 1120;
@@ -35,7 +46,16 @@ public static class SettingsStore
                 var loaded = JsonSerializer.Deserialize<HubSettings>(json, Options);
                 if (loaded is not null)
                 {
-                    if (loaded.CheckIntervalHours < 1) loaded.CheckIntervalHours = 6;
+                    // A file written before the interval was counted in minutes still works:
+                    // its hours become minutes, and anything silly falls back to five.
+                    if (loaded.CheckIntervalMinutes <= 0)
+                    {
+                        loaded.CheckIntervalMinutes = loaded.CheckIntervalHours > 0
+                            ? loaded.CheckIntervalHours * 60
+                            : 5;
+                    }
+
+                    loaded.CheckIntervalMinutes = Math.Clamp(loaded.CheckIntervalMinutes, 1, 60);
                     if (string.IsNullOrWhiteSpace(loaded.Channel)) loaded.Channel = "stable";
                     return loaded;
                 }

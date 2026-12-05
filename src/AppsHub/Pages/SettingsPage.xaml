@@ -34,8 +34,8 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
-                <TextBlock Tag="loc:settings.interval" Text="Check for updates every (hours)" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <NumberBox x:Name="IntervalBox" Minimum="1" Maximum="24" SpinButtonPlacementMode="Compact" MinWidth="160" />
+                <TextBlock Tag="loc:settings.interval" Text="Check for updates every" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ComboBox x:Name="IntervalBox" MinWidth="220" SelectionChanged="Interval_Changed" />
             </StackPanel>
 
             <StackPanel Spacing="6">

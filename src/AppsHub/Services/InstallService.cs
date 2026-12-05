@@ -48,6 +48,9 @@ public static class InstallService
 
     private static string ResultFile => Path.Combine(Log.DataDirectory, "install-result.txt");
 
+    /// <summary>Where an elevated run leaves its answer, for a caller that has to clear it first.</summary>
+    public static string ResultFilePath => ResultFile;
+
     /// <summary>The exe inside a version folder, or "" when that version is not on disk.</summary>
     public static string ExePathFor(string id, string version)
     {
@@ -584,7 +587,8 @@ public static class InstallService
         }
     }
 
-    private static InstallResult ReadResultFile()
+    /// <summary>What the elevated run left behind. Public so removal reads it the same way.</summary>
+    public static InstallResult ReadResultFile()
     {
         try
         {

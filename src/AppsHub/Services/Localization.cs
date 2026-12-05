@@ -67,6 +67,13 @@ public static class Localization
 
     public static void Toggle() => Set(IsArabic ? HubLanguage.English : HubLanguage.Arabic);
 
+    /// <summary>
+    /// Whichever of a pair matches the switch. The Arabic side of a changelog is optional, so an
+    /// empty one falls back to English rather than showing a blank panel.
+    /// </summary>
+    public static string Pick(string english, string arabic) =>
+        IsArabic && !string.IsNullOrWhiteSpace(arabic) ? arabic.Trim() : (english ?? "").Trim();
+
     public static string T(string key)
     {
         if (Strings.TryGetValue(key, out var pair))
@@ -176,7 +183,7 @@ public static class Localization
         ["home.featured"] = ("Featured", "مختار"),
         ["home.yourapps"] = ("Your apps", "تطبيقاتك"),
         ["home.seeall"] = ("See all", "شوف الكل"),
-        ["home.uptodate"] = ("Everything is up to date", "كله محدّث"),
+        ["home.uptodate"] = ("Everything is up to date", "كله على آخر نسخة"),
         ["home.buildtitle"] = ("Build on this PC", "ابني على الجهاز ده"),
         ["home.buildcard"] = ("Build an app from a project folder", "ابني تطبيق من مجلد مشروع"),
         ["home.buildcard.sub"] = ("Point it at a folder or a .zip. It builds, installs and lists the app here.", "وجّهه على مجلد أو ملف .zip، وهو يبني ويسطّب ويضيف التطبيق هنا."),
@@ -186,11 +193,11 @@ public static class Localization
         ["apps.title"] = ("Apps", "التطبيقات"),
         ["apps.sub"] = ("Everything in the catalog, plus anything you built on this PC.", "كل اللي في الكتالوج، وكمان أي حاجة بنيتها على الجهاز ده."),
         ["apps.all"] = ("All", "الكل"),
-        ["apps.installed"] = ("Installed", "المتسطّب"),
+        ["apps.installed"] = ("Installed", "اللي عندك"),
         ["apps.updatesonly"] = ("Updates", "التحديثات"),
         ["apps.built"] = ("Built on this PC", "اتبنى على الجهاز ده"),
         ["apps.builtempty"] = ("Nothing built yet", "لسه مفيش حاجة اتبنت"),
-        ["apps.builtempty.sub"] = ("Point the Builder at a project folder or a .zip and it shows up here, installed like any other app.", "وجّه الـ Builder على مجلد مشروع أو ملف .zip وهتلاقيه هنا، متسطّب زي أي تطبيق تاني."),
+        ["apps.builtempty.sub"] = ("Point the Builder at a project folder or a .zip and it shows up here, installed like any other app.", "وجّه الـ Builder على مجلد مشروع أو ملف .zip، وهو يبنيها ويسطّبها وتظهر هنا زي أي تطبيق تاني."),
         ["apps.nothing"] = ("Nothing matches that search.", "مفيش حاجة بالاسم ده."),
 
         // cards and actions
@@ -201,7 +208,7 @@ public static class Localization
         ["action.checknow"] = ("Check now", "افحص دلوقتي"),
         ["state.notinstalled"] = ("Not installed", "مش متسطّب"),
         ["state.installed"] = ("Installed", "متسطّب"),
-        ["state.uptodate"] = ("Up to date", "محدّث"),
+        ["state.uptodate"] = ("Up to date", "آخر نسخة"),
         ["state.updateavailable"] = ("Update available", "فيه تحديث"),
         ["state.nobuild"] = ("No Windows build yet", "لسه مفيش نسخة ويندوز"),
 
@@ -227,7 +234,7 @@ public static class Localization
         ["detail.rollback"] = ("Roll back", "رجّع النسخة القديمة"),
         ["detail.installedlabel"] = ("Installed", "المتسطّب"),
         ["detail.latest"] = ("Latest", "الأحدث"),
-        ["detail.published"] = ("Published", "نزل يوم"),
+        ["detail.published"] = ("Published", "نزل في"),
         ["detail.loading"] = ("Loading", "بيحمّل"),
         ["detail.nonotes"] = ("No notes for this release.", "مفيش ملاحظات مكتوبة للنسخة دي."),
         ["detail.reportsaved"] = ("Report saved", "التقرير اتحفظ"),
@@ -235,6 +242,65 @@ public static class Localization
         ["detail.showfile"] = ("Show the file", "وريني الملف"),
         ["detail.close"] = ("Close", "اقفل"),
         ["detail.reportfailed"] = ("The report was not written", "التقرير ما اتكتبش"),
+        ["detail.sendreport"] = ("Send a report", "ابعت تقرير"),
+        ["detail.sendingreport"] = ("Collecting the log...", "بيجمع اللوج..."),
+        ["detail.reportsent"] = ("Report sent", "التقرير اتبعت"),
+        ["detail.reportsent.body"] = ("It is issue {0} in the logs repository.", "اتفتح issue رقم {0} في ريبو اللوجات."),
+        ["detail.openissue"] = ("Open it", "افتحه"),
+        ["detail.reportbrowser"] = ("The server was not reachable, so the report opened in the browser instead.", "السيرفر ما اتوصلش، فالتقرير اتفتح في البراوزر بدل كده."),
+        ["detail.reporttoolong"] = ("The report is on your clipboard", "التقرير على الكليب بورد"),
+        ["detail.reporttoolong.body"] = ("It was too long to put in a link. Paste it into a new issue here:\n{0}", "كان طويل أوي على لينك. الصقه في issue جديد من هنا:\n{0}"),
+        ["detail.remove"] = ("Remove", "شيل التطبيق"),
+        ["detail.remove.body"] = ("This takes {0} away: its files, its Start menu entry, and its entry in Settings > Apps. You can install it again from here at any time.", "ده بيشيل {0}: الملفات، وأيقونته من قائمة ابدأ، وسطره في Settings > Apps. تقدر تسطّبه تاني من هنا في أي وقت."),
+        ["detail.removedata"] = ("Delete its own data too (notes and settings)", "امسح بياناته كمان (الملاحظات والإعدادات)"),
+        ["detail.removing"] = ("Removing...", "بيشيل..."),
+        ["detail.removed"] = ("Removed", "اتشال"),
+        ["settings.interval"] = ("Check for updates every", "افحص التحديثات كل"),
+        ["settings.minutes.one"] = ("1 minute", "دقيقة"),
+        ["settings.minutes.n"] = ("{0} minutes", "{0} دقايق"),
+        ["settings.minutes.hour"] = ("60 minutes (an hour)", "60 دقيقة (ساعة)"),
+        // detail page status lines - every one he can see while installing, updating or rolling back
+        ["detail.unknown"] = ("Unknown app", "تطبيق مش معروف"),
+        ["detail.unknown.body"] = ("This app is not in the list.", "التطبيق ده مش في القائمة."),
+        ["detail.norepo"] = ("Waiting on the repository name", "مستني اسم الريبو"),
+        ["detail.norepo.body"] = ("Nothing to check until this app has a GitHub repository with a release in it.", "مفيش حاجة تتفحص لحد ما يكون للتطبيق ريبو على جيت هاب وفيه نسخة منزّلة."),
+        ["detail.nobuild"] = ("No Windows build in this release", "مفيش نسخة ويندوز في الإصدار ده"),
+        ["detail.nobuild.body"] = ("The release exists but has no .zip for this app yet.", "الإصدار موجود بس لسه مفيش ملف .zip للتطبيق ده."),
+        ["detail.ready"] = ("{0} is ready to install", "{0} جاهز يتسطّب"),
+        ["detail.ready.body"] = ("{0} will be downloaded and checked before it runs.", "هيتحمّل {0} ويتفحص قبل ما يشتغل."),
+        ["detail.updateavail"] = ("Update available: {0} to {1}", "فيه تحديث: من {0} لـ {1}"),
+        ["detail.uptodate.body"] = ("Installed version {0}.", "النسخة المتسطّبة {0}."),
+        ["detail.downloading"] = ("Downloading {0}...", "بيحمّل {0}..."),
+        ["detail.verifying"] = ("Checksum matched. Asking Windows for permission to write Program Files...", "البصمة اتطابقت. بيطلب من ويندوز إذن الكتابة في Program Files..."),
+        ["detail.downloadrefused"] = ("Download refused", "التحميل اترفض"),
+        ["detail.installcancelled"] = ("Install cancelled", "التسطيب اتلغى"),
+        ["detail.installfailed"] = ("Install failed", "التسطيب فشل"),
+        ["detail.installed"] = ("{0} {1} installed", "{0} {1} اتسطّب"),
+        ["detail.installed.reopening"] = ("Closing and opening the new version...", "بيقفل ويفتح النسخة الجديدة..."),
+        ["detail.installed.relaunching"] = ("Closing the old copy and opening the new one...", "بيقفل النسخة القديمة ويفتح الجديدة..."),
+        ["detail.installed.at"] = ("Installed in {0}", "اتسطّب في {0}"),
+        ["detail.notreopened"] = ("Installed, but it did not reopen", "اتسطّب، بس ما فتحش تاني"),
+        ["detail.notreopened.body"] = ("Close the Hub and open it again to run the new version.", "اقفل الـ Hub وافتحه تاني عشان تشغّل النسخة الجديدة."),
+        ["detail.nothingtoopen"] = ("Nothing to open", "مفيش حاجة تتفتح"),
+        ["detail.nothingtoopen.body"] = ("This app is not installed.", "التطبيق ده مش متسطّب."),
+        ["detail.rollbackfailed"] = ("Rollback failed", "الرجوع للنسخة القديمة فشل"),
+        ["detail.rolledback"] = ("Rolled back", "رجعت للنسخة القديمة"),
+        ["detail.rolledback.opening"] = ("Opening the earlier version...", "بيفتح النسخة الأقدم..."),
+        ["detail.rolledback.at"] = ("Now on the earlier version, in {0}", "دلوقتي على النسخة الأقدم، في {0}"),
+        ["detail.rolledback.failed"] = ("The earlier version did not start", "النسخة الأقدم ما فتحتش"),
+        ["detail.rolledback.failed.body"] = ("Close the Hub and open it again to run the earlier version.", "اقفل الـ Hub وافتحه تاني عشان تشغّل النسخة الأقدم."),
+        ["detail.collecting"] = ("Collecting the log...", "بيجمع اللوج..."),
+        ["detail.progress"] = ("{0}% of {1}", "{0}% من {1}"),
+        ["updates.couldnot"] = ("Could not check for updates", "ما قدرتش أفحص التحديثات"),
+        ["updates.norelease"] = ("No release yet", "لسه مفيش نسخة منزّلة"),
+        ["updates.betaonly"] = ("Only a beta release so far", "لسه فيه نسخة بيتا بس"),
+        ["detail.checking"] = ("Checking GitHub Releases...", "بيفحص إصدارات جيت هاب..."),
+        ["detail.showing"] = ("Show the file", "وريني الملف"),
+
+        // builder page status lines
+        ["builder.notbuilt"] = ("Not built yet", "لسه ما اتبناش"),
+        ["builder.builtlocal"] = ("Built locally, {0}", "متبني على الجهاز، {0}"),
+        ["shell.tray"] = ("Apps Hub is still running in the tray. Exit from the tray icon stops it.", "Apps Hub لسه شغال في التراي. الخروج من أيقونة التراي هو اللي بيوقفه."),
 
         // updates page
         ["updates.title"] = ("Updates", "التحديثات"),

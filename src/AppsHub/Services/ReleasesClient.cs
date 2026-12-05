@@ -77,7 +77,7 @@ public static class ReleasesClient
         var all = await GetLatestManyAsync(new[] { entry }, channel, token);
         return all.TryGetValue(entry.Id, out var one)
             ? one
-            : new ReleasesResult { Message = "Could not check for updates" };
+            : new ReleasesResult { Message = Localization.T("updates.couldnot") };
     }
 
     /// <summary>
@@ -106,7 +106,7 @@ public static class ReleasesClient
             catch (Exception ex)
             {
                 Log.Warn($"Updates: {group.Key} could not be read: {ex.GetType().Name}: {ex.Message}");
-                answers = ForAll(apps, new ReleasesResult { Message = "Could not check for updates" });
+                answers = ForAll(apps, new ReleasesResult { Message = Localization.T("updates.couldnot") });
             }
 
             foreach (var pair in answers)
@@ -147,7 +147,7 @@ public static class ReleasesClient
             return FromCatalog(repo, apps, cached, wantsBeta, fromCache: true);
         }
 
-        return ForAll(apps, new ReleasesResult { Message = "Could not check for updates" });
+        return ForAll(apps, new ReleasesResult { Message = Localization.T("updates.couldnot") });
     }
 
     // ---- 1. the catalog file -----------------------------------------------------------
@@ -230,13 +230,13 @@ public static class ReleasesClient
 
             if (entry is null || string.IsNullOrEmpty(entry.Version))
             {
-                results[app.Id] = new ReleasesResult { NoRelease = true, Message = "No release yet" };
+                results[app.Id] = new ReleasesResult { NoRelease = true, Message = Localization.T("updates.norelease") };
                 continue;
             }
 
             if (entry.Prerelease && !wantsBeta)
             {
-                results[app.Id] = new ReleasesResult { NoRelease = true, Message = "Only a beta release so far" };
+                results[app.Id] = new ReleasesResult { NoRelease = true, Message = Localization.T("updates.betaonly") };
                 continue;
             }
 
@@ -252,6 +252,7 @@ public static class ReleasesClient
                     Version = entry.Version,
                     Tag = tag,
                     Notes = entry.Notes,
+                    NotesAr = entry.NotesAr,
                     Prerelease = entry.Prerelease,
                     PublishedAt = ParseDate(entry.Published),
                     Assets = new List<ReleaseAsset>
@@ -339,7 +340,7 @@ public static class ReleasesClient
         var prerelease = version.Contains('-', StringComparison.Ordinal);
         if (prerelease && !wantsBeta)
         {
-            return ForAll(apps, new ReleasesResult { NoRelease = true, Message = "Only a beta release so far" });
+            return ForAll(apps, new ReleasesResult { NoRelease = true, Message = Localization.T("updates.betaonly") });
         }
 
         var checksums = await ReadChecksumsAsync(repo, tag, token);
@@ -352,7 +353,7 @@ public static class ReleasesClient
 
             if (string.IsNullOrEmpty(match.Key))
             {
-                results[app.Id] = new ReleasesResult { NoRelease = true, Message = "No release yet" };
+                results[app.Id] = new ReleasesResult { NoRelease = true, Message = Localization.T("updates.norelease") };
                 continue;
             }
 
@@ -363,6 +364,7 @@ public static class ReleasesClient
                     Version = version,
                     Tag = tag,
                     Notes = newest.Value.Notes,
+                    NotesAr = newest.Value.NotesAr,
                     Prerelease = prerelease,
                     Assets = new List<ReleaseAsset>
                     {
@@ -510,5 +512,8 @@ public static class ReleasesClient
         public bool Prerelease { get; set; }
         public string Published { get; set; } = "";
         public string Notes { get; set; } = "";
+
+        /// <summary>The same changelog in Arabic. Empty means the English one is shown.</summary>
+        public string NotesAr { get; set; } = "";
     }
 }

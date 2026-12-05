@@ -17,6 +17,9 @@ public sealed class LocalApp
     public string Folder { get; set; } = "";
     public string BuiltAt { get; set; } = "";
     public string Duration { get; set; } = "";
+
+    /// <summary>Its own data folder under LocalAppData, if it keeps one.</summary>
+    public string DataFolder { get; set; } = "";
 }
 
 /// <summary>

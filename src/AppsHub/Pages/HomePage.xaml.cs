@@ -17,10 +17,26 @@ public sealed partial class HomePage : Page
         Unloaded += OnUnloaded;
     }
 
+    private bool _pointerInside;
+    private bool _rebuildPending;
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Localization.Apply(this);
         App.Updates.StateChanged += OnStateChanged;
+
+        // The rows are rebuilt when a check lands. Doing that while the pointer is over the
+        // list swaps the card under the cursor mid-hover and can move a click onto another
+        // app, so the rebuild waits here until the pointer leaves.
+        PointerEntered += (_, _) => _pointerInside = true;
+        PointerExited += (_, _) =>
+        {
+            _pointerInside = false;
+            if (!_rebuildPending) return;
+            _rebuildPending = false;
+            Build();
+        };
+
         Build();
     }
 
@@ -29,7 +45,16 @@ public sealed partial class HomePage : Page
         App.Updates.StateChanged -= OnStateChanged;
     }
 
-    private void OnStateChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(Build);
+    private void OnStateChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_pointerInside)
+        {
+            _rebuildPending = true;
+            return;
+        }
+
+        Build();
+    });
 
     private void Build()
     {
@@ -186,6 +211,7 @@ public sealed partial class HomePage : Page
             var card = AppCard.Build(row, OpenApp);
             Grid.SetColumn(card, index);
             grid.Children.Add(card);
+            Motion.Reveal(card, index);
             index++;
         }
 

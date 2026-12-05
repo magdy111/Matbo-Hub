@@ -17,6 +17,9 @@ public sealed class ReleaseInfo
     public string Version { get; init; } = "";
     public string Tag { get; init; } = "";
     public string Notes { get; init; } = "";
+
+    /// <summary>The changelog in Arabic, when the catalog carries one.</summary>
+    public string NotesAr { get; init; } = "";
     public DateTimeOffset? PublishedAt { get; init; }
     public bool Prerelease { get; init; }
     public List<ReleaseAsset> Assets { get; init; } = new();

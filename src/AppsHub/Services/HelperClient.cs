@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.IO.Pipes;
 using System.Threading.Tasks;
 
@@ -96,6 +97,23 @@ public static class HelperClient
             Folder = reply.Folder,
             ExePath = reply.ExePath
         };
+    }
+
+    /// <summary>
+    /// Whether the helper that answers right now knows a given op. An older helper sends no
+    /// list, so the answer is no and the caller takes the permission-prompt path instead.
+    /// </summary>
+    public static bool Supports(string op, int connectMs = 800)
+    {
+        var reply = Send(new HelperRequest { Op = "ping" }, connectMs);
+        return reply is not null && reply.Ok && reply.Ops is not null &&
+               reply.Ops.Any(x => string.Equals(x, op, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Null means nothing answered; a reply with Ok=false is the helper's answer.</summary>
+    public static HelperReply? Uninstall(string id, int connectMs = 5000)
+    {
+        return Send(new HelperRequest { Op = "uninstall", Id = id }, connectMs);
     }
 
     public static bool TryPrune(string id, string keepVersion, string keepWhilePending)

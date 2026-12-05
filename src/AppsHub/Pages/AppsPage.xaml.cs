@@ -31,8 +31,19 @@ public sealed partial class AppsPage : Page
     {
         Localization.Apply(this);
 
-        App.Updates.StateChanged += OnStateChanged;
+        App.Updates.StateChanged += OnUpdatesChanged;
         ShellState.Changed += OnStateChanged;
+
+        // Typing in the search box has to redraw at once; a background check can wait for the
+        // pointer to leave the list, so a card never swaps under the cursor mid-click.
+        PointerEntered += (_, _) => _pointerInside = true;
+        PointerExited += (_, _) =>
+        {
+            _pointerInside = false;
+            if (!_rebuildPending) return;
+            _rebuildPending = false;
+            Build();
+        };
 
         // One line, shown once, when an update had to be put back: which version he is on now.
         var notice = HealthWatch.ReadNotice();
@@ -50,11 +61,25 @@ public sealed partial class AppsPage : Page
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        App.Updates.StateChanged -= OnStateChanged;
+        App.Updates.StateChanged -= OnUpdatesChanged;
         ShellState.Changed -= OnStateChanged;
     }
 
+    private bool _pointerInside;
+    private bool _rebuildPending;
+
     private void OnStateChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(Build);
+
+    private void OnUpdatesChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_pointerInside)
+        {
+            _rebuildPending = true;
+            return;
+        }
+
+        Build();
+    });
 
     private void Chip_Click(object sender, RoutedEventArgs e)
     {
@@ -143,6 +168,7 @@ public sealed partial class AppsPage : Page
             Microsoft.UI.Xaml.Controls.Grid.SetColumn(card, i % columns);
             Microsoft.UI.Xaml.Controls.Grid.SetRow(card, i / columns);
             grid.Children.Add(card);
+            Motion.Reveal(card, i);
         }
 
         return grid;

@@ -9,6 +9,7 @@ using AppsHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace AppsHub.Pages;
 
@@ -22,7 +23,13 @@ public sealed partial class AppDetailPage : Page
     public AppDetailPage()
     {
         InitializeComponent();
-        Loaded += (_, _) => Localization.Apply(this);
+        Loaded += (_, _) =>
+        {
+            Localization.Apply(this);
+            Motion.Lift(InstallButton, 1.01, 1);
+            Motion.Lift(CheckButton, 1.01, 1);
+            Motion.Lift(OpenButton, 1.01, 1);
+        };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -49,7 +56,7 @@ public sealed partial class AppDetailPage : Page
     {
         if (_entry is null)
         {
-            SetStatus(InfoBarSeverity.Error, "Unknown app", "This app is not in the list.");
+            SetStatus(InfoBarSeverity.Error, Localization.T("detail.unknown"), Localization.T("detail.unknown.body"));
             return;
         }
 
@@ -65,8 +72,8 @@ public sealed partial class AppDetailPage : Page
         {
             InstallButton.IsEnabled = false;
             CheckButton.IsEnabled = false;
-            SetStatus(InfoBarSeverity.Warning, "Waiting on the repository name",
-                "Nothing to check until this app has a GitHub repository with a release in it.");
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.norepo"),
+                Localization.T("detail.norepo.body"));
             return;
         }
 
@@ -82,6 +89,12 @@ public sealed partial class AppDetailPage : Page
 
         var canOpen = state is not null && !string.IsNullOrEmpty(state.Path) && File.Exists(state.Path);
         OpenButton.IsEnabled = canOpen && !_busy;
+
+        // Nothing installed, nothing to remove. The Hub itself is never offered.
+        RemoveButton.Visibility = state is not null && !_busy &&
+                                  !string.Equals(_id, "appshub", StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         RollbackButton.IsEnabled = InstallService.CanRollback(_id) && !_busy;
     }
 
@@ -89,7 +102,7 @@ public sealed partial class AppDetailPage : Page
     {
         if (_entry is null || !_entry.HasRepo) return;
 
-        SetBusy(true, "Checking GitHub Releases...");
+        SetBusy(true, Localization.T("detail.checking"));
         ErrorText.Visibility = Visibility.Collapsed;
 
         var result = await ReleasesClient.GetLatestAsync(_entry, App.Updates.Channel, CancellationToken.None);
@@ -117,38 +130,44 @@ public sealed partial class AppDetailPage : Page
         SizeText.Text = asset is null ? "no Windows build in this release" : FormatSize(asset.Size);
         PublishedText.Text = _release.PublishedAt is null ? "-" : _release.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
 
-        NotesText.Text = string.IsNullOrWhiteSpace(_release.Notes) ? Localization.T("detail.nonotes") : _release.Notes.Trim();
+        // The changelog is a pair in the catalog, and the panel shows the one the switch is on.
+        var notes = Localization.Pick(_release.Notes, _release.NotesAr);
+        NotesText.Text = string.IsNullOrWhiteSpace(notes) ? Localization.T("detail.nonotes") : notes;
         NotesPanel.Visibility = Visibility.Visible;
 
         var installed = InstalledStore.Load();
         installed.TryGetValue(_id, out var state);
         var installedVersion = state?.Version ?? "";
 
+        // An installed app that is already current is not an install. The button goes away
+        // and Open is the only action, the same as the row in the list.
+        InstallButton.Visibility = Visibility.Visible;
+
         if (asset is null)
         {
             InstallButton.Content = Localization.T("action.install");
             InstallButton.IsEnabled = false;
-            SetStatus(InfoBarSeverity.Warning, "No Windows build in this release",
-                "The release exists but has no .zip for this app yet.");
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.nobuild"),
+                Localization.T("detail.nobuild.body"));
         }
         else if (string.IsNullOrEmpty(installedVersion))
         {
             InstallButton.Content = Localization.T("action.install") + " " + _release.Version;
             InstallButton.IsEnabled = !_busy;
-            SetStatus(InfoBarSeverity.Informational, $"{_release.Version} is ready to install",
-                $"{FormatSize(asset.Size)} will be downloaded and checked before it runs.");
+            SetStatus(InfoBarSeverity.Informational, string.Format(Localization.T("detail.ready"), _release.Version),
+                string.Format(Localization.T("detail.ready.body"), FormatSize(asset.Size)));
         }
         else if (VersionUtil.Compare(_release.Version, installedVersion) > 0)
         {
             InstallButton.Content = Localization.T("action.update") + " " + _release.Version;
             InstallButton.IsEnabled = !_busy;
-            SetStatus(InfoBarSeverity.Informational, $"Update available: {installedVersion} to {_release.Version}", "");
+            SetStatus(InfoBarSeverity.Informational, string.Format(Localization.T("detail.updateavail"), installedVersion, _release.Version), "");
         }
         else
         {
-            InstallButton.Content = Localization.T("action.install") + " " + _release.Version;
-            InstallButton.IsEnabled = !_busy;
-            SetStatus(InfoBarSeverity.Success, "Up to date", $"Installed version {installedVersion}.");
+            InstallButton.Visibility = Visibility.Collapsed;
+            OpenButton.IsEnabled = !_busy;
+            SetStatus(InfoBarSeverity.Success, Localization.T("state.uptodate"), string.Format(Localization.T("detail.uptodate.body"), installedVersion));
         }
 
         SetBusy(false, "");
@@ -179,10 +198,10 @@ public sealed partial class AppDetailPage : Page
         {
             DownloadBar.IsIndeterminate = false;
             DownloadBar.Value = Math.Clamp(value * 100, 0, 100);
-            ProgressText.Text = $"{value * 100:0}% of {FormatSize(asset.Size)}";
+            ProgressText.Text = string.Format(Localization.T("detail.progress"), $"{value * 100:0}", FormatSize(asset.Size));
         });
 
-        SetBusy(true, $"Downloading {asset.Name}...");
+        SetBusy(true, string.Format(Localization.T("detail.downloading"), asset.Name));
         ErrorText.Visibility = Visibility.Collapsed;
         DownloadBar.IsIndeterminate = false;
         DownloadBar.Value = 0;
@@ -191,24 +210,24 @@ public sealed partial class AppDetailPage : Page
         if (!download.Ok || string.IsNullOrEmpty(download.FilePath))
         {
             SetBusy(false, "");
-            SetStatus(InfoBarSeverity.Error, "Download refused", download.Message);
+            SetStatus(InfoBarSeverity.Error, Localization.T("detail.downloadrefused"), download.Message);
             ShowError(download.Message);
             return;
         }
 
-        ProgressText.Text = "Checksum matched. Asking Windows for permission to write Program Files...";
+        ProgressText.Text = Localization.T("detail.verifying");
         var install = await InstallService.RequestInstallAsync(_entry.Id, _release.Version, download.FilePath!, download.Sha256);
         SetBusy(false, "");
 
         if (install.Cancelled)
         {
-            SetStatus(InfoBarSeverity.Warning, "Install cancelled", install.Message);
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.installcancelled"), install.Message);
             return;
         }
 
         if (!install.Ok)
         {
-            SetStatus(InfoBarSeverity.Error, "Install failed", install.Message);
+            SetStatus(InfoBarSeverity.Error, Localization.T("detail.installfailed"), install.Message);
             ShowError(install.Message);
             return;
         }
@@ -221,6 +240,18 @@ public sealed partial class AppDetailPage : Page
         {
             ShortcutService.PointAt(install.ExePath);
         }
+        else
+        {
+            // An unpackaged app has no Start menu entry of its own, and Windows will not make
+            // one, so the install writes it: named from the catalog, pointing at this version's
+            // exe, with the app's own icon. An update rewrites it, because the version folder
+            // it pointed at is deleted right after.
+            ShortcutService.EnsureApp(_entry.Name, install.ExePath);
+        }
+
+        // The entry in Settings > Apps, written from this unelevated process so it lands in the
+        // hive of the person who asked for the install.
+        InstalledAppsService.Sync();
 
         RefreshInstalled();
 
@@ -231,8 +262,8 @@ public sealed partial class AppDetailPage : Page
             var runningBefore = InstallService.RunningVersion("appshub");
             if (string.IsNullOrEmpty(runningBefore)) runningBefore = pointerBefore;
 
-            SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
-                "Closing and opening the new version...");
+            SetStatus(InfoBarSeverity.Success, string.Format(Localization.T("detail.installed"), _entry.Name, _release.Version),
+                Localization.T("detail.installed.reopening"));
 
             if (App.StartUpdateHandoff("appshub", install.ExePath, _release.Version, runningBefore))
             {
@@ -240,8 +271,8 @@ public sealed partial class AppDetailPage : Page
                 return;
             }
 
-            SetStatus(InfoBarSeverity.Warning, "Installed, but it did not reopen",
-                "Close the Hub and open it again to run the new version.");
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.notreopened"),
+                Localization.T("detail.notreopened.body"));
             return;
         }
 
@@ -249,15 +280,15 @@ public sealed partial class AppDetailPage : Page
         // window in front of him is the new build and not the old one.
         if (appWasRunning)
         {
-            SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
-                "Closing the old copy and opening the new one...");
+            SetStatus(InfoBarSeverity.Success, string.Format(Localization.T("detail.installed"), _entry.Name, _release.Version),
+                Localization.T("detail.installed.relaunching"));
             AppRelauncher.CloseUnder(oldFolder, TimeSpan.FromSeconds(5));
             AppRelauncher.Start(install.ExePath);
             return;
         }
 
-        SetStatus(InfoBarSeverity.Success, $"{_entry.Name} {_release.Version} installed",
-            $"Installed in {install.Folder}");
+        SetStatus(InfoBarSeverity.Success, string.Format(Localization.T("detail.installed"), _entry.Name, _release.Version),
+            string.Format(Localization.T("detail.installed.at"), install.Folder));
     }
 
     private async void Check_Click(object sender, RoutedEventArgs e)
@@ -266,33 +297,132 @@ public sealed partial class AppDetailPage : Page
     }
 
     /// <summary>
-    /// Writes one zip into the user's own reports folder. Nothing is uploaded and nothing is
-    /// shared: he can look at it, keep it, or send it wherever he wants.
+    /// One click, and the log is gone: the server takes it and opens an issue in the logs
+    /// repository. If the server is not reachable the pre-filled page opens in the browser, and
+    /// if the text will not fit in a link it goes to the clipboard with the link shown.
     /// </summary>
     private async void Report_Click(object sender, RoutedEventArgs e)
     {
         if (_entry is null) return;
 
-        SetBusy(true, "Collecting the log...");
-        var result = await Task.Run(() => ProblemReport.Create(_entry.Id, _entry.Name));
+        SetBusy(true, Localization.T("detail.sendingreport"));
+        var result = await LogReport.SendAsync(_entry.Id, _entry.Name);
         SetBusy(false, "");
 
-        if (!result.Ok)
+        switch (result.Outcome)
         {
-            SetStatus(InfoBarSeverity.Warning, "The report was not written", result.Message);
-            return;
-        }
+            case LogReportOutcome.Sent:
+                await ShowReportDialog(
+                    Localization.T("detail.reportsent"),
+                    string.Format(Localization.T("detail.reportsent.body"), result.Message),
+                    Localization.T("detail.openissue"),
+                    result.IssueUrl);
+                break;
 
+            case LogReportOutcome.BrowserOpened:
+                SetStatus(InfoBarSeverity.Success, Localization.T("detail.reportsent"),
+                    Localization.T("detail.reportbrowser"));
+                break;
+
+            case LogReportOutcome.ClipboardOnly:
+                CopyToClipboard(result.Text);
+                await ShowReportDialog(
+                    Localization.T("detail.reporttoolong"),
+                    string.Format(Localization.T("detail.reporttoolong.body"), result.Url),
+                    Localization.T("detail.openissue"),
+                    result.Url);
+                break;
+
+            default:
+                SetStatus(InfoBarSeverity.Warning, Localization.T("detail.reportfailed"), result.Message);
+                break;
+        }
+    }
+
+    private async Task ShowReportDialog(string title, string body, string? linkText, string linkUrl)
+    {
         var dialog = new ContentDialog
         {
-            Title = Localization.T("detail.reportsaved"),
+            Title = title,
             Content = new TextBlock
             {
-                Text = string.Format(Localization.T("detail.reportsaved.body"), result.Path),
+                Text = body,
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true
             },
-            PrimaryButtonText = Localization.T("detail.showfile"),
+            CloseButtonText = Localization.T("detail.close"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        if (!string.IsNullOrEmpty(linkText) && !string.IsNullOrEmpty(linkUrl))
+        {
+            dialog.PrimaryButtonText = linkText;
+            dialog.DefaultButton = ContentDialogButton.Primary;
+        }
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (!string.IsNullOrEmpty(linkUrl)) OpenUrl(linkUrl);
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Report: {url} could not be opened ({ex.Message})");
+        }
+    }
+
+    private static void CopyToClipboard(string text)
+    {
+        try
+        {
+            var package = new DataPackage();
+            package.SetText(text);
+            Clipboard.SetContent(package);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Report: the clipboard refused the text ({ex.Message})");
+        }
+    }
+
+    /// <summary>
+    /// Takes the app away: files, Start menu entry, the Settings > Apps entry, the Hub's own
+    /// record, and the app's data only if he ticked the box. The work is the same
+    /// UninstallService that Settings > Apps > Uninstall runs, so the two can never drift.
+    /// </summary>
+    private async void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        if (_entry is null) return;
+
+        var installed = InstalledStore.Load();
+        if (!installed.ContainsKey(_id)) return;
+
+        var check = new CheckBox
+        {
+            Content = Localization.T("detail.removedata"),
+            IsChecked = false,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock
+        {
+            Text = string.Format(Localization.T("detail.remove.body"), _entry.Name),
+            TextWrapping = TextWrapping.Wrap
+        });
+        body.Children.Add(check);
+
+        var dialog = new ContentDialog
+        {
+            Title = Localization.T("detail.remove"),
+            Content = body,
+            PrimaryButtonText = Localization.T("detail.remove"),
             CloseButtonText = Localization.T("detail.close"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
@@ -300,19 +430,29 @@ public sealed partial class AppDetailPage : Page
 
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
 
-        try
+        var removeData = check.IsChecked == true;
+        SetBusy(true, Localization.T("detail.removing"));
+
+        var result = await Task.Run(() => UninstallService.RemoveApp(_id, removeData));
+        SetBusy(false, "");
+
+        if (result.Cancelled)
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = $"/select,\"{result.Path}\"",
-                UseShellExecute = true
-            });
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.removed"), result.Message);
+            return;
         }
-        catch (Exception ex)
+
+        if (!result.Ok)
         {
-            Log.Warn($"Report: Explorer could not be opened ({ex.Message})");
+            SetStatus(InfoBarSeverity.Error, Localization.T("detail.remove"), result.Message);
+            ShowError(result.Message);
+            return;
         }
+
+        RefreshInstalled();
+        _release = null;
+        await CheckAsync();
+        SetStatus(InfoBarSeverity.Success, Localization.T("detail.removed"), result.Message);
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
@@ -320,7 +460,7 @@ public sealed partial class AppDetailPage : Page
         var installed = InstalledStore.Load();
         if (!installed.TryGetValue(_id, out var state) || string.IsNullOrEmpty(state.Path) || !File.Exists(state.Path))
         {
-            SetStatus(InfoBarSeverity.Warning, "Nothing to open", "This app is not installed.");
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.nothingtoopen"), Localization.T("detail.nothingtoopen.body"));
             return;
         }
 
@@ -340,7 +480,7 @@ public sealed partial class AppDetailPage : Page
         var result = InstallService.Rollback(_id);
         if (!result.Ok)
         {
-            SetStatus(InfoBarSeverity.Error, "Rollback failed", result.Message);
+            SetStatus(InfoBarSeverity.Error, Localization.T("detail.rollbackfailed"), result.Message);
             ShowError(result.Message);
             return;
         }
@@ -352,7 +492,7 @@ public sealed partial class AppDetailPage : Page
             var runningBefore = InstallService.RunningVersion("appshub");
             var target = InstallService.CurrentVersion("appshub");
             ShortcutService.PointAt(result.ExePath);
-            SetStatus(InfoBarSeverity.Success, "Rolled back", "Opening the earlier version...");
+            SetStatus(InfoBarSeverity.Success, Localization.T("detail.rolledback"), Localization.T("detail.rolledback.opening"));
 
             if (App.StartUpdateHandoff("appshub", result.ExePath, target, runningBefore))
             {
@@ -360,12 +500,12 @@ public sealed partial class AppDetailPage : Page
                 return;
             }
 
-            SetStatus(InfoBarSeverity.Warning, "The earlier version did not start",
-                "Close the Hub and open it again to run the earlier version.");
+            SetStatus(InfoBarSeverity.Warning, Localization.T("detail.rolledback.failed"),
+                Localization.T("detail.rolledback.failed.body"));
             return;
         }
 
-        SetStatus(InfoBarSeverity.Success, "Rolled back", $"Now on the earlier version, in {result.Folder}");
+        SetStatus(InfoBarSeverity.Success, Localization.T("detail.rolledback"), string.Format(Localization.T("detail.rolledback.at"), result.Folder));
     }
 
     private void SetBusy(bool busy, string text)

@@ -90,20 +90,58 @@ public sealed partial class SettingsPage : Page
         PrimaryBox.Text = settings.PrimarySource;
         FallbackBox.Text = settings.FallbackSource;
         ChannelBox.SelectedIndex = string.Equals(settings.Channel, "beta", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-        IntervalBox.Value = settings.CheckIntervalHours;
+        FillIntervals(settings.CheckIntervalMinutes);
+    }
+
+    /// <summary>The five intervals the Hub offers, in minutes. Nothing in between.</summary>
+    private static readonly int[] Intervals = { 1, 5, 10, 30, 60 };
+
+    private void FillIntervals(int current)
+    {
+        IntervalBox.Items.Clear();
+        foreach (var minutes in Intervals)
+        {
+            IntervalBox.Items.Add(IntervalText(minutes));
+        }
+
+        var index = Array.IndexOf(Intervals, current);
+        IntervalBox.SelectedIndex = index >= 0 ? index : 1;
+    }
+
+    private static string IntervalText(int minutes) =>
+        minutes == 1
+            ? Localization.T("settings.minutes.one")
+            : minutes == 60
+                ? Localization.T("settings.minutes.hour")
+                : string.Format(Localization.T("settings.minutes.n"), minutes);
+
+    private void Interval_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (IntervalBox.SelectedIndex < 0) return;
+
+        var settings = SettingsStore.Load();
+        var minutes = Intervals[Math.Clamp(IntervalBox.SelectedIndex, 0, Intervals.Length - 1)];
+        if (settings.CheckIntervalMinutes == minutes) return;
+
+        settings.CheckIntervalMinutes = minutes;
+        SettingsStore.Save(settings);
+        App.Updates.Restart();
+        SavedBar.IsOpen = true;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        var settings = new HubSettings
-        {
-            PrimarySource = PrimaryBox.Text.Trim(),
-            FallbackSource = FallbackBox.Text.Trim(),
-            Channel = ChannelBox.SelectedIndex == 1 ? "beta" : "stable",
-            CheckIntervalHours = double.IsNaN(IntervalBox.Value) ? 6 : (int)Math.Clamp(IntervalBox.Value, 1, 24)
-        };
+        // Read the file, change the three fields this page owns, write it back. Building a
+        // fresh settings object here would quietly reset the language, the window size and
+        // anything else another part of the Hub keeps in the same file.
+        var settings = SettingsStore.Load();
+        settings.PrimarySource = PrimaryBox.Text.Trim();
+        settings.FallbackSource = FallbackBox.Text.Trim();
+        settings.Channel = ChannelBox.SelectedIndex == 1 ? "beta" : "stable";
+        settings.CheckIntervalMinutes = Intervals[Math.Clamp(IntervalBox.SelectedIndex, 0, Intervals.Length - 1)];
 
         SettingsStore.Save(settings);
+        App.Updates.Restart();
         SavedBar.IsOpen = true;
     }
 
@@ -141,7 +179,7 @@ public sealed partial class SettingsPage : Page
             text.AppendLine("Apps Hub settings");
             text.AppendLine($"Hub version: {typeof(SettingsPage).Assembly.GetName().Version}");
             text.AppendLine($"Channel: {settings.Channel}");
-            text.AppendLine($"Check every: {settings.CheckIntervalHours} h");
+            text.AppendLine($"Check every: {settings.CheckIntervalMinutes} min");
             text.AppendLine($"Primary source: {settings.PrimarySource}");
             text.AppendLine($"Fallback source: {settings.FallbackSource}");
             text.AppendLine($"Window: {settings.WindowWidth}x{settings.WindowHeight}, maximized={settings.WindowMaximized}");

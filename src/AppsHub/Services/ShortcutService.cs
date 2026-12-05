@@ -4,18 +4,26 @@ using System.IO;
 namespace AppsHub.Services;
 
 /// <summary>
-/// Keeps the Start menu shortcut present and pointing at the version that is actually current.
+/// Keeps the Start menu entries present and pointing at the version that is actually current.
 ///
-/// A shortcut stores one absolute path, and every update lands in a new version folder,
-/// so without this the shortcut keeps opening the build from before the update. The
-/// per-user Start menu folder is writable without elevation, so rewriting it costs no
-/// permission prompt, and it keeps working when the Hub installed itself from inside
-/// the elevated instance.
+/// A shortcut stores one absolute path, and every update lands in a new version folder, so
+/// without this the entry keeps opening the build from before the update, or a folder that the
+/// next update deletes. Every entry is written into the per-user Start menu
+/// (%APPDATA%\Microsoft\Windows\Start Menu\Programs), which needs no elevation: the Hub runs
+/// unelevated and the install itself happens in an elevated helper, so writing the entry here
+/// is the only way to put it in the folder of the account that is actually looking at it.
 /// </summary>
 public static class ShortcutService
 {
-    public static string ShortcutPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Apps Hub.lnk");
+    public static string ProgramsFolder =>
+        Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+
+    /// <summary>The Hub's own entry.</summary>
+    public static string ShortcutPath => Path.Combine(ProgramsFolder, "Apps Hub.lnk");
+
+    /// <summary>An app's entry, named after what the catalog calls it.</summary>
+    public static string AppShortcutPath(string displayName) =>
+        Path.Combine(ProgramsFolder, SafeFileName(displayName) + ".lnk");
 
     /// <summary>
     /// Called on every start. If the entry is gone, or points at a version that is no
@@ -42,7 +50,7 @@ public static class ShortcutService
             var path = ShortcutPath;
             if (File.Exists(path))
             {
-                var target = ReadTarget(path);
+                var target = TargetOf(path);
                 if (string.Equals(target.Trim(), exe.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     return;
@@ -63,7 +71,117 @@ public static class ShortcutService
         }
     }
 
-    private static string ReadTarget(string path)
+    /// <summary>
+    /// An app's Start menu entry, written after every successful install. An update lands in a
+    /// new version folder, so an entry that already exists is rewritten to the new exe; the old
+    /// folder is deleted a moment later and an entry left pointing at it would be a dead click.
+    /// </summary>
+    public static void EnsureApp(string displayName, string? exePath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                Log.Warn("Shortcut: an app was installed without a name, so it gets no entry");
+                return;
+            }
+
+            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+            {
+                Log.Warn($"Shortcut: '{displayName}' not written, the exe is not there: {exePath}");
+                return;
+            }
+
+            var path = AppShortcutPath(displayName);
+            if (File.Exists(path))
+            {
+                var target = TargetOf(path);
+                if (string.Equals(target.Trim(), exePath.Trim(), StringComparison.OrdinalIgnoreCase)) return;
+
+                Log.Info($"Shortcut: '{displayName}' pointed at '{target}', moving it to {exePath}");
+            }
+            else
+            {
+                Log.Info($"Shortcut: '{displayName}' was missing, creating it");
+            }
+
+            Write(path, exePath, displayName);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Shortcut: '{displayName}' could not be written: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Takes the app's entry away. Called when an app is removed, so the Start menu does not keep
+    /// a shortcut to a folder that no longer exists.
+    /// </summary>
+    public static void RemoveApp(string displayName)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(displayName)) return;
+
+            var path = AppShortcutPath(displayName);
+            if (!File.Exists(path)) return;
+
+            File.Delete(path);
+            Log.Info($"Shortcut: '{displayName}' removed");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Shortcut: '{displayName}' could not be removed: {ex.Message}");
+        }
+    }
+
+    public static void PointAt(string? exePath)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
+            {
+                Log.Warn($"Shortcut: not written, the exe is not there: {exePath}");
+                return;
+            }
+
+            Write(ShortcutPath, exePath, "Apps Hub");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Shortcut: could not be written: {ex.Message}");
+        }
+    }
+
+    private static void Write(string path, string exePath, string description)
+    {
+        var folder = Path.GetDirectoryName(exePath) ?? "";
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType is null)
+        {
+            Log.Warn("Shortcut: WScript.Shell is not available on this machine");
+            return;
+        }
+
+        var shellObject = Activator.CreateInstance(shellType);
+        if (shellObject is null)
+        {
+            Log.Warn("Shortcut: WScript.Shell could not be created");
+            return;
+        }
+
+        dynamic shell = shellObject;
+        dynamic link = shell.CreateShortcut(path);
+        link.TargetPath = exePath;
+        link.WorkingDirectory = folder;
+        link.IconLocation = exePath;
+        link.Description = description;
+        link.Save();
+
+        Log.Info($"Shortcut: '{Path.GetFileName(path)}' now points at {exePath}");
+    }
+
+    private static string TargetOf(string path)
     {
         try
         {
@@ -85,44 +203,15 @@ public static class ShortcutService
         }
     }
 
-    public static void PointAt(string? exePath)
+    private static string SafeFileName(string name)
     {
-        try
+        var invalid = Path.GetInvalidFileNameChars();
+        var text = name.Trim();
+        foreach (var c in invalid)
         {
-            if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
-            {
-                Log.Warn($"Shortcut: not written, the exe is not there: {exePath}");
-                return;
-            }
-
-            var folder = Path.GetDirectoryName(exePath) ?? "";
-            var shellType = Type.GetTypeFromProgID("WScript.Shell");
-            if (shellType is null)
-            {
-                Log.Warn("Shortcut: WScript.Shell is not available on this machine");
-                return;
-            }
-
-            var shellObject = Activator.CreateInstance(shellType);
-            if (shellObject is null)
-            {
-                Log.Warn("Shortcut: WScript.Shell could not be created");
-                return;
-            }
-
-            dynamic shell = shellObject;
-            dynamic link = shell.CreateShortcut(ShortcutPath);
-            link.TargetPath = exePath;
-            link.WorkingDirectory = folder;
-            link.IconLocation = exePath;
-            link.Description = "Apps Hub";
-            link.Save();
-
-            Log.Info($"Shortcut: now points at {exePath}");
+            text = text.Replace(c, '-');
         }
-        catch (Exception ex)
-        {
-            Log.Warn($"Shortcut: could not be written: {ex.Message}");
-        }
+
+        return text.Length == 0 ? "App" : text;
     }
 }

@@ -131,10 +131,16 @@ public static class HelperServer
 
         return request.Op switch
         {
-            "ping" => new HelperReply { Ok = true, Message = "ready" },
+            "ping" => new HelperReply
+            {
+                Ok = true,
+                Message = "ready",
+                Ops = new List<string>(HelperProtocol.SupportedOps)
+            },
             "install" => Install(request),
             "prune" => Prune(request),
             "register-task" => RegisterTask(request),
+            "uninstall" => RemoveApp(request.Id ?? ""),
             _ => Refuse($"Unknown request '{request.Op}'")
         };
     }
@@ -208,6 +214,53 @@ public static class HelperServer
         Log.Info($"Helper: pruning {request.Id}, keeping {request.KeepVersion} and '{keep}'");
         InstallService.PruneOtherVersions(request.Id, request.KeepVersion, keep);
         return new HelperReply { Ok = true, Message = "Pruned" };
+    }
+
+    /// <summary>
+    /// Deletes one app's folder under Program Files. The Hub sends an id and nothing else, so
+    /// there is no path here to get wrong: the folder is rebuilt from the id and then checked
+    /// against the shape it must have before anything is touched. Everything outside Program
+    /// Files - the registry entry, the Start menu entry, the Hub's own records, the app's data
+    /// folder - belongs to the unelevated Hub, which is the only side that can touch the
+    /// signed-in user's profile safely.
+    /// </summary>
+    public static HelperReply RemoveApp(string id)
+    {
+        if (!IdPattern.IsMatch(id ?? "")) return Refuse("That app id is not allowed");
+        if (string.Equals(id, "appshub", StringComparison.OrdinalIgnoreCase))
+        {
+            return Refuse("The Hub cannot remove itself");
+        }
+
+        try
+        {
+            var apps = Path.GetFullPath(Path.Combine(InstallService.InstallRoot, "apps"))
+                .TrimEnd(Path.DirectorySeparatorChar);
+            var target = Path.GetFullPath(InstallService.AppRoot(id)).TrimEnd(Path.DirectorySeparatorChar);
+
+            // Exactly one level under "apps", and nothing that is "apps" itself.
+            var parent = Path.GetDirectoryName(target);
+            if (string.IsNullOrEmpty(parent) || !string.Equals(parent, apps, StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warn($"Helper: refused to remove '{target}', it is not an app folder");
+                return Refuse("That is not an app folder");
+            }
+
+            if (!Directory.Exists(target))
+            {
+                Log.Info($"Helper: {target} is already gone");
+                return new HelperReply { Ok = true, Message = "Already removed" };
+            }
+
+            Directory.Delete(target, true);
+            Log.Info($"Helper: removed {target}");
+            return new HelperReply { Ok = true, Message = "Removed", Folder = target };
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Helper: the app folder could not be removed ({ex.Message})");
+            return new HelperReply { Ok = false, Message = $"Could not remove the app folder: {ex.Message}" };
+        }
     }
 
     private static HelperReply RegisterTask(HelperRequest request)

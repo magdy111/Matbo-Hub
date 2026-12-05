@@ -168,7 +168,7 @@ public sealed partial class BuilderPage : Page
             }
             else if (local is not null)
             {
-                row.StatusText = $"Built locally, {local.Version}";
+                row.StatusText = string.Format(Localization.T("builder.builtlocal"), local.Version);
                 row.StatusGlyph = "\uE73E";
                 row.StatusGlyphVisibility = Visibility.Visible;
                 row.StatusBrush = Success;
@@ -179,7 +179,7 @@ public sealed partial class BuilderPage : Page
             }
             else
             {
-                row.StatusText = "Not built yet";
+                row.StatusText = Localization.T("builder.notbuilt");
                 row.StatusGlyphVisibility = Visibility.Collapsed;
                 row.StatusBrush = Muted;
                 row.TimeText = "Never built";
