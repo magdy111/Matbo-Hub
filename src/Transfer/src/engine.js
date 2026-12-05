@@ -135,24 +135,45 @@ class Transfer {
   }
 
   // What is too long is the whole path, not the file name on its own: a long folder chain
-  // fails just as hard as a long name. Trim the longest piece at a time, folders included,
-  // and keep the extension and every folder level (never empty a piece).
-  static shortenRel(rel, budget) {
+  // fails just as hard as a long name. Trim whole words at a time, folders included, keeping
+  // the extension and every folder level. Two names that differ only at the end must not land
+  // on one name: `taken` holds what the destination already has, and a collision gets a
+  // numeric suffix so the two files stay two files.
+  static shortenRel(rel, budget, taken) {
     const sep = rel.includes('\\') ? '\\' : '/';
     const parts = rel.split(/[\\/]/);
-    const last = parts[parts.length - 1];
+    const last = parts.pop();
     const ext = path.extname(last);
-    parts[parts.length - 1] = path.basename(last, ext);
-    let total = parts.join(sep).length + ext.length;
-    while (total > budget) {
-      let idx = -1, longest = 7;
-      for (let i = 0; i < parts.length; i++) if (parts[i].length > longest) { longest = parts[i].length; idx = i; }
-      if (idx < 0) break;
-      parts[idx] = parts[idx].slice(0, -1);
-      total--;
+    const pieces = parts.concat([path.basename(last, ext)]);
+    const words = pieces.map(p => (p.match(/[^\-_. ]+[\-_. ]*|[^\-_. ]+/g) || [p]).slice());
+    const build = n => pieces.map((p, i) => (i === pieces.length - 1 ? p + (n ? '-' + n : '') + ext : p)).join(sep);
+    const fits = n => build(n).length <= budget;
+    while (!fits(0)) {
+      let idx = -1, best = -1;
+      for (let i = 0; i < pieces.length; i++) {
+        if (words[i].length <= 1) continue;
+        if (pieces[i].length > best) { best = pieces[i].length; idx = i; }
+      }
+      if (idx >= 0) { words[idx].pop(); pieces[idx] = words[idx].join('').replace(/[\-_. ]+$/, ''); continue; }
+      let k = -1, longest = 1;
+      for (let i = 0; i < pieces.length; i++) if (pieces[i].length > longest) { longest = pieces[i].length; k = i; }
+      if (k < 0) break;
+      pieces[k] = pieces[k].slice(0, -1);
     }
-    parts[parts.length - 1] += ext;
-    return parts.join(sep);
+    let n = 0;
+    if (taken) {
+      const has = s => taken.has(String(s).toLowerCase());
+      while (has(build(n))) {
+        n++;
+        while (!fits(n)) {
+          let k = -1, longest = 1;
+          for (let i = 0; i < pieces.length; i++) if (pieces[i].length > longest) { longest = pieces[i].length; k = i; }
+          if (k < 0) break;
+          pieces[k] = pieces[k].slice(0, -1);
+        }
+      }
+    }
+    return build(n);
   }
 
   static bothName(rel, n) {
@@ -593,7 +614,14 @@ class Transfer {
         await fsp.unlink(path.join(j.dest, f.rel)).catch(() => {});
         f.state = 'pending';
       } else if (p.action === 'shorten') {
-        const rel = Transfer.shortenRel(f.rel, 259 - path.resolve(j.dest).length);
+        const taken = new Set(j.files.map(x => String(x.rel).toLowerCase()));
+        taken.delete(String(f.rel).toLowerCase());
+        let rel = Transfer.shortenRel(f.rel, 259 - path.resolve(j.dest).length, taken);
+        for (let n = 1; await exists(path.join(j.dest, rel)); n++) {
+          taken.add(rel.toLowerCase());
+          rel = Transfer.shortenRel(f.rel, 259 - path.resolve(j.dest).length, taken);
+          if (n > 500) break;
+        }
         await this.movePart(j, oldPart, path.join(j.dest, rel) + PART);
         f.rel = rel; f.state = 'pending';
       } else { // retry
