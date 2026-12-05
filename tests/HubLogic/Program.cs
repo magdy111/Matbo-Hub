@@ -10,6 +10,8 @@ ReportQueueTests.All();
 LaunchWatchTests.All();
 PanelDataLocatorTests.All();
 PanelThumbKeysTests.All();
+SafeFileTests.All();
+VersionUtilTests.All();
 
 Console.WriteLine($"\n{T.Passed} passed, {T.Failures} failed");
 return T.Failures == 0 ? 0 : 1;

@@ -25,5 +25,7 @@
     <Compile Include="..\..\src\VideoAssets\Services\ThumbKey.cs" Link="VideoAssets\ThumbKey.cs" />
     <Compile Include="..\..\src\VideoAssets\Models\Project.cs" Link="VideoAssets\Project.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\PanelThumbKeys.cs" Link="Hub\PanelThumbKeys.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\SafeFile.cs" Link="Hub\SafeFile.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\VersionUtil.cs" Link="Hub\VersionUtil.cs" />
   </ItemGroup>
 </Project>

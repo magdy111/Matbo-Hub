@@ -20,7 +20,7 @@ public static class InstalledStore
             {
                 var json = File.ReadAllText(FilePath);
                 var data = JsonSerializer.Deserialize<Dictionary<string, InstalledApp>>(json, Options);
-                if (data is not null) return data;
+                if (data is not null) return SafeFile.IgnoreCase(data);
             }
         }
         catch (Exception ex)
@@ -35,7 +35,7 @@ public static class InstalledStore
         try
         {
             Directory.CreateDirectory(Log.DataDirectory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(data, Options));
+            SafeFile.WriteAll(FilePath, JsonSerializer.Serialize(data, Options));
         }
         catch (Exception ex)
         {

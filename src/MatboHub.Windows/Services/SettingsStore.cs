@@ -97,7 +97,7 @@ public static class SettingsStore
         try
         {
             Directory.CreateDirectory(Log.DataDirectory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+            SafeFile.WriteAll(FilePath, JsonSerializer.Serialize(settings, Options));
             Log.Info("Settings saved");
         }
         catch (Exception ex)
