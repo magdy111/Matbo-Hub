@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -558,6 +559,7 @@ public static class ReleasesClient
         public List<string> Screenshots { get; set; } = new();
 
         /// <summary>The icon published with the release, used before the app is installed.</summary>
+        [JsonPropertyName("icon")]
         public string IconUrl { get; set; } = "";
     }
 }

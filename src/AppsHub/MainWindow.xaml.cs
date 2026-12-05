@@ -98,9 +98,11 @@ public sealed partial class MainWindow : Window
             }
         };
 
-        // The automatic updater only restarts the Hub while the window is out of the way.
+        // The automatic updater only restarts the Hub while the window is out of the way. This
+        // Window type has Activated and no Deactivated event, so it is this one that counts:
+        // every activation restarts the clock, and a quiet window is one he has not touched for
+        // a while. Nothing is read from the args, so no type is assumed.
         Activated += (_, _) => AutoUpdate.NoteWindow(true);
-        Deactivated += (_, _) => AutoUpdate.NoteWindow(false);
 
         Log.Info("MainWindow: ready");
     }

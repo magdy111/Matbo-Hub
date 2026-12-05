@@ -17,20 +17,31 @@ namespace AppsHub.Services;
 public static class AutoUpdate
 {
     private static int _running;
-    private static bool _visible = true;
-    private static DateTimeOffset _backgroundSince = DateTimeOffset.Now;
+    private static bool _hidden;
+    private static DateTimeOffset _lastActive = DateTimeOffset.Now;
 
     public static string Status { get; private set; } = "";
 
-    /// <summary>The window tells this whether it is in front, so a restart never interrupts him.</summary>
+    /// <summary>
+    /// Called when the window comes to the front (true) or goes into the tray (false). There is no
+    /// deactivation event on this Window type, so "he is not looking at it" is measured as time
+    /// since the last time it was activated, which needs no type this project does not already use.
+    /// </summary>
     public static void NoteWindow(bool visible)
     {
-        _visible = visible;
-        if (!visible) _backgroundSince = DateTimeOffset.Now;
+        if (visible)
+        {
+            _hidden = false;
+            _lastActive = DateTimeOffset.Now;
+        }
+        else
+        {
+            _hidden = true;
+        }
     }
 
     private static bool Quiet =>
-        !_visible || DateTimeOffset.Now - _backgroundSince >= TimeSpan.FromMinutes(2);
+        _hidden || DateTimeOffset.Now - _lastActive >= TimeSpan.FromMinutes(2);
 
     public static async Task RunAsync(UpdateService updates)
     {

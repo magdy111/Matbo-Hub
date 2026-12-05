@@ -189,6 +189,36 @@ jobs:
             Write-Host 'No notes file for this version, GitHub will generate them'
           }
 
+      - name: Stage the icon and the screenshots
+        id: icon
+        shell: pwsh
+        run: |
+          # The 256 px icon and the store screenshots the catalog entries point at, so a card
+          # shows a real picture and an app page shows real frames, before any install.
+          $extra = @()
+          $shots = @()
+
+          $source = 'assets/icons/appshub-256.png'
+          if (Test-Path $source) {
+            Copy-Item $source 'appshub-icon-256.png'
+            $extra += 'appshub-icon-256.png'
+            Write-Host "Icon staged from $source"
+          }
+
+          # Every screenshot in the repo rides on this release: the Video Assets entry has no
+          # release of its own that carries pictures, so both entries point at this tag.
+          if (Test-Path 'assets/screenshots') {
+            $shots = @(Get-ChildItem 'assets/screenshots/*.png' | Sort-Object Name)
+            foreach ($s in $shots) {
+              Copy-Item $s.FullName $s.Name -Force
+              $extra += $s.Name
+            }
+          }
+
+          "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
+          "shots=$((@($shots | ForEach-Object { $_.Name })) -join ',')" >> $env:GITHUB_OUTPUT
+          Write-Host "Staged $($extra.Count) file(s)"
+
       - name: Create the release
         shell: pwsh
         env:
@@ -198,10 +228,12 @@ jobs:
           $zip = '${{ steps.zip.outputs.name }}'
           $setup = "dist/${{ steps.setup.outputs.name }}"
           $notes = '${{ steps.notes.outputs.file }}'
+          $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
+          $files = @($setup, $zip, 'SHA256SUMS.txt') + $extra
           if ($notes) {
-            gh release create $tag $setup $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --notes-file $notes
+            gh release create $tag @files --title "Apps Hub ${{ steps.v.outputs.version }}" --notes-file $notes
           } else {
-            gh release create $tag $setup $zip SHA256SUMS.txt --title "Apps Hub ${{ steps.v.outputs.version }}" --generate-notes
+            gh release create $tag @files --title "Apps Hub ${{ steps.v.outputs.version }}" --generate-notes
           }
 
       - name: Publish the catalog
@@ -247,11 +279,25 @@ jobs:
             }
           }
 
+          $iconUrl = ''
+          if (Test-Path 'appshub-icon-256.png') {
+            $iconUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/appshub-icon-256.png"
+          }
+
+          # Screenshots published with this release, grouped by the app id in the file name.
+          $shotNames = @('${{ steps.icon.outputs.shots }}' -split ',' | Where-Object { $_ })
+          function ShotUrls($id) {
+            @($shotNames | Where-Object { $_ -like "$id-*" } |
+              ForEach-Object { "https://github.com/${{ github.repository }}/releases/download/$tag/$_" })
+          }
+
           $apps += [ordered]@{
             id = $appId
             version = $version
             tag = $tag
             asset = $zipName
+            icon = $iconUrl
+            screenshots = @(ShotUrls $appId)
             size = $size
             sha256 = $sha
             prerelease = ($version -match '-')
@@ -274,6 +320,25 @@ jobs:
               $ar = ""
               if ($parts.Count -gt 1) { $ar = ($parts[1..($parts.Count - 1)] -join "`n").Trim() }
               $a | Add-Member -NotePropertyName notesAr -NotePropertyValue $ar -Force
+            }
+
+            # An entry that predates icons gets one too, from its own tag, when the repo has
+            # a 256 px picture for it.
+            foreach ($a in $apps) {
+              if (-not $a.icon -and $a.tag -and (Test-Path "assets/icons/$($a.id)-256.png")) {
+                $url = "https://github.com/${{ github.repository }}/releases/download/$($a.tag)/$($a.id)-icon-256.png"
+                $a | Add-Member -NotePropertyName icon -NotePropertyValue $url -Force
+              }
+
+              # Pictures ride on this release for every app, so an entry with none gets the
+              # ones published here rather than waiting for a release of its own.
+              $urls = @(ShotUrls $a.id)
+              if ($urls.Count -gt 0) {
+                $have = @($a.screenshots | Where-Object { $_ })
+                if ($have.Count -eq 0) {
+                  $a | Add-Member -NotePropertyName screenshots -NotePropertyValue $urls -Force
+                }
+              }
             }
           } catch {
             Write-Host "notes backfill skipped: $_"

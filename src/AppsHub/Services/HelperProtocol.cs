@@ -1,7 +1,4 @@
 using System;
-using System.IO.Pipes;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
@@ -55,36 +52,6 @@ public sealed class HelperReply
 public static class HelperProtocol
 {
     public const string PipeName = "AppsHub-helper-v1";
-
-    /// <summary>
-    /// The pipe has to be reachable from the unelevated Hub even when the task runs as another
-    /// administrator or as SYSTEM. With the default descriptor, connecting comes back "Access to
-    /// the path is denied", the Hub falls back to a permission prompt on every install, and an
-    /// automatic update can never be silent.
-    /// </summary>
-    public static PipeSecurity CreatePipeSecurity()
-    {
-        var security = new PipeSecurity();
-        security.SetAccessRuleProtection(true, false);
-
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-            PipeAccessRights.FullControl,
-            AccessControlType.Allow));
-
-        // Signed requests only: the helper verifies the key before it reads a word of the body.
-        security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),
-            PipeAccessRights.ReadWrite | PipeAccessRights.CreateNewInstance,
-            AccessControlType.Allow));
-
-        return security;
-    }
 
     /// <summary>Everything this build's helper understands. Advertised in the ping reply.</summary>
     public static readonly string[] SupportedOps = { "ping", "install", "prune", "register-task", "uninstall" };

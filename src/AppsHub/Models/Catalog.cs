@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace AppsHub.Models;
 
@@ -26,6 +27,7 @@ public sealed class CatalogApp
     public List<string> Screenshots { get; set; } = new();
 
     /// <summary>The icon published with the release, used before the app is installed.</summary>
+    [JsonPropertyName("icon")]
     public string IconUrl { get; set; } = "";
     public string MinWindows { get; set; } = "";
 }

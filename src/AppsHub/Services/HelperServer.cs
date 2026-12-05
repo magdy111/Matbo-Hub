@@ -39,17 +39,12 @@ public static class HelperServer
         while (true)
         {
             using var cts = new CancellationTokenSource(idle);
-            // The security descriptor is what lets the unelevated Hub reach a helper that runs
-            // under another account; without it every request is refused with access denied.
             using var server = new NamedPipeServerStream(
                 HelperProtocol.PipeName,
                 PipeDirection.InOut,
                 1,
                 PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous,
-                0,
-                0,
-                HelperProtocol.CreatePipeSecurity());
+                PipeOptions.Asynchronous);
 
             try
             {
