@@ -15,6 +15,14 @@ function start(opts = {}) {
     try {
       const u = req.url.split('?')[0];
       if (u === '/' ) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(__dirname, '..', 'ui', 'index.html'))); }
+      if (/^\/[A-Za-z0-9_.-]+\.(css|js|png|svg)$/.test(u)) {
+        const f = path.join(__dirname, '..', 'ui', u.slice(1));
+        if (fs.existsSync(f)) {
+          const type = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml' }[path.extname(f)];
+          res.writeHead(200, { 'content-type': type });
+          return res.end(fs.readFileSync(f));
+        }
+      }
       if (u === '/events') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); clients.add(res); req.on('close', () => clients.delete(res)); return; }
       if (u === '/api/pick') { const b = await body(req); return send(res, 200, { path: await pick(b.kind) }); }
       if (u === '/api/scan') { const b = await body(req); const ctx = { op: 'scan', stage: 'start' }; try { return send(res, 200, await E.scan(b.project, { trace: ctx })); } catch (e) { Log.error(`scan failed at ${ctx.stage}: ${e.code || ''} ${e.message}`); if (e.code !== 'ENOENT') Log.report(ctx, e); return send(res, 400, { error: e.code || Log.clean(e.message) }); } }

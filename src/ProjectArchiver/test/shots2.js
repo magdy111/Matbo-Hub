@@ -11,7 +11,7 @@ const ans={project:null,save:null,zip:null,dir:null};
 const {srv,port}=await start({pick:async k=>ans[k]});
 const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox'],defaultViewport:{width:1368,height:840}});
 const pg=await b.newPage();await pg.goto(`http://127.0.0.1:${port}/`);
-async function scanOnly(file,shot){ans.project=file;await pg.click('#pickp');await pg.waitForFunction(()=>!document.getElementById('info').classList.contains('hide'),{timeout:30000});await pg.screenshot({path:'/downloads/pa/'+shot})}
+async function scanOnly(file,shot){ans.project=file;await pg.click('#pickp');await pg.waitForFunction(()=>document.getElementById('info').classList.contains('hide'),{timeout:30000}).catch(()=>{});await pg.waitForFunction(()=>!document.getElementById('info').classList.contains('hide'),{timeout:30000});await new Promise(r=>setTimeout(r,250));await pg.screenshot({path:'/downloads/pa/'+shot})}
 await scanOnly(pr.proj,'pa-1-premiere.png');
 ans.save=path.join(t,'D.zip');await pg.click('#go');await pg.waitForFunction(()=>/اكتملت|فشل|تعذّر/.test(document.getElementById('pres').textContent),{timeout:90000});
 await scanOnly(aep,'pa-2-aftereffects.png');
@@ -22,7 +22,7 @@ await pg.click('#rgo');await pg.waitForFunction(()=>document.getElementById('rre
 console.log('aep restore:',await pg.$eval('#rres',e=>e.innerText));
 await pg.click('.rail .t[data-p=a]');
 // Resolve: the fixture points at /drpkit-fixture, which does not exist here; show the honest state
-ans.project=drp;await pg.click('#pickp');await pg.waitForFunction(()=>!document.getElementById('info').classList.contains('hide'));await pg.screenshot({path:'/downloads/pa/pa-4-resolve.png'});
+ans.project=drp;await pg.click('#pickp');await pg.waitForFunction(()=>document.getElementById('info').classList.contains('hide')).catch(()=>{});await pg.waitForFunction(()=>!document.getElementById('info').classList.contains('hide'));await new Promise(r=>setTimeout(r,250));await pg.screenshot({path:'/downloads/pa/pa-4-resolve.png'});
 console.log('drp info:',await pg.$eval('#info',e=>e.innerText));
 await pg.click('.rail .t[data-p=s]');await new Promise(r=>setTimeout(r,500));await pg.screenshot({path:'/downloads/pa/pa-5-settings.png'});
 await b.close();srv.close();process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

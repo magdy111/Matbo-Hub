@@ -1,52 +1,100 @@
-<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>أرشيف المشاريع</title><style>
+<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>أرشيف المشاريع</title><link rel="stylesheet" href="tokens.css"><style>
 *{box-sizing:border-box}html,body{margin:0;height:100%}
-body{background:#202020;color:#fff;font:14px 'Segoe UI Variable','Segoe UI','Noto Sans Arabic','Noto Sans',sans-serif;display:flex}
-.rail{width:74px;background:#1c1c1c;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px}
-.rail .t{width:60px;padding:9px 0;border-radius:8px;text-align:center;font-size:11px;color:#c8c8c8;cursor:pointer}
-.rail .t i{display:block;width:16px;height:16px;border-radius:4px;background:#8a8a8a;margin:0 auto 5px}
-.rail .t.on{background:#2d2d2d;color:#fff}.rail .t.on i{background:#c8703d}.sp{flex:1}
-main{flex:1;padding:26px 34px;overflow:auto}
-h1{font-size:26px;margin:0 0 4px}.sub{color:#a8a8a8;font-size:13px;margin-bottom:18px}
-.card{background:#2b2b2b;border:1px solid #363636;border-radius:10px;padding:14px 16px;margin-bottom:12px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.btn{background:#383838;border:1px solid #484848;color:#fff;border-radius:8px;padding:8px 18px;font:inherit;cursor:pointer}
-.btn.p{background:#c8703d;border-color:#c8703d;color:#1a1208;font-weight:700}.btn:disabled{opacity:.4;cursor:default}
-.stats{display:flex;gap:12px;margin-bottom:12px}.st{flex:1;background:#2b2b2b;border:1px solid #363636;border-radius:10px;padding:12px 14px}
-.st b{display:block;font-size:24px}.st span{font-size:12px;color:#a8a8a8}.st.bad b{color:#ff8a7a}
-.list{max-height:200px;overflow:auto;font-size:13px}.list div{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid #353535}
-.pill{font-size:11px;padding:2px 9px;border-radius:10px;background:#2f3f2f;color:#9fe29f}.pill.r{background:#4a2a26;color:#ffaa9d}
-label{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
-input[type=checkbox]{accent-color:#c8703d;width:16px;height:16px}
-input[type=text]{background:#252525;border:1px solid #444;color:#fff;border-radius:8px;padding:8px 10px;font:inherit;width:100%;direction:ltr;text-align:left}
-.bar{height:8px;background:#383838;border-radius:4px;overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;width:0;background:#c8703d;transition:width .15s}
-.msg{font-size:13px;color:#cfcfcf}.ok{color:#9fe29f}.err{color:#ff8a7a}.hide{display:none}
-.drop{border:1.5px dashed #555;border-radius:10px;padding:16px;text-align:center;color:#a8a8a8;font-size:13px;margin-bottom:12px;cursor:pointer}.drop.on{border-color:#c8703d;color:#fff;background:#2a2420}.beta{font-size:11px;padding:2px 9px;border-radius:10px;background:#4a3a22;color:#ffcf8a;margin-inline-start:8px}.note{font-size:12.5px;color:#cfcfcf;line-height:1.7}.note b{color:#fff}.path{direction:ltr;text-align:right;color:#a8a8a8;font-size:12px}
+body{background:var(--bg);color:var(--text);font-family:var(--font-family);font-size:var(--type-body-size);line-height:var(--type-body-line);font-weight:var(--weight-regular);display:flex}
+
+/* roles: every text element uses one of these four and nothing else */
+.t-display{font-size:var(--type-display-size);line-height:var(--type-display-line);font-weight:var(--type-display-weight);font-feature-settings:var(--num-feature)}
+.t-title{font-size:var(--type-title-size);line-height:var(--type-title-line);font-weight:var(--type-title-weight)}
+.t-body{font-size:var(--type-body-size);line-height:var(--type-body-line);font-weight:var(--weight-regular)}
+.t-caption{font-size:var(--type-caption-size);line-height:var(--type-caption-line);font-weight:var(--weight-regular);font-feature-settings:var(--num-feature)}
+
+/* rail */
+.rail{width:var(--rail-w);background:var(--bg-rail);display:flex;flex-direction:column;align-items:center;padding:var(--space-4) 0;gap:var(--space-1)}
+.rail .t{width:calc(var(--rail-w) - var(--space-3));padding:var(--space-2) 0;border-radius:var(--radius-control);text-align:center;color:var(--text-rail);cursor:pointer}
+.rail .t i{display:block;width:var(--marker);height:var(--marker);border-radius:var(--space-1);background:var(--text-3);margin:0 auto var(--space-1)}
+.rail .t.on{background:var(--bg-hover);color:var(--text)}.rail .t.on i{background:var(--accent)}.sp{flex:1}
+
+/* page frame: one gutter on every side, one rhythm between blocks */
+main{flex:1;padding:var(--gutter);overflow:auto;display:flex;flex-direction:column;gap:var(--space-4)}
+section{display:flex;flex-direction:column;gap:var(--space-4);min-height:0}
+main>section{flex:1}
+#ps .card{flex:1;display:flex;flex-direction:column}
+#ps .card .note{margin-top:auto}
+.head{display:flex;flex-direction:column;gap:var(--space-1)}
+#stats{display:flex;flex-direction:column;gap:var(--space-4)}
+h1{margin:0}
+.sub{color:var(--text-3);margin:0}
+
+/* cards */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-pad-y) var(--card-pad-x)}
+.card.accent{border-inline-start:3px solid var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.row.start{justify-content:flex-start}
+
+/* controls */
+.btn{background:var(--bg-hover);border:1px solid var(--border-strong);color:var(--text);border-radius:var(--radius-control);height:var(--btn-h);padding:0 var(--btn-pad-x);cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:var(--weight-medium)}
+.btn:disabled{opacity:.4;cursor:default}
+label{display:flex;gap:var(--space-2);align-items:center;margin:var(--space-2) 0}
+input[type=checkbox]{accent-color:var(--accent);width:var(--marker);height:var(--marker)}
+input[type=text]{background:var(--bg-inset);border:1px solid var(--border-strong);color:var(--text);border-radius:var(--radius-control);padding:0 var(--space-3);height:var(--control-h);width:100%;direction:ltr;text-align:left;font-family:var(--font-family);font-size:var(--type-body-size)}
+
+/* stats: one card per number, same padding, same label position */
+.stats{display:flex;gap:var(--space-3)}
+.st{flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--card-pad-y) var(--card-pad-x)}
+.st b{display:block;margin:0 0 var(--space-1)}
+.st span{color:var(--text-3)}
+.st.bad b{color:var(--err)}
+
+/* list */
+.list{max-height:200px;overflow:auto}
+.list div{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);padding:var(--space-2) 0;border-bottom:1px solid var(--border)}
+.list div:last-child{border-bottom:0}
+
+/* pills */
+.pill{border-radius:var(--radius-pill);padding:0 var(--space-2);background:var(--ok-bg);color:var(--ok);white-space:nowrap}
+.pill.r{background:var(--err-bg);color:var(--err)}
+.beta{border-radius:var(--radius-pill);padding:0 var(--space-2);background:var(--warn-bg);color:var(--warn);margin-inline-start:var(--space-2)}
+
+/* text blocks */
+.msg{color:var(--text-2)}.ok{color:var(--ok)}.err{color:var(--err)}.hide{display:none}
+.note{color:var(--text-2)}.note b{color:var(--text)}
+.path{direction:ltr;text-align:right;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-2{margin-top:var(--space-2)}
+
+/* drop zone */
+.drop{border:1px dashed var(--border-strong);border-radius:var(--radius-card);padding:var(--space-4);text-align:center;color:var(--text-3);cursor:pointer}
+.drop.on{border-color:var(--accent);color:var(--text);background:var(--warn-bg)}
+
+/* progress */
+.bar{height:var(--bar-h);background:var(--bg-hover);border-radius:calc(var(--bar-h) / 2);overflow:hidden;margin:var(--space-2) 0}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
 </style></head><body>
-<nav class="rail"><div class="t on" data-p="a"><i></i><span data-k="nav_a"></span></div><div class="t" data-p="r"><i></i><span data-k="nav_r"></span></div><div class="t" data-p="s"><i></i><span data-k="nav_s"></span></div><div class="sp"></div><div class="t" id="lang"><i></i><span>EN</span></div></nav>
+<nav class="rail"><div class="t on" data-p="a"><i></i><span class="t-caption" data-k="nav_a"></span></div><div class="t" data-p="r"><i></i><span class="t-caption" data-k="nav_r"></span></div><div class="t" data-p="s"><i></i><span class="t-caption" data-k="nav_s"></span></div><div class="sp"></div><div class="t" id="lang"><i></i><span class="t-caption">EN</span></div></nav>
 <main>
-<section id="pa"><h1 data-k="h_a"></h1><div class="sub" data-k="s_a"></div>
+<section id="pa"><div class="head"><h1 class="t-display" data-k="h_a"></h1><div class="sub t-body" data-k="s_a"></div></div>
 <div class="drop" id="drop" data-k="drop"></div>
-<div class="card"><div class="row"><div><div><span id="pname" style="font-weight:700" data-k="nofile"></span><span class="beta hide" id="betab" data-k="beta"></span></div><div id="papp" class="msg"></div><div id="ppath" class="path"></div></div><button class="btn" id="pickp" data-k="choose"></button></div></div>
+<div class="card"><div class="row"><div><div><span id="pname" class="t-title" data-k="nofile"></span><span class="beta t-caption hide" id="betab" data-k="beta"></span></div><div id="papp" class="msg"></div><div id="ppath" class="path t-caption"></div></div><button class="btn" id="pickp" data-k="choose"></button></div></div>
 <div class="card note hide" id="info"></div>
-<div id="stats" class="hide"><div class="stats"><div class="st"><b id="n1"></b><span data-k="used"></span></div><div class="st"><b id="n2"></b><span data-k="unused"></span></div><div class="st bad"><b id="n3"></b><span data-k="missing"></span></div><div class="st"><b id="n4"></b><span data-k="size"></span></div></div>
+<div id="stats" class="hide"><div class="stats"><div class="st"><b class="t-display" id="n1"></b><span class="t-caption" data-k="used"></span></div><div class="st"><b class="t-display" id="n2"></b><span class="t-caption" data-k="unused"></span></div><div class="st bad"><b class="t-display" id="n3"></b><span class="t-caption" data-k="missing"></span></div><div class="st"><b class="t-display" id="n4"></b><span class="t-caption" data-k="size"></span></div></div>
 <div class="card list" id="files"></div>
 <div class="card"><label><input type="checkbox" id="ver" checked><span data-k="verify"></span></label><label><input type="checkbox" id="keepm" checked disabled><span data-k="keepmiss"></span></label></div></div>
 <div class="row"><div class="msg" id="eta"></div><button class="btn p" id="go" disabled data-k="start"></button></div>
 <div class="card hide" id="prog"><div class="msg" id="pmsg"></div><div class="bar"><i id="pbar"></i></div><div class="msg" id="pres"></div></div></section>
-<section id="pr" class="hide"><h1 data-k="h_r"></h1><div class="sub" data-k="s_r"></div>
-<div class="card"><div class="row"><div><div id="zname" style="font-weight:700" data-k="noarc"></div><div id="zinfo" class="msg"></div></div><button class="btn" id="pickz" data-k="choosearc"></button></div></div>
-<div class="card"><div class="row"><div style="flex:1"><div class="msg" data-k="dest"></div><div class="path" id="dpath"></div></div><button class="btn" id="pickd" data-k="choosedest"></button></div></div>
-<div class="card hide" id="conf"><div class="err" id="conftxt"></div><div class="list" id="conflist"></div><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn" id="kb" data-k="keepboth"></button><button class="btn" id="rp" data-k="replace"></button><button class="btn" id="cn" data-k="cancel"></button></div></div>
+<section id="pr" class="hide"><div class="head"><h1 class="t-display" data-k="h_r"></h1><div class="sub t-body" data-k="s_r"></div></div>
+<div class="card"><div class="row"><div><div id="zname" class="t-title" data-k="noarc"></div><div id="zinfo" class="msg"></div></div><button class="btn" id="pickz" data-k="choosearc"></button></div></div>
+<div class="card"><div class="row"><div style="flex:1"><div class="msg" data-k="dest"></div><div class="path t-caption" id="dpath"></div></div><button class="btn" id="pickd" data-k="choosedest"></button></div></div>
+<div class="card hide" id="conf"><div class="err" id="conftxt"></div><div class="list" id="conflist"></div><div class="row start mt-2"><button class="btn" id="kb" data-k="keepboth"></button><button class="btn" id="rp" data-k="replace"></button><button class="btn" id="cn" data-k="cancel"></button></div></div>
 <div class="row"><div></div><button class="btn p" id="rgo" disabled data-k="restore"></button></div>
 <div class="card hide" id="rprog"><div class="msg" id="rmsg"></div><div class="bar"><i id="rbar"></i></div><div class="msg" id="rres"></div></div></section>
-<section id="ps" class="hide"><h1 data-k="h_s"></h1><div class="sub" data-k="s_s"></div>
-<div class="card"><label><input type="checkbox" id="slog"><span data-k="set_log"></span></label><label><input type="checkbox" id="srep"><span data-k="set_rep"></span></label><div class="note" style="margin-top:8px" data-k="set_note"></div><div class="path" id="slogfile" style="margin-top:8px"></div></div></section>
+<section id="ps" class="hide"><div class="head"><h1 class="t-display" data-k="h_s"></h1><div class="sub t-body" data-k="s_s"></div></div>
+<div class="card"><label><input type="checkbox" id="slog"><span data-k="set_log"></span></label><label><input type="checkbox" id="srep"><span data-k="set_rep"></span></label><div class="note t-body mt-2" data-k="set_note"></div><div class="path t-caption mt-2" id="slogfile"></div></div></section>
 </main>
 <script>
 const T={ar:{nav_s:'الإعدادات',h_s:'الإعدادات',s_s:'السجل وتقارير الأعطال.',set_log:'تسجيل ما يجري في التطبيق في ملف على جهازك',set_rep:'إرسال تقرير تلقائي عند حدوث عطل، وتقرير قصير عند نجاح عملية',set_note:'يُرسل نوع الصيغة وإصدارها ومرحلة التوقف والأعداد وكود الخطأ فقط. لا تُرسل أسماء ملفاتك ولا مساراتها ولا الوسائط.',drop:'اسحب ملف المشروع إلى هنا، أو انقر للاختيار (Premiere Pro، After Effects، DaVinci Resolve)',beta:'تجريبي',unk:'لم يُتعرَّف على صيغة هذا الملف. المدعوم: ‎.prproj و ‎.aep و ‎.aepx و ‎.drp.',found:'ما وُجد',notfollowed:'ما لا يمكن تتبعه',verified:'ما جرى التحقق منه وعلى ماذا',relink_full:'عند الاستعادة تُعاد كتابة مسارات المشروع إلى المجلد الجديد، ويُحفظ الأصل دون تعديل في مجلد Original.',relink_manual:'لا يُعدَّل هذا المشروع أبدًا. تُجمع الوسائط ويُحفظ ملف المشروع كما هو، وعند الفتح توجّه البرنامج إلى مجلد الوسائط.',relink_text:'تُعاد كتابة المسارات داخل ملف XML، ويُحفظ الأصل دون تعديل.',seq:'{n} من تسلسلات الصور لا تُتبع ولا تُنسخ، وتُذكر في التقرير.',unread:'{n} مقطع في مكتبة الوسائط لم تُقرأ مساراتها.',groups_prproj:'{n} تسلسل',groups_aep:'{n} تركيبة',groups_drp:'{n} خط زمني',nounused_aepx:'لا يمكن تمييز غير المستخدم في هذه الصيغة؛ تُعرض كل المسارات.',v_prproj:'قُرئت ملفات مشاريع Premiere حقيقية، وجُرّب النسخ والتحقق وإعادة الربط على ملف حقيقي منها. لم يُفتح أي مشروع في Premiere نفسه.',v_aep:'قُرئ نحو 400 ملف After Effects حقيقي، وطابق ما عُدّ مستخدمًا قارئًا مستقلًا في كل الملفات عدا تسلسلات الصور التي لا تُتبع. أُعيد ربط 50 ملفًا وقُرئت من جديد بالقارئ المستقل. لم يُفتح أي مشروع في After Effects نفسه.',v_aepx:'جُرّب على ملف صنعناه فقط، ولم يتوفر ملف ‎.aepx حقيقي. استخدمه على نسخة.',v_drp:'قُرئ ملف حقيقي من Resolve 21.1.1، والمشروع لا يُعدَّل. لم يُجرَّب مع Resolve نفسه، ولا مع مشاريع كبيرة فيها فيديو.',warn:'تجريبي: اعمل على نسخة من المشروع.',done_r2:'اكتملت الاستعادة: كُتب {w} ملف وتُخطي {s} متطابق.',open_full:'المشروع المعاد ربطه: {p}',open_orig:'الأصل دون تعديل: {o}',open_manual:'ملف المشروع كما هو: {o}. عند الفتح وجّه البرنامج إلى مجلد الوسائط: {m}',notf:'لم تُتبع {n} ملفات.',nav_a:'أرشفة',nav_r:'استعادة',h_a:'أرشفة مشروع',s_a:'اختر ملف المشروع، وسيجمع التطبيق الوسائط المستخدمة فعلًا في أرشيف واحد.',nofile:'لم يُختر ملف بعد',choose:'اختيار ملف المشروع',used:'ملف مستخدم في المشروع',unused:'ملف غير مستخدم (يُستبعد)',missing:'ملفات مفقودة',size:'حجم الوسائط',verify:'التحقق من كل ملف بعد النسخ',keepmiss:'إبقاء المقاطع المفقودة في المشروع مع تقرير بها',start:'ابدأ الأرشفة',h_r:'استعادة أرشيف',s_r:'اختر الأرشيف ومكان الاستعادة، وسيُعاد ربط المشروع بالوسائط تلقائيًا.',noarc:'لم يُختر أرشيف بعد',choosearc:'اختيار الأرشيف',dest:'مجلد الاستعادة',choosedest:'اختيار المجلد',restore:'ابدأ الاستعادة',keepboth:'الاحتفاظ بالنسختين',replace:'استبدال الموجود',cancel:'إلغاء',eta:'الوقت المتوقع: نحو {m} دقيقة على قرص SSD',conf:'وُجد {n} ملف في الوجهة يختلف عن الأرشيف. لم يُكتب شيء بعد.',reading:'جارٍ القراءة…',arch:'نسخ {i} من {t}: {n}',vf:'تحقق {i} من {t}',rs:'استعادة {i} من {t}',done_a:'اكتملت الأرشفة: {f} ملف، {m} مفقود. التحقق: سليم.',bad_v:'فشل التحقق في {b} ملف.',done_r:'اكتملت الاستعادة: كُتب {w} ملف وتُخطي {s} متطابق. افتح المشروع من: {p}',nospace:'المساحة الفارغة لا تكفي. المطلوب نحو {g} غيغابايت.',corrupt:'الأرشيف تالف: {e}',err:'تعذّر إتمام العملية: {m}',nomedia:'لا مقاطع مستخدمة في هذا المشروع.',gone:'مفقود',here:'موجود'},
 en:{nav_a:'Archive',nav_r:'Restore',h_a:'Archive a project',s_a:'Pick a project file. The media it actually uses goes into one archive.',nofile:'No file chosen',choose:'Choose project file',used:'files used by the project',unused:'files not used (left out)',missing:'missing files',size:'media size',verify:'Verify every file after copying',keepmiss:'Keep missing clips in the project, with a report',start:'Start archiving',h_r:'Restore an archive',s_r:'Pick the archive and where to restore. The project is relinked to the media automatically.',noarc:'No archive chosen',choosearc:'Choose archive',dest:'Restore folder',choosedest:'Choose folder',restore:'Start restoring',keepboth:'Keep both',replace:'Replace existing',cancel:'Cancel',eta:'About {m} min on an SSD',conf:'{n} files at the destination differ from the archive. Nothing has been written.',reading:'Reading…',arch:'Copying {i} of {t}: {n}',vf:'Verifying {i} of {t}',rs:'Restoring {i} of {t}',done_a:'Archive complete: {f} files, {m} missing. Verification: clean.',bad_v:'Verification failed on {b} files.',done_r:'Restore complete: {w} written, {s} identical skipped. Open the project at: {p}',nospace:'Not enough free space. About {g} GB needed.',corrupt:'The archive is damaged: {e}',err:'The operation failed: {m}',nomedia:'No used clips in this project.',gone:'missing',here:'found'}};
 let L=localStorage.lang||'ar';const $=i=>document.getElementById(i),f=(s,o={})=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
-const nf=n=>new Intl.NumberFormat(L==='ar'?'ar-EG':'en').format(n);
+const nf=n=>new Intl.NumberFormat('en-US').format(n); // one numeral system in both languages: Latin digits
 const gb=b=>b>=1e9?nf(+(b/1e9).toFixed(1))+' GB':nf(Math.max(1,Math.round(b/1e6)))+' MB';
 function apply(){document.documentElement.dir=L==='ar'?'rtl':'ltr';document.documentElement.lang=L;document.querySelectorAll('[data-k]').forEach(e=>e.textContent=T[L][e.dataset.k]);$('lang').querySelector('span').textContent=L==='ar'?'EN':'ع';if(S.scan)showScan()}
 const S={};
@@ -54,9 +102,9 @@ $('lang').onclick=()=>{L=L==='ar'?'en':'ar';localStorage.lang=L;apply()};
 document.querySelectorAll('.rail .t[data-p]').forEach(t=>t.onclick=()=>{document.querySelectorAll('.rail .t').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('pa').classList.toggle('hide',t.dataset.p!=='a');$('pr').classList.toggle('hide',t.dataset.p!=='r');$('ps').classList.toggle('hide',t.dataset.p!=='s');if(t.dataset.p==='s')loadSet()});
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
 async function pick(kind){return (await post('/api/pick',{kind})).path}
-async function setProject(p){S.project=p;$('pname').textContent=p.split(/[\\/]/).pop();$('ppath').textContent=p;$('info').classList.add('hide');$('prog').classList.add('hide');$('betab').classList.add('hide');$('papp').textContent='';const s=await post('/api/scan',{project:p});if(s.error){$('stats').classList.add('hide');$('go').disabled=true;$('papp').className='msg err';$('papp').textContent=s.error==='UNKNOWN_FORMAT'?T[L].unk:s.error;return}$('papp').className='msg';S.scan=s;showScan()}
+async function setProject(p){S.project=p;$('pname').textContent=p.split(/[\\/]/).pop();$('ppath').textContent=p;$('info').classList.add('hide');$('prog').classList.add('hide');$('betab').classList.add('hide');$('stats').classList.add('hide');$('files').innerHTML='';$('go').disabled=true;$('papp').textContent='';const s=await post('/api/scan',{project:p});if(s.error){$('stats').classList.add('hide');$('go').disabled=true;$('papp').className='msg err';$('papp').textContent=s.error==='UNKNOWN_FORMAT'?T[L].unk:s.error;return}$('papp').className='msg';S.scan=s;showScan()}
 function showScan(){const s=S.scan;$('papp').textContent=s.app;$('betab').classList.remove('hide');const g=T[L]['groups_'+(s.kind==='aepx'?'aep':s.kind)],gl=g&&s.groups?f(g,{n:nf(s.groups)}):'';const rl=T[L]['relink_'+s.relink];let h='<b>'+T[L].found+':</b> '+[gl,nf(s.used)+' '+T[L].used,s.notUsedKnown?nf(s.notUsed)+' '+T[L].unused:T[L].nounused_aepx].filter(Boolean).join(' · ')+'<br>'+rl;const nfl=[];if(s.unsupported.length)nfl.push(f(T[L].seq,{n:nf(s.unsupported.length)}));if(s.unreadable)nfl.push(f(T[L].unread,{n:nf(s.unreadable)}));if(nfl.length)h+='<br><b>'+T[L].notfollowed+':</b> '+nfl.join(' ');h+='<br><b>'+T[L].verified+':</b> '+T[L]['v_'+s.kind]+'<br><b>'+T[L].warn+'</b>';$('info').innerHTML=h;$('info').classList.remove('hide');$('stats').classList.remove('hide');$('n1').textContent=nf(s.used);$('n2').textContent=nf(s.notUsed);$('n3').textContent=nf(s.missing);$('n4').textContent=gb(s.bytes);
-$('files').innerHTML='';[...s.files].sort((a,b)=>b.missing-a.missing).slice(0,200).forEach(x=>{const d=document.createElement('div');d.innerHTML='<span style="direction:ltr"></span><span></span>';d.children[0].textContent=x.name;d.children[1].className='pill'+(x.missing?' r':'');d.children[1].textContent=x.missing?T[L].gone:gb(x.size);$('files').appendChild(d)});
+$('files').innerHTML='';[...s.files].sort((a,b)=>b.missing-a.missing).slice(0,200).forEach(x=>{const d=document.createElement('div');d.innerHTML='<span class="t-body" style="direction:ltr"></span><span></span>';d.children[0].textContent=x.name;d.children[1].className='pill t-caption'+(x.missing?' r':'');d.children[1].textContent=x.missing?T[L].gone:gb(x.size);$('files').appendChild(d)});
 $('eta').textContent=f(T[L].eta,{m:nf(Math.max(1,Math.round(s.estimateSeconds/60)))});$('go').disabled=!s.used}
 const dz=$('drop');const pp=async()=>{const p=await pick('project');if(p)setProject(p)};$('pickp').onclick=pp;dz.onclick=pp;dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');const fl=e.dataTransfer.files[0];if(fl){const p=window.pa&&window.pa.pathOf?window.pa.pathOf(fl):fl.path;if(p)setProject(p)}};
 if(location.hash.startsWith('#project='))setProject(decodeURIComponent(location.hash.slice(9)));

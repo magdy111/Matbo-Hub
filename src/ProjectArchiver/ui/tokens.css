@@ -1,0 +1,39 @@
+/* Project Archiver design tokens.
+   The app consumes this file and nothing else: no size, weight, colour or gap is
+   written anywhere in ui/index.html. This copy mirrors the shared Hub token set
+   (one type scale, one 8px grid, one set of colours, RTL rules). When the Hub
+   file lands it replaces this file verbatim - see scripts/sync-tokens.mjs - and
+   the app picks it up with no other change. */
+
+:root{
+  /* type: four roles, nothing else */
+  --font-family:'Segoe UI Variable','Segoe UI','Noto Sans Arabic','Noto Sans',sans-serif;
+  --type-display-size:40px; --type-display-line:44px; --type-display-weight:700;
+  --type-title-size:15px;   --type-title-line:20px;   --type-title-weight:600;
+  --type-body-size:13px;    --type-body-line:18px;    --type-body-weight:400;
+  --type-caption-size:11px; --type-caption-line:16px; --type-caption-weight:400;
+  --num-feature:"tnum" 1;
+
+  /* weights: only these three */
+  --weight-regular:400; --weight-medium:600; --weight-bold:700;
+
+  /* spacing: 8px grid, plus the single window gutter */
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px;
+  --gutter:24px;
+
+  /* colour */
+  --bg:#202020; --bg-rail:#1c1c1c; --bg-card:#2b2b2b; --bg-inset:#252525; --bg-hover:#2d2d2d;
+  --border:#363636; --border-strong:#484848;
+  --accent:#c8703d; --on-accent:#1a1208;
+  --text:#ffffff; --text-2:#cfcfcf; --text-3:#a8a8a8; --text-rail:#c8c8c8;
+  --ok:#9fe29f; --ok-bg:#2f3f2f; --err:#ff8a7a; --err-bg:#4a2a26; --warn:#ffcf8a; --warn-bg:#4a3a22;
+
+  /* shape and controls */
+  --radius-card:10px; --radius-control:8px; --radius-pill:10px;
+  --card-pad-y:var(--space-4); --card-pad-x:var(--space-4);
+  --btn-h:36px; --btn-pad-x:var(--space-4); --control-h:36px;
+  --rail-w:74px; --bar-h:8px; --marker:16px;
+
+  /* RTL: logical sides only, so one rule serves both directions */
+  --text-start:start; --border-start:inline-start;
+}
