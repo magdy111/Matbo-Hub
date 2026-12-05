@@ -92,12 +92,14 @@ internal static class AppCard
                 VerticalAlignment = VerticalAlignment.Center
             };
 
+            // One primary treatment in the whole Hub: white on the dark shell with dark ink on
+            // it, the same button the app page's hero carries. A tile used to wear the accent
+            // instead, which made two different primary buttons for the same action.
             if (row.HasUpdate || string.IsNullOrEmpty(row.InstalledVersion))
             {
-                if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accent)
-                {
-                    button.Style = accent;
-                }
+                button.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
+                button.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x1B, 0x1B, 0x1B));
+                button.BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
             }
 
             button.Click += (_, _) => open(row);
