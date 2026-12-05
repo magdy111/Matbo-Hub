@@ -219,7 +219,7 @@ const f = (s, o = {}) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ?
 const nf = n => new Intl.NumberFormat('en-US').format(n);
 const gb = b => b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(+(b / 1e6).toFixed(0)) + ' MB' : nf(Math.max(1, Math.round(b / 1e3))) + ' KB';
 const sp = b => b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(Math.round(b / 1e6)) + ' MB' : nf(Math.round(b / 1e3)) + ' KB';
-const dur = s => { if (!s || s < 1) return '—'; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? nf(h) + ' س ' + nf(m) + ' د' : nf(Math.max(1, m)) + ' د'; };
+const dur = s => { if (!s || s < 1) return '—'; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); const hu = L === 'ar' ? 'س' : 'h', mu = L === 'ar' ? 'د' : 'm'; return h ? nf(h) + ' ' + hu + ' ' + nf(m) + ' ' + mu : nf(Math.max(1, m)) + ' ' + mu; };
 const isMini = location.hash === '#mini';
 if (isMini) document.body.classList.add('mini');
 let S = { snap: null, settings: null, expanded: false, alts: {} };
@@ -230,7 +230,7 @@ function apply() {
   document.title = L === 'ar' ? 'نقل' : 'Transfer';
   $('appName').textContent = L === 'ar' ? 'نقل' : 'Transfer';
   document.querySelectorAll('[data-k]').forEach(e => { const v = T[L][e.dataset.k]; if (v) e.textContent = v; });
-  $('bLang').textContent = L === 'ar' ? 'EN' : 'ع';
+  $('bLang').textContent = L === 'ar' ? 'EN' : 'AR';
   renderPasteState();
   render();
   // Keep the engine in the same language as the window, so per-file problem text matches it.

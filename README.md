@@ -78,9 +78,15 @@ Shows the available apps, downloads them and checks each file is intact before i
 
 يجمع مشروع Premiere Pro أو After Effects أو DaVinci Resolve مع الوسائط التي يستخدمها في أرشيف واحد، ويستعيده لاحقًا. نسخة تجريبية. [التحميل](https://github.com/magdy111/MatboHub/releases/tag/project-archiver-v0.2.4)
 
+معاينة مرسومة للواجهة ببيانات تجريبية، وليست لقطة شاشة من ويندوز.
+
 </div>
 
 Packs a Premiere Pro, After Effects or DaVinci Resolve project together with the media it uses into one archive, and restores it later. Beta. [Download](https://github.com/magdy111/MatboHub/releases/tag/project-archiver-v0.2.4)
+
+Rendered preview with sample data, not a screenshot of Windows.
+
+![Project Archiver preview](assets/screenshots/project-archiver-1-scan.png)
 
 ### Transfer
 
@@ -98,7 +104,7 @@ Copies large files with pause and resume, and lists anything that failed to copy
 
 Rendered preview with sample data, not a screenshot of Windows.
 
-<img src="assets/screenshots/transfer-5-en.png" width="420" alt="Transfer preview">
+<img src="assets/screenshots/transfer-1-main.png" width="420" alt="Transfer preview">
 
 ### Video Assets
 

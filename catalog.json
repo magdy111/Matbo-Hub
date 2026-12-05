@@ -73,7 +73,12 @@
       "tag": "project-archiver-v0.2.4",
       "asset": "projectarchiver-win-x64-0.2.4.zip",
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/project-archiver-256.png",
-      "screenshots": [],
+      "screenshots": [
+        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-1-scan.png",
+        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-2-after-effects.png",
+        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-3-resolve.png",
+        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-4-settings.png"
+      ],
       "size": 119072825,
       "sha256": "f7e92cd231e295e1722dbe3a46a1e5d0e910fb8d0ada9b64af8c05233eff672e",
       "prerelease": false,
@@ -120,6 +125,8 @@
       "publicSha256": "",
       "notesAr": "",
       "screenshots": [
+        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-1-main.png",
+        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-2-failures.png",
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-5-en.png",
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-7-settings-en.png"
       ]
