@@ -16,6 +16,9 @@ function start(opts = {}) {
   const token = crypto.randomBytes(24).toString('hex');
   let boundPort = 0;
   const allowedOrigin = o => !o || o === 'http://127.0.0.1:' + boundPort || o === 'http://localhost:' + boundPort;
+  // The app's own page is on this exact address. A page on any other name (one an attacker points at
+  // this machine) is refused outright, so it cannot even read the token out of the page.
+  const allowedHost = h => h === '127.0.0.1:' + boundPort || h === 'localhost:' + boundPort;
   const tokenOk = req => {
     if (req.headers['x-app-token'] === token) return true;
     try { return new URL(req.url, 'http://127.0.0.1').searchParams.get('t') === token; } catch { return false; }
@@ -23,6 +26,7 @@ function start(opts = {}) {
   const srv = http.createServer(async (req, res) => {
     try {
       const u = req.url.split('?')[0];
+      if (!allowedHost(req.headers.host)) return send(res, 403, { error: 'host' });
       if (!allowedOrigin(req.headers.origin)) return send(res, 403, { error: 'origin' });
       if ((u === '/events' || u.startsWith('/api/')) && !tokenOk(req)) return send(res, 403, { error: 'token' });
       if (u === '/' ) {
