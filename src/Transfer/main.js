@@ -11,6 +11,12 @@ process.on('unhandledRejection', e => Log.error('unhandled: ' + (e && e.stack ||
 
 const APP_NAME = 'Transfer';
 const APP_NAME_AR = 'نقل';
+const APP_NAME_EN = 'Transfer';
+const TRAY = {
+  ar: { open: 'فتح ', mini: 'الشكل المصغّر', pause: 'إيقاف مؤقت', resume: 'استئناف', quit: 'خروج', pickFiles: 'اختيار ملفات أو مجلدات', pickDir: 'اختيار مجلد النقل' },
+  en: { open: 'Open ', mini: 'Mini window', pause: 'Pause', resume: 'Resume', quit: 'Quit', pickFiles: 'Choose files or folders', pickDir: 'Choose the destination folder' }
+};
+const lang = () => (Log.settings().lang === 'en' ? 'en' : 'ar');
 const W_DEF = { width: 420, height: 420 }, W_MIN = { width: 380, height: 420 };
 const MINI = { width: 340, height: 96 };
 let win = null, mini = null, tray = null, server = null, engine = null, quitting = false;
@@ -82,15 +88,16 @@ function buildTray() {
   let img = nativeImage.createFromPath(p);
   if (img.isEmpty()) img = nativeImage.createEmpty();
   tray = new Tray(img);
-  tray.setToolTip(APP_NAME_AR);
+  const t = TRAY[lang()];
+  tray.setToolTip(lang() === 'ar' ? APP_NAME_AR : APP_NAME_EN);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'فتح ' + APP_NAME_AR, click: showWindow },
+    { label: t.open + (lang() === 'ar' ? APP_NAME_AR : APP_NAME_EN), click: showWindow },
     { type: 'separator' },
-    { label: 'الشكل المصغّر', click: showMini },
-    { label: 'إيقاف مؤقت', click: () => engine && engine.pause() },
-    { label: 'استئناف', click: () => engine && engine.resume() },
+    { label: t.mini, click: showMini },
+    { label: t.pause, click: () => engine && engine.pause() },
+    { label: t.resume, click: () => engine && engine.resume() },
     { type: 'separator' },
-    { label: 'خروج', click: () => { quitting = true; app.quit(); } }
+    { label: t.quit, click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on('click', () => (win && win.isVisible() ? win.hide() : showWindow()));
 }
@@ -119,7 +126,7 @@ async function handOver(paths) {
 
 async function doPick(kind) {
   const parent = win && !win.isDestroyed() ? win : undefined;
-  const T = { files: 'اختيار ملفات أو مجلدات', dir: 'اختيار مجلد النقل' };
+  const T = { files: TRAY[lang()].pickFiles, dir: TRAY[lang()].pickDir };
   if (kind === 'dir') {
     const r = await dialog.showOpenDialog(parent, { title: T.dir, properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
@@ -138,6 +145,7 @@ else {
     const s = await start({
       pick: doPick,
       get pasteHook() { return pasteHook; },
+      onSettings: () => { if (tray) buildTray(); },
       reveal: p => { try { shell.showItemInFolder(p); } catch {} },
       menu: async on => { const r = on ? await shellmenu.register(APP_NAME_AR) : await shellmenu.unregister(); const cur = Log.settings(); Log.setSettings({ contextMenu: on && r.ok }); Log.info('context menu ' + (on ? 'registered' : 'removed') + (r.ok ? '' : ' (failed)')); return r; }
     });

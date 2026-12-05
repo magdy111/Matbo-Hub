@@ -21,7 +21,7 @@ const CAUSES = {
   },
   space: {
     transient: false, action: 'skip',
-    ar: { cause: 'المساحة لا تكفي', what: 'سأتخطى الملفات التي لا تكفي لها المساحة وأكمل الباقي، وما نُقل يبقى كما هو.', approve: 'موافق، تخطَّ واكمل' },
+    ar: { cause: 'المساحة لا تكفي', what: 'سأتخطى الملفات التي لا تكفي لها المساحة وأكمل الباقي، وما نُقل يبقى كما هو.', approve: 'موافق، تخطَّ وأكمل' },
     en: { cause: 'Not enough space', what: 'I will skip the files that no longer fit and finish the rest; what was copied stays.', approve: 'Skip and carry on' }
   },
   'name-length': {

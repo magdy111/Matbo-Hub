@@ -161,12 +161,12 @@ const T = {
  ar: {
   dropTitle:'أفلت الملفات أو المجلدات هنا', dropSub:'أو انقر للاختيار. سأنقلها بالترتيب وأتحقق من كل ملف.',
   to:'إلى:', change:'تغيير', add:'إضافة',
-  pause:'إيقاف مؤقت', resume:'استئناف', start:'ابدأ النقل', chooseDest:'اختر مكان النقل', cancel:'إلغاء', retryFailed:'أعد المحاولة للفاشلة', clear:'مهمة جديدة',
+  pause:'إيقاف مؤقت', resume:'استئناف', start:'ابدأ النقل', chooseDest:'اختر مكان النقل', cancel:'إلغاء', retryFailed:'أعد محاولة الملفات الفاشلة', clear:'مهمة جديدة',
   probHead:'بحاجة إلى قرارك', whatWillDo:'ما سيفعله', approve:'موافق', other:'اختيار آخر',
   altRetry:'أعد المحاولة', altSkip:'تخطَّ هذا الملف', altKeepBoth:'احفظ النسختين', altReplace:'استبدل الموجود', altShorten:'قصّر الاسم',
   files:'الملفات', showList:'عرض القائمة', hideList:'إخفاء القائمة',
   settings:'الإعدادات', done:'اكتمل النقل', paused:'متوقف مؤقتًا', waiting:'بانتظار قرارك', running:'جارٍ النقل', cancelled:'أُلغي',
-  speed:'{s}/ث', eta:'باقي {t}', of:'{d} من {t}', fileOf:'{i} من {n} ملفًا',
+  speed:'{s}/ث', eta:'متبقٍ {t}', of:'{d} من {t}', fileOf:'{i} من {n} ملفًا',
   setTitle:'الإعدادات', setLog:'تسجيل ما يجري في التطبيق في ملف على جهازك',
   setRep:'إرسال تقرير تلقائي عند العطل، وتقرير قصير عند النجاح',
   setRepHint:'يُرسل نوع العطل والمرحلة والأعداد فقط. لا تُرسل أسماء ملفاتك ولا مساراتها ولا محتواها.',
@@ -174,11 +174,11 @@ const T = {
   setParallel:'عدد الملفات المنقولة في وقت واحد', setParallelHint:'ملف واحد أهدأ للقرص، وأكثر من واحد أسرع في الملفات الصغيرة.',
   setMenu:'إضافة «نقل» إلى قائمة الزر الأيمن للملفات والمجلدات',
   setMenuHint:'يفتح التطبيق بالملفات المحددة ويبدأ. لا يستبدل النسخ واللصق في المستكشف.',
-  setPaste:'خلي Ctrl+V بتاعنا داخل المستكشف',
-  setPasteHint:'لما تدوس Ctrl+V وانت واقف في فولدر، التطبيق ينقل الملفات اللي في الكليبورد بمحركه بدل نسخ ويندوز: يتوقف ويكمل، ويتحقق من كل ملف. لو أي خطوة فشلت، ويندوز يلصق عادي. النوافذ اللي شغالة كمسؤول لا يمكن التدخل فيها، وهتلصق عادي.',
-  pasteOn:'يعمل الآن داخل المستكشف', pasteOff:'مقفول: Ctrl+V يرجع لنسخ ويندوز',
-  pasteUnavailable:'غير متاح على هذا الجهاز، و Ctrl+V يعمل عادي',
-  pasteStopped:'Ctrl+V رجع لنسخ ويندوز بعد ثلاث محاولات فاشلة. تقدر تشغله تاني من الإعدادات.',
+  setPaste:'اجعل Ctrl+V يعمل بمحرك التطبيق داخل المستكشف',
+  setPasteHint:'عند الضغط على Ctrl+V داخل مجلد في المستكشف، ينقل التطبيق الملفات الموجودة في الحافظة بمحركه بدل نسخ ويندوز: يتوقف ويستأنف ويتحقق من كل ملف. وإذا تعذر أي جزء من السلسلة، يلصق ويندوز بالطريقة المعتادة. لا يمكن اعتراض النوافذ التي تعمل بصلاحيات المسؤول، وستُلصق بالطريقة المعتادة.',
+  pasteOn:'يعمل الآن داخل المستكشف', pasteOff:'متوقف: يعود Ctrl+V إلى نسخ ويندوز',
+  pasteUnavailable:'غير متاح على هذا الجهاز، ويعمل Ctrl+V بالطريقة المعتادة',
+  pasteStopped:'عاد Ctrl+V إلى نسخ ويندوز بعد ثلاث محاولات فاشلة. يمكن تشغيله مرة أخرى من الإعدادات.',
   destNeeded:'اختر مكان النقل أولًا', freeSpace:'المساحة الفارغة: {s}', picked:'تم اختيار {n} عنصرًا',
   noJob:'لا توجد مهمة', errPick:'تعذّر الاختيار'
  },
@@ -208,6 +208,12 @@ const T = {
  }
 };
 let L = localStorage.trLang || 'ar';
+let pasteState = 'on';
+function renderPasteState() {
+  const ps = document.getElementById('pasteState');
+  if (!ps) return;
+  ps.textContent = pasteState === 'on' ? T[L].pasteOn : (pasteState === 'unavailable' ? T[L].pasteUnavailable : T[L].pasteOff);
+}
 const $ = i => document.getElementById(i);
 const f = (s, o = {}) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ? o[k] : ''));
 const nf = n => new Intl.NumberFormat('en-US').format(n);
@@ -225,9 +231,10 @@ function apply() {
   $('appName').textContent = L === 'ar' ? 'نقل' : 'Transfer';
   document.querySelectorAll('[data-k]').forEach(e => { const v = T[L][e.dataset.k]; if (v) e.textContent = v; });
   $('bLang').textContent = L === 'ar' ? 'EN' : 'ع';
+  renderPasteState();
   render();
 }
-$('bLang').onclick = () => { L = L === 'ar' ? 'en' : 'ar'; localStorage.trLang = L; apply(); };
+$('bLang').onclick = () => { L = L === 'ar' ? 'en' : 'ar'; localStorage.trLang = L; apply(); post('/api/settings', { set: { lang: L } }); };
 const post = (u, b) => fetch(u, { method: 'POST', body: JSON.stringify(b || {}) }).then(r => r.json());
 
 if (!isMini) {
@@ -358,8 +365,8 @@ async function openSheet(on) {
   S.settings = s;
   $('cLog').checked = !!s.log; $('cRep').checked = !!s.autoReport; $('cVerify').checked = !!s.verify;
   $('cPaste').checked = s.pasteHook !== false;
-  const ps = $('pasteState');
-  if (ps) ps.textContent = s.pasteState === 'on' ? T[L].pasteOn : (s.pasteState === 'unavailable' ? T[L].pasteUnavailable : T[L].pasteOff);
+  pasteState = s.pasteState || (s.pasteHook === false ? 'off' : 'on');
+  renderPasteState();
   $('cMenu').checked = !!s.contextMenu; $('rPar').value = s.parallel || 2; $('parVal').textContent = nf(s.parallel || 2);
   $('logPath').textContent = s.logFile || '';
 }
@@ -370,8 +377,8 @@ $('rPar') && ($('rPar').oninput = () => { $('parVal').textContent = nf(+$('rPar'
 $('rPar') && ($('rPar').onchange = () => post('/api/settings', { set: { parallel: +$('rPar').value } }));
 $('cPaste') && ($('cPaste').onchange = async () => {
   const r = await post('/api/settings', { set: { pasteHook: $('cPaste').checked } });
-  const ps = $('pasteState');
-  if (ps) ps.textContent = r && r.pasteState === 'on' ? T[L].pasteOn : (r && r.pasteState === 'unavailable' ? T[L].pasteUnavailable : T[L].pasteOff);
+  pasteState = (r && r.pasteState) || ($('cPaste').checked ? 'on' : 'off');
+  renderPasteState();
 });
 $('cMenu') && ($('cMenu').onchange = async () => { const r = await post('/api/menu', { on: $('cMenu').checked }); if (!r.ok) { $('cMenu').checked = false; } });
 

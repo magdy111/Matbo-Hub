@@ -57,6 +57,7 @@ function start(opts = {}) {
         const s = b.set ? Log.setSettings(b.set) : Log.settings();
         engine.parallel = s.parallel; engine.verify = s.verify;
         if (b.set && 'pasteHook' in b.set && opts.pasteHook) opts.pasteHook.setEnabled(!!b.set.pasteHook);
+        if (b.set && 'lang' in b.set && opts.onSettings) { try { opts.onSettings(); } catch {} }
         const hookState = opts.pasteHook ? opts.pasteHook.status() : { installed: false };
         const pasteState = !s.pasteHook ? 'off' : (hookState.installed ? 'on' : 'unavailable');
         return send(res, 200, Object.assign(s, { pasteState, logFile: path.join(Log.dataDir(), 'logs', 'transfer.log'), dataDir: Log.dataDir() }));

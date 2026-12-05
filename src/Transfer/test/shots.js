@@ -107,6 +107,9 @@ const OUT = process.env.SHOTS_OUT || '/downloads/app/shots';
   await pg.click('#bLang');
   await sleep(300);
   await pg.screenshot({ path: path.join(OUT, 'transfer-5-en.png') });
+  await pg.click('#bSettings'); await sleep(250);
+  await pg.screenshot({ path: path.join(OUT, 'transfer-7-settings-en.png') });
+  await pg.click('#bSetClose'); await sleep(150);
   console.log('5 en ok');
 
   // 6. mini
