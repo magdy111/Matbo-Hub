@@ -16,7 +16,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.33</Version>
+    <Version>0.1.34</Version>
     <Product>MatboHub</Product>
     <Company>MatboHub</Company>
     <FileDescription>MatboHub</FileDescription>
@@ -54,6 +54,12 @@
     <!-- The Premiere panel. Written to %APPDATA%\Adobe\UXP\Plugins\External at every
          start, so these files have to travel with the exe in both build and publish. -->
     <Content Include="Panel\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <!-- The Resolve panel. Written to ProgramData\Blackmagic Design\DaVinci Resolve\
+         Support\Workflow Integration Plugins at every start. -->
+    <Content Include="Panel.Resolve\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>

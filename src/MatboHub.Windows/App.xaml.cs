@@ -121,6 +121,11 @@ public partial class App : Application
             // UXP cache dropped it. Nobody is asked anything, and a failure is only a log line.
             _ = Task.Run(() => PanelInstall.Ensure());
 
+            // The Resolve panel: the same pass against Resolve's own plugin folder. That folder
+            // is shared by every user on the machine, so a machine where it is not writable is
+            // left alone and says so instead of asking for a permission the user did not.
+            _ = Task.Run(() => ResolvePanelInstall.Ensure());
+
             // A report kept because the machine was offline goes now, once, in the background.
             _ = Task.Run(() => AutoReport.FlushAsync());
 
@@ -326,6 +331,20 @@ public partial class App : Application
                 args[launchIndex + 4],
                 args[launchIndex + 5]);
 
+            Environment.Exit(code);
+            return true;
+        }
+
+        // The elevated copy of the Resolve panel install, started by the button in the app after
+        // Windows' one permission prompt. It does its pass, opens the panel's data folder so the
+        // Hub can keep the library current, writes what it did for the window that asked, and
+        // exits: nothing of this process stays behind.
+        var panelIndex = Array.FindIndex(args, a => a.Equals("--panel-resolve-install", StringComparison.OrdinalIgnoreCase));
+        if (panelIndex >= 0)
+        {
+            var stateIndex = Array.FindIndex(args, a => a.Equals("--state", StringComparison.OrdinalIgnoreCase));
+            var stateDir = stateIndex >= 0 && args.Length > stateIndex + 1 ? args[stateIndex + 1] : "";
+            var code = ResolvePanelInstall.RunElevated(stateDir);
             Environment.Exit(code);
             return true;
         }

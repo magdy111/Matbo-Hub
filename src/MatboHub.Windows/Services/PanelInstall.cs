@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 
 namespace MatboHub.Services;
@@ -27,6 +28,7 @@ public static class PanelInstall
 {
     public const string PanelId = "com.matbo.videoassets.premiere";
     public const string PanelVersion = "0.1.0";
+    public const string HostName = "Adobe Premiere Pro";
 
     private static readonly object Gate = new();
     private static string _state = "";
@@ -119,6 +121,18 @@ public static class PanelInstall
                 Log.Error("Panel: the install pass failed", ex);
             }
         }
+    }
+
+    /// <summary>True once the panel folder is on disk with its manifest.</summary>
+    public static bool Installed => File.Exists(Path.Combine(PanelFolder, "manifest.json"));
+
+    /// <summary>
+    /// The button in the app. Premiere's plugin folder lives in this user's own profile, so the
+    /// pass runs without a permission prompt and there is nothing to elevate.
+    /// </summary>
+    public static async Task<string> InstallAsync()
+    {
+        return await Task.Run(() => { Ensure(); return State; });
     }
 
     /// <summary>
@@ -570,17 +584,23 @@ public static class PanelInstall
     /// the images the panel can insert, plus a copy of every thumbnail next to them. The panel
     /// reads this folder through the UXP plugin API, so nothing outside it has to be reachable.
     /// </summary>
-    private static bool WriteLibrary()
+    private static bool WriteLibrary() => WriteLibrary(DataFolder);
+
+    /// <summary>
+    /// The same library, written into any panel's data folder. The Resolve panel lives
+    /// outside UXP, so it gets its own copy instead of reaching into Premiere's.
+    /// </summary>
+    internal static bool WriteLibrary(string dataFolder)
     {
         var state = LoadPanelState();
         var actions = ReadPanelActions(state);
         ApplyActions(state, actions);
         SavePanelState(state);
 
-        var library = BuildLibrary(state);
-        Directory.CreateDirectory(DataFolder);
+        var library = BuildLibrary(state, dataFolder);
+        Directory.CreateDirectory(dataFolder);
 
-        var target = Path.Combine(DataFolder, "library.json");
+        var target = Path.Combine(dataFolder, "library.json");
         var text = library.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
         if (File.Exists(target) && File.ReadAllText(target) == text) return false;
 
@@ -588,7 +608,7 @@ public static class PanelInstall
         return true;
     }
 
-    private static JsonObject BuildLibrary(PanelState state)
+    private static JsonObject BuildLibrary(PanelState state, string dataFolder)
     {
         var library = new JsonObject
         {
@@ -699,7 +719,7 @@ public static class PanelInstall
 
                     var bytes = entry["Bytes"]?.GetValue<long>() ?? entry["bytes"]?.GetValue<long>() ?? 0;
                     var full = Path.Combine(folder, relative.Replace('/', '\\'));
-                    var thumb = CopyThumb(full, relative, bytes, wanted);
+                    var thumb = CopyThumb(full, relative, bytes, wanted, dataFolder);
 
                     images.Add(new JsonObject
                     {
@@ -728,7 +748,7 @@ public static class PanelInstall
             }
 
             library["scenes"] = sceneArray;
-            PruneThumbs(wanted);
+            PruneThumbs(wanted, dataFolder);
         }
         catch (Exception ex)
         {
@@ -742,7 +762,7 @@ public static class PanelInstall
     /// Copy the thumbnail Video Assets already rendered for this file, using the same cache key
     /// its ThumbService uses, so the panel shows the picture the app shows.
     /// </summary>
-    private static string CopyThumb(string fullPath, string relative, long bytes, HashSet<string> wanted)
+    private static string CopyThumb(string fullPath, string relative, long bytes, HashSet<string> wanted, string dataFolder)
     {
         try
         {
@@ -756,7 +776,7 @@ public static class PanelInstall
             var source = Path.Combine(LocalData, "thumbs", name);
             if (!File.Exists(source)) return "";
 
-            var folder = Path.Combine(DataFolder, "thumbs");
+            var folder = Path.Combine(dataFolder, "thumbs");
             Directory.CreateDirectory(folder);
             var target = Path.Combine(folder, name);
             if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(source).Length)
@@ -775,11 +795,11 @@ public static class PanelInstall
     }
 
     /// <summary>Drop thumbnails nothing points at any more, so the panel folder does not grow.</summary>
-    private static void PruneThumbs(HashSet<string> wanted)
+    private static void PruneThumbs(HashSet<string> wanted, string dataFolder)
     {
         try
         {
-            var folder = Path.Combine(DataFolder, "thumbs");
+            var folder = Path.Combine(dataFolder, "thumbs");
             if (!Directory.Exists(folder)) return;
             foreach (var file in Directory.GetFiles(folder, "*.jpg"))
             {

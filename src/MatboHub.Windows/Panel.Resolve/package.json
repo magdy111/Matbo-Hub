@@ -1,0 +1,7 @@
+{
+  "name": "matbo-videoassets-resolve",
+  "version": "0.1.0",
+  "private": true,
+  "main": "package.js",
+  "description": "Video Assets panel for DaVinci Resolve Studio"
+}

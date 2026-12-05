@@ -9,6 +9,7 @@ using MatboHub.Models;
 using MatboHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -116,7 +117,133 @@ public sealed partial class AppDetailPage : Page
             ? Visibility.Visible
             : Visibility.Collapsed;
         RollbackButton.IsEnabled = InstallService.CanRollback(_id) && !_busy;
+
+        FillPanels();
     }
+
+
+    /// <summary>
+    /// The panel installs for this app: one row for each editor that is on this machine, each
+    /// with the button that puts the panel inside it. Pressing the button is the whole consent.
+    /// The Windows prompt appears only where the plugin folder is machine-wide (Resolve), and
+    /// everything after it is automatic.
+    /// </summary>
+    private void FillPanels()
+    {
+        PanelsList.Children.Clear();
+
+        if (!string.Equals(_id, "video-assets", StringComparison.OrdinalIgnoreCase))
+        {
+            PanelsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (PanelInstall.PremiereInstalled(out var premiereVersion))
+        {
+            PanelsList.Children.Add(PanelRow("premiere", PanelInstall.HostName, premiereVersion,
+                PanelInstall.Installed, PanelInstall.State));
+        }
+
+        if (ResolvePanelInstall.ResolveInstalled(out var resolveVersion))
+        {
+            PanelsList.Children.Add(PanelRow("resolve", ResolvePanelInstall.HostName, resolveVersion,
+                ResolvePanelInstall.Installed, ResolvePanelInstall.State));
+        }
+
+        PanelsPanel.Visibility = PanelsList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private FrameworkElement PanelRow(string host, string title, string version, bool installed, string state)
+    {
+        var words = new StackPanel { Spacing = 2 };
+        words.Children.Add(new TextBlock
+        {
+            Text = version.Length > 0 ? title + " " + version : title,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"]
+        });
+
+        var status = new TextBlock
+        {
+            Text = PanelStateText(installed, state),
+            Opacity = 0.7,
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"]
+        };
+        words.Children.Add(status);
+
+        var button = new Button
+        {
+            Content = installed ? Localization.T("panel.reinstall") : Localization.T("panel.install"),
+            MinWidth = 150,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        button.Click += async (sender, args) =>
+        {
+            button.IsEnabled = false;
+            status.Text = Localization.T("panel.installing");
+
+            var isPremiere = string.Equals(host, "premiere", StringComparison.OrdinalIgnoreCase);
+            var result = isPremiere
+                ? await PanelInstall.InstallAsync()
+                : await ResolvePanelInstall.InstallAsync();
+
+            Log.Info($"Panel button: {host} finished with '{result}'");
+
+            if (result is "installed" or "repaired")
+            {
+                SetStatus(InfoBarSeverity.Success, Localization.T("panel.done"),
+                    Localization.T(isPremiere ? "panel.nextsteps.premiere" : "panel.nextsteps.resolve"));
+            }
+            else if (result == "cancelled")
+            {
+                SetStatus(InfoBarSeverity.Informational, Localization.T("panel.cancelled"),
+                    Localization.T("panel.cancelled.body"));
+            }
+            else
+            {
+                SetStatus(InfoBarSeverity.Warning, Localization.T("panel.failed"),
+                    Localization.T("panel.failed.body"));
+            }
+
+            FillPanels();
+        };
+
+        var grid = new Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(words);
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(button);
+
+        return new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(14, 12, 14, 12),
+            Background = BrushFrom("CardBackgroundFillColorDefaultBrush"),
+            BorderBrush = BrushFrom("CardStrokeColorDefaultBrush"),
+            Child = grid
+        };
+    }
+
+    /// <summary>The one line under each editor's name: what the last pass found.</summary>
+    private static string PanelStateText(bool installed, string state) => state switch
+    {
+        "installed" or "repaired" => Localization.T("panel.installed"),
+        "needs-admin" => Localization.T("panel.needsadmin"),
+        "needs-bridge" => Localization.T("panel.needsbridge"),
+        "no-files" => Localization.T("panel.nofiles"),
+        "failed" => Localization.T("panel.failed"),
+        "cancelled" => Localization.T("panel.cancelled"),
+        "not-installed" => Localization.T("panel.nohost"),
+        _ => installed ? Localization.T("panel.installed") : Localization.T("panel.ready")
+    };
+
+    private static Brush BrushFrom(string key) =>
+        Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush
+            ? brush
+            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
     private async Task CheckAsync()
     {

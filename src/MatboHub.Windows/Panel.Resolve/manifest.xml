@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Read by DaVinci Resolve at startup to list the plugin under Workspace > Workflow Integrations.
+  The Id here must match the id passed to WorkflowIntegration.Initialize() in main.js.
+  NOTE: this file is the one piece of the plugin I could not check against Blackmagic's own
+  sample. If the plugin does not appear in the menu, compare the tag names with
+  Examples/SamplePlugin/manifest.xml in Resolve's Workflow Integrations developer folder.
+-->
+<BlackmagicDesign>
+  <Plugin>
+    <Id>com.matbo.videoassets</Id>
+    <Name>Video Assets</Name>
+    <Version>0.1.0</Version>
+    <Description>Video Assets scene browser</Description>
+    <FilePath>package.js</FilePath>
+  </Plugin>
+</BlackmagicDesign>

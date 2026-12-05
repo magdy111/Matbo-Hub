@@ -85,6 +85,15 @@
                                    Style="{StaticResource TextCaptionStyle}" TextWrapping="Wrap" />
                     </Border>
 
+                    <StackPanel x:Name="PanelsPanel" Spacing="8" Visibility="Collapsed">
+                        <TextBlock Tag="loc:detail.panels" Text="Panels in your editor"
+                                   Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Tag="loc:detail.panels.hint" TextWrapping="Wrap" Opacity="0.7"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Text="Installs the panel into the editor that is already on this machine." />
+                        <StackPanel x:Name="PanelsList" Spacing="8" />
+                    </StackPanel>
+
                     <TextBlock x:Name="ErrorText" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                Style="{StaticResource TextCaptionStyle}" />
