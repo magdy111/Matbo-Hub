@@ -81,7 +81,14 @@ public static class CaptureMode
                     .Where(part => !part.Contains("dotnet", StringComparison.OrdinalIgnoreCase)));
 
                 Environment.SetEnvironmentVariable("PATH", stripped);
-                failed += await ShotAsync(window, folder, "09-builder-no-sdk", () => window.CaptureNavigate("builder"));
+                // Away and back: the page reads the toolchain when it loads, and navigating to
+                // the page it is already on is a no-op, so the second visit is the one that
+                // really takes the no-SDK branch.
+                failed += await ShotAsync(window, folder, "09-builder-no-sdk", () =>
+                {
+                    window.CaptureNavigate("updates");
+                    window.CaptureNavigate("builder");
+                });
             }
             finally
             {
