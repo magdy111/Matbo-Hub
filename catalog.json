@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T05:47:20.8725078Z",
+  "generated": "2026-12-05T05:52:20.8221975Z",
   "apps": [
     {
       "id": "video-assets",
@@ -15,15 +15,15 @@
     },
     {
       "id": "appshub",
-      "version": "0.1.24",
-      "tag": "v0.1.24",
-      "asset": "appshub-win-x64-0.1.24.zip",
-      "size": 12143899,
-      "sha256": "6e526d68171729f43ec36661f098e5e52f0de369d1dc7d69c6d6e03c80b4aabd",
+      "version": "0.1.25",
+      "tag": "v0.1.25",
+      "asset": "appshub-win-x64-0.1.25.zip",
+      "size": 12147323,
+      "sha256": "708ca8ecddba59515a114596125b983c255aac88dc852158273d96bf4e6199f0",
       "prerelease": false,
-      "published": "2026-12-05T05:47:20.8517952Z",
-      "notes": "# 0.1.24\r\n\r\n\n- **Every word follows the language you pick now.** The Builder, the helper lines in Settings, the update messages, and the notices kept for the next launch were English in both languages; they switch in place now, with no restart.\r\n- **Release notes arrive in both languages** and the app shows the one that matches the interface.\r\n- **The language you pick is written to the settings file** and read back on the next launch.",
-      "notesAr": "- **كل كلمة تتبع اللغة المختارة الآن.** صفحات Builder، وسطور المساعد في الإعدادات، ورسائل التحديث، والملاحظات المحفوظة للفتحة التالية كانت بالإنجليزية في اللغتين، وصارت تتبدّل في مكانها دون إعادة تشغيل.\r\n- **ملاحظات الإصدار تصل بالعربية والإنجليزية**، ويعرض التطبيق ما يوافق الواجهة.\r\n- **اللغة المختارة تُحفظ في ملف الإعدادات** وتُقرأ عند الفتح التالي."
+      "published": "2026-12-05T05:52:20.8052314Z",
+      "notes": "# 0.1.25\r\n\r\n\n- **Screenshots on the app's own page.** They come from the release itself, so a new one can be added without building the Hub again. An app with none yet shows one quiet line instead of an empty row.\r\n- **Real icons.** An installed app shows its own icon, read from the Start menu entry the Hub keeps for it, so it matches what Windows shows. An app that is not installed yet shows the icon published with its release, and the drawn placeholder is used only when there is neither.",
+      "notesAr": "- **لقطات الشاشة في صفحة كل تطبيق.** تصل مع الإصدار نفسه، فيمكن إضافة لقطة جديدة دون بناء Hub من جديد. والتطبيق الذي لا لقطات له بعد يعرض سطرًا هادئًا واحدًا بدل صف فارغ.\r\n- **أيقونات حقيقية.** التطبيق المثبّت يعرض أيقونته من مدخله في قائمة ابدأ، فتطابق ما يعرضه Windows. والتطبيق غير المثبّت يعرض الأيقونة المنشورة مع إصداره، ولا يُستخدم الشكل المرسوم إلا عند غياب الاثنين."
     }
   ]
 }
