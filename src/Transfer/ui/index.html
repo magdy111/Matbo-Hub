@@ -95,7 +95,7 @@ html[data-font="cairo"]{--ff:"CairoArabic","Segoe UI",system-ui,sans-serif}
 </div>
 <header class="bar">
   <div class="brand"><span class="logo"></span><span id="appName">نقل</span></div>
-  <div class="winbtns"><button id="bMini" title="الشكل المصغّر">⤢</button><button id="bMin">—</button><button class="x" id="bClose">×</button></div>
+  <div class="winbtns"><button id="bMini" data-t="mini">⤢</button><button id="bMin">—</button><button class="x" id="bClose">×</button></div>
 </header>
 <main>
   <div class="empty" id="empty"><b data-k="dropTitle"></b><span data-k="dropSub"></span></div>
@@ -159,6 +159,7 @@ html[data-font="cairo"]{--ff:"CairoArabic","Segoe UI",system-ui,sans-serif}
 <script>
 const T = {
  ar: {
+  mini:'الشكل المصغّر',
   dropTitle:'أفلت الملفات أو المجلدات هنا', dropSub:'أو انقر للاختيار. سأنقلها بالترتيب وأتحقق من كل ملف.',
   to:'إلى:', change:'تغيير', add:'إضافة',
   pause:'إيقاف مؤقت', resume:'استئناف', start:'ابدأ النقل', chooseDest:'اختر مكان النقل', cancel:'إلغاء', retryFailed:'أعد محاولة الملفات الفاشلة', clear:'مهمة جديدة',
@@ -184,6 +185,7 @@ const T = {
   noJob:'لا توجد مهمة', errPick:'تعذّر الاختيار', waitDrive:'بانتظار عودة القرص'
  },
  en: {
+  mini:'Mini window',
   dropTitle:'Drop files or folders here', dropSub:'Or click to choose. They are copied in order and every file is verified.',
   to:'To:', change:'Change', add:'Add',
   pause:'Pause', resume:'Resume', start:'Start', chooseDest:'Choose destination', cancel:'Cancel', retryFailed:'Retry failed', clear:'New job',
@@ -236,6 +238,7 @@ function apply() {
   document.title = L === 'ar' ? 'نقل' : 'Transfer';
   $('appName').textContent = L === 'ar' ? 'نقل' : 'Transfer';
   document.querySelectorAll('[data-k]').forEach(e => { const v = T[L][e.dataset.k]; if (v) e.textContent = v; });
+  document.querySelectorAll('[data-t]').forEach(e => { const v = T[L][e.dataset.t]; if (v) e.title = v; });
   $('bLang').textContent = L === 'ar' ? 'EN' : 'AR';
   renderPasteState();
   render();

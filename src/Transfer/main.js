@@ -5,6 +5,7 @@ const Log = require('./src/applog');
 const { start } = require('./src/server');
 const shellmenu = require('./src/shellmenu');
 const { createPasteHook } = require('./src/pastehook');
+const { appName } = require('./src/wintext');
 
 process.on('uncaughtException', e => Log.error('uncaught: ' + (e && e.stack || e)));
 process.on('unhandledRejection', e => Log.error('unhandled: ' + (e && e.stack || e)));
@@ -41,7 +42,7 @@ function createWindow(port) {
   win = new BrowserWindow({
     ...b, minWidth: W_MIN.width, minHeight: W_MIN.height,
     frame: false, backgroundColor: '#202020', show: false, maximizable: false, fullscreenable: false,
-    title: APP_NAME_AR, icon: path.join(__dirname, 'assets', 'app.png'),
+    title: appName(Log.settings()), icon: path.join(__dirname, 'assets', 'app.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false }
   });
   win.loadURL('http://127.0.0.1:' + port + '/');
@@ -60,7 +61,7 @@ function createMini() {
   mini = new BrowserWindow({
     width: MINI.width, height: MINI.height, x: wa.x + wa.width - MINI.width - 24, y: wa.y + wa.height - MINI.height - 12,
     frame: false, resizable: false, alwaysOnTop: true, skipTaskbar: true, show: false,
-    backgroundColor: '#202020', title: APP_NAME_AR,
+    backgroundColor: '#202020', title: appName(Log.settings()),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
   mini.loadURL(server.url + '#mini');
@@ -145,9 +146,14 @@ else {
     const s = await start({
       pick: doPick,
       get pasteHook() { return pasteHook; },
-      onSettings: () => { if (tray) buildTray(); },
+      onSettings: () => {
+        if (tray) buildTray();
+        const n = appName(Log.settings());
+        if (win && !win.isDestroyed()) win.setTitle(n);
+        if (mini && !mini.isDestroyed()) mini.setTitle(n);
+      },
       reveal: p => { try { shell.showItemInFolder(p); } catch {} },
-      menu: async on => { const r = on ? await shellmenu.register(APP_NAME_AR) : await shellmenu.unregister(); const cur = Log.settings(); Log.setSettings({ contextMenu: on && r.ok }); Log.info('context menu ' + (on ? 'registered' : 'removed') + (r.ok ? '' : ' (failed)')); return r; }
+      menu: async on => { const r = on ? await shellmenu.register(appName(Log.settings())) : await shellmenu.unregister(); const cur = Log.settings(); Log.setSettings({ contextMenu: on && r.ok }); Log.info('context menu ' + (on ? 'registered' : 'removed') + (r.ok ? '' : ' (failed)')); return r; }
     });
     server = { port: s.port, url: 'http://127.0.0.1:' + s.port + '/', srv: s.srv };
     engine = s.engine;
