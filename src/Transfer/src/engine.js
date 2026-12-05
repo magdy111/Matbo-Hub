@@ -43,6 +43,9 @@ class Transfer {
     this.state = s && s.job ? s : { job: null };
     const j = this.state.job;
     if (!j) return;
+    j.parts = Array.isArray(j.parts) ? j.parts : [];
+    j.problems = Array.isArray(j.problems) ? j.problems : [];
+    for (const p of j.problems) if (!Array.isArray(p.files)) p.files = p.fileId ? [p.fileId] : [];
     // A job that was running when the app closed, or when the power went, comes back paused.
     if (j.state === 'running') j.state = 'paused';
     for (const f of j.files) {
@@ -92,20 +95,43 @@ class Transfer {
       for (const f of await Transfer.expand(p)) files.push({ id: uid(), src: f.src, rel: f.rel, size: f.size, done: 0, state: 'pending', tries: 0, cause: null });
     }
     if (!files.length) return null;
-    const job = { id: uid(), createdAt: nowIso(), dest: dest || '', state: dest ? 'ready' : 'needs-dest', files, problems: [], startedAt: null, finishedAt: null };
-    // Two files with the same relative name inside one job: keep both from the start.
-    const seen = new Map();
-    for (const f of job.files) {
-      const k = f.rel.toLowerCase();
-      if (seen.has(k)) f.rel = Transfer.bothName(f.rel, seen.get(k) + 1), seen.set(k, seen.get(k) + 1);
-      else seen.set(k, 1);
+    // A job that is still alive takes the new files. Replacing it here would stop the
+    // files that are already moving, so adding is an append for as long as it runs.
+    const cur = this.state.job;
+    if (cur && (cur.state === 'running' || cur.state === 'paused' || cur.state === 'waiting')) {
+      Transfer.merge(cur, files);
+      if (dest && !cur.dest) { cur.dest = dest; if (cur.state === 'needs-dest') cur.state = 'ready'; }
+      else if (dest && cur.dest && path.resolve(dest) !== path.resolve(cur.dest)) this.log.warn("add: kept the running job's destination");
+      this.finished = false;
+      this.save(true);
+      this.log.info(`files added to the running job: ${files.length}, now ${cur.files.length}`);
+      this.push(true);
+      if (cur.state === 'running') this.pump();
+      return cur.id;
     }
+    const job = { id: uid(), createdAt: nowIso(), dest: dest || '', state: dest ? 'ready' : 'needs-dest', files: [], problems: [], parts: [], startedAt: null, finishedAt: null };
+    Transfer.merge(job, files);
     this.state = { job };
     this.finished = false;
     this.save(true);
-    this.log.info(`job created: ${files.length} files`);
+    this.log.info(`job created: ${job.files.length} files`);
     this.push();
     return job.id;
+  }
+
+  // Files join the job, and every relative name inside it stays unique, including the
+  // names of files that are already queued.
+  static merge(job, files) {
+    job.parts = Array.isArray(job.parts) ? job.parts : [];
+    job.problems = Array.isArray(job.problems) ? job.problems : [];
+    const seen = new Map();
+    for (const f of job.files) { const k = f.rel.toLowerCase(); seen.set(k, (seen.get(k) || 0) + 1); }
+    for (const f of files) {
+      const k = f.rel.toLowerCase();
+      if (seen.has(k)) { const n = seen.get(k) + 1; f.rel = Transfer.bothName(f.rel, n); seen.set(k, n); }
+      else seen.set(k, 1);
+      job.files.push(f);
+    }
   }
 
   static bothName(rel, n) {
@@ -175,21 +201,45 @@ class Transfer {
     if (j.state === 'paused' || j.state === 'waiting') { this.stopped = false; this.finished = false; j.state = 'running'; this.save(true); this.push(); this.pump(); }
   }
 
-  cancel() {
+  async cancel() {
     const j = this.state.job;
     if (!j) return;
     this.stopped = true;
     j.state = 'cancelled';
     j.finishedAt = nowIso();
     this.save(true); this.push();
+    // Let the workers stop, then take back the half-copied files. A cancelled job is
+    // never resumed, so a .part left behind is only junk in his folder.
+    await this.waitIdle(5000);
+    await this.cleanupParts(j);
+    this.save(true); this.push(true);
   }
 
-  clear() {
+  async clear() {
     const j = this.state.job;
     if (j && j.state === 'running') return false;
+    if (j) await this.cleanupParts(j);
     this.state = { job: null };
     this.save(true); this.push();
     return true;
+  }
+
+  waitIdle(ms) {
+    return new Promise(res => {
+      const t0 = Date.now();
+      const tick = () => { if (this.workers === 0 || Date.now() - t0 >= ms) return res(); setTimeout(tick, 50); };
+      tick();
+    });
+  }
+
+  // Only the .part files this job was writing; a real destination file is never touched.
+  async cleanupParts(j) {
+    const parts = Array.isArray(j.parts) ? j.parts.slice() : [];
+    j.parts = [];
+    for (const p of parts) {
+      try { await fsp.unlink(p); this.log.info('removed a half-copied file'); }
+      catch (e) { if (e.code !== 'ENOENT') this.log.warn('half-copied file not removed: ' + e.code); }
+    }
   }
 
   next() {
@@ -269,6 +319,8 @@ class Transfer {
       try { if (!this.dirs.has(dir)) { await fsp.mkdir(dir, { recursive: true }); this.dirs.add(dir); } }
       catch (me) { if (['ENOENT', 'ENOTCONN', 'ENODEV', 'EACCES', 'EPERM'].includes(me.code)) me.cause = 'drive-offline'; throw me; }
       const part = destPath + PART;
+      j.parts = Array.isArray(j.parts) ? j.parts : [];
+      if (!j.parts.includes(part)) j.parts.push(part);
       let have = 0;
       try { const st = await fsp.stat(part); have = st.size; } catch {}
       // A preallocated file has its full length before the data is written, so its size
@@ -301,12 +353,14 @@ class Transfer {
         const a = srcHash || await sha256File(f.src);
         if (a !== b) {
           await fsp.unlink(part).catch(() => {});
+          j.parts = j.parts.filter(x => x !== part);
           f.done = 0;
           throw Object.assign(new Error('hash mismatch'), { cause: 'hash' });
         }
         f.hash = a;
       }
       await fsp.rename(part, target);
+      j.parts = j.parts.filter(x => x !== part);
       f.state = 'done'; f.done = f.size; f.tries = 0;
       this.save(true); this.push(true);
       this.log.info(`file copied${this.verify ? ' and verified' : ''}`);

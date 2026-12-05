@@ -48,8 +48,8 @@ function start(opts = {}) {
       if (u === '/api/start') { await engine.start(); return send(res, 200, engine.snapshot()); }
       if (u === '/api/pause') { engine.pause(); return send(res, 200, engine.snapshot()); }
       if (u === '/api/resume') { engine.resume(); return send(res, 200, engine.snapshot()); }
-      if (u === '/api/cancel') { engine.cancel(); return send(res, 200, engine.snapshot()); }
-      if (u === '/api/clear') { return send(res, 200, { ok: engine.clear(), snapshot: engine.snapshot() }); }
+      if (u === '/api/cancel') { await engine.cancel(); return send(res, 200, engine.snapshot()); }
+      if (u === '/api/clear') { const ok = await engine.clear(); return send(res, 200, { ok, snapshot: engine.snapshot() }); }
       if (u === '/api/retry') { engine.retryFailed(); return send(res, 200, engine.snapshot()); }
       if (u === '/api/approve') { const b = await body(req); await engine.approve(b.id, b.action); return send(res, 200, engine.snapshot()); }
       if (u === '/api/settings') {
