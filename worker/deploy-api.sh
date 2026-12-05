@@ -11,8 +11,10 @@ CF_TOKEN_FILE="${1:?path to a file holding the Cloudflare API token}"
 GH_TOKEN_FILE="${2:?path to a file holding the GitHub token for matbo-hub-logs}"
 
 SCRIPT_NAME="matbo-hub-logs"
-WORKER_JS="$(dirname "$0")/matbo-hub-logs-worker.js"
-SHARED_KEY="3c78af211d33a70c879309d379ab8fbc2dfed1e4"
+WORKER_JS="$(dirname "$0")/worker.mjs"   # the live Worker; matbo-hub-logs-worker.js is the legacy one
+# Public filter key, not a secret: it ships inside the app too, and the Worker's caps are the protection.
+# It must equal ReportKey in src/MatboHub.Windows/Services/LogReport.cs.
+REPORT_KEY="3c78af211d33a70c879309d379ab8fbc2dfed1e4"
 COMPAT_DATE="2026-01-01"
 API="https://api.cloudflare.com/client/v4"
 
@@ -59,8 +61,9 @@ set_secret() {
    | jq -c --arg n "$name" '{secret: $n, success, errors}'
   rm -f "$tmp"
 }
+# Only the legacy Worker (matbo-hub-logs-worker.js) reads GITHUB_TOKEN; worker.mjs ignores it.
 set_secret GITHUB_TOKEN "$(cat "$GH_TOKEN_FILE")"
-set_secret SHARED_KEY "$SHARED_KEY"
+set_secret REPORT_KEY "$REPORT_KEY"
 
 # 4. Make sure the workers.dev route is on for this script.
 SUB="$(cf GET "/accounts/$ACCOUNT_ID/workers/scripts/$SCRIPT_NAME/subdomain")"
