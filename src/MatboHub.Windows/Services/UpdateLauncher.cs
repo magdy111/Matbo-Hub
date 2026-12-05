@@ -53,29 +53,50 @@ public static class UpdateLauncher
             Log.Warn($"Launcher: the new build did not start ({ex.Message})");
         }
 
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(watched ? 25 : 10);
-        while (DateTimeOffset.UtcNow < deadline)
+        var begun = DateTimeOffset.UtcNow;
+        while (true)
         {
             Thread.Sleep(500);
 
-            if (watched && HealthWatch.Read() is null)
+            var exited = started is null || started.HasExited;
+            var verdict = LaunchWatch.Decide(
+                watched,
+                watched && HealthWatch.Read() is null,
+                exited,
+                (int)(DateTimeOffset.UtcNow - begun).TotalSeconds);
+
+            if (verdict == LaunchWatch.Verdict.Wait) continue;
+
+            if (verdict == LaunchWatch.Verdict.Confirmed)
             {
                 Log.Info($"Launcher: {newVersion} confirmed it started, nothing left to do");
                 return 0;
             }
 
-            if (started is not null && started.HasExited)
+            if (verdict == LaunchWatch.Verdict.RunningWithoutMarker)
             {
-                Log.Warn($"Launcher: {newVersion} exited with code {started.ExitCode} before confirming");
-                break;
+                // No marker to watch: the new build is up and staying up, which is the answer.
+                Log.Info($"Launcher: {newVersion} is running, no marker was set for it");
+                return 0;
             }
+
+            if (started is not null && started.HasExited)
+                Log.Warn($"Launcher: {newVersion} exited with code {started.ExitCode} before confirming");
+            else
+                Log.Warn($"Launcher: {newVersion} was still silent after {LaunchWatch.AliveCeilingSeconds} s, putting the previous version back");
+
+            break;
         }
 
-        if (!watched && started is not null && !started.HasExited)
+        try
         {
-            // No marker to watch: the new build is up and staying up, which is the answer.
-            Log.Info($"Launcher: {newVersion} is running, no marker was set for it");
-            return 0;
+            // A copy that never confirmed is ended before the old one is started, so the two
+            // are not fighting over the single-instance lock.
+            if (started is not null && !started.HasExited) started.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Launcher: the silent copy could not be ended ({ex.Message})");
         }
 
         Restore(id, previousVersion, newVersion);
