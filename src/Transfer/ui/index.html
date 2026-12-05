@@ -217,6 +217,10 @@ function renderPasteState() {
 const $ = i => document.getElementById(i);
 const f = (s, o = {}) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ? o[k] : ''));
 const nf = n => new Intl.NumberFormat('en-US').format(n);
+// How many files one card covers, said properly in both languages.
+const filesWord = n => L === 'en'
+  ? (n === 1 ? '1 file' : nf(n) + ' files')
+  : (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? nf(n) + ' ملفات' : n < 100 ? nf(n) + ' ملفًا' : nf(n) + ' ملف');
 const gb = b => b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(+(b / 1e6).toFixed(0)) + ' MB' : nf(Math.max(1, Math.round(b / 1e3))) + ' KB';
 const sp = b => b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(Math.round(b / 1e6)) + ' MB' : nf(Math.round(b / 1e3)) + ' KB';
 const dur = s => { if (!s || s < 1) return '—'; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); const hu = L === 'ar' ? 'س' : 'h', mu = L === 'ar' ? 'د' : 'm'; return h ? nf(h) + ' ' + hu + ' ' + nf(m) + ' ' + mu : nf(Math.max(1, m)) + ' ' + mu; };
@@ -296,7 +300,7 @@ function render() {
       <div class="what"><b>${T[L].whatWillDo}:</b> <span class="w"></span></div>
       <div class="pacts"><button class="btn p ap"></button><button class="btn ot"></button></div>
       <div class="alts${alts}"></div>`;
-    d.querySelector('.pname').textContent = p.file;
+    d.querySelector('.pname').textContent = p.count > 1 ? filesWord(p.count) + ' · ' + p.file : p.file;
     d.querySelector('.chip').textContent = p.label;
     d.querySelector('.w').textContent = p.what;
     d.querySelector('.ap').textContent = p.approve;

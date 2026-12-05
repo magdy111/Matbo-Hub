@@ -26,23 +26,31 @@ const CAUSES = {
   },
   'name-length': {
     transient: false, action: 'shorten',
-    ar: { cause: 'الاسم أطول من المسموح', what: 'سأقصّر اسم الملف إلى مئتي حرف وأكمل. الاسم في المصدر لا يتغير.', approve: 'موافق، قصّر الاسم' },
-    en: { cause: 'Name is too long', what: 'I will shorten the name to 200 characters and carry on. The name at the source is not touched.', approve: 'Shorten and carry on' }
+    ar: { cause: 'الاسم أطول من المسموح', what: 'سأقصّر اسم الملف إلى مئتي حرف وأكمل. الاسم في المصدر لا يتغير.', approve: 'موافق، قصّر الاسم',
+          many: { cause: 'الأسماء أطول من المسموح', what: 'سأقصّر كل اسم إلى مئتي حرف وأكمل. الأسماء في المصدر لا تتغير.' } },
+    en: { cause: 'Name is too long', what: 'I will shorten the name to 200 characters and carry on. The name at the source is not touched.', approve: 'Shorten and carry on',
+          many: { cause: 'Names are too long', what: 'I will shorten each name to 200 characters and carry on. The names at the source are not touched.' } }
   },
   'source-gone': {
     transient: false, action: 'retry',
-    ar: { cause: 'الملف اختفى من المصدر', what: 'سأعيد المحاولة، وإن لم يعد سأتخطاه وأكمل.', approve: 'موافق، أعد المحاولة' },
-    en: { cause: 'File is gone from the source', what: 'I will try again, and skip it if it does not come back.', approve: 'Retry' }
+    ar: { cause: 'الملف اختفى من المصدر', what: 'سأعيد المحاولة، وإن لم يعد سأتخطاه وأكمل.', approve: 'موافق، أعد المحاولة',
+          many: { cause: 'ملفات اختفت من المصدر', what: 'سأعيد المحاولة، وإن لم تعد سأتخطاها وأكمل.' } },
+    en: { cause: 'File is gone from the source', what: 'I will try again, and skip it if it does not come back.', approve: 'Retry',
+          many: { cause: 'Files are gone from the source', what: 'I will try again, and skip the ones that do not come back.' } }
   },
   conflict: {
     transient: false, action: 'keep-both',
-    ar: { cause: 'يوجد ملف بالاسم نفسه', what: 'سأحفظ النسختين: الموجود يبقى كما هو، والجديد يأخذ اسمًا ثانيًا.', approve: 'موافق، احفظ النسختين' },
-    en: { cause: 'A file with this name exists', what: 'I will keep both: the existing file stays, the new one gets a second name.', approve: 'Keep both' }
+    ar: { cause: 'يوجد ملف بالاسم نفسه', what: 'سأحفظ النسختين: الموجود يبقى كما هو، والجديد يأخذ اسمًا ثانيًا.', approve: 'موافق، احفظ النسختين',
+          many: { cause: 'توجد ملفات بالاسم نفسه', what: 'سأحفظ النسختين لكل ملف: الموجود يبقى كما هو، والجديد يأخذ اسمًا ثانيًا.' } },
+    en: { cause: 'A file with this name exists', what: 'I will keep both: the existing file stays, the new one gets a second name.', approve: 'Keep both',
+          many: { cause: 'Files with these names exist', what: 'I will keep both for each file: the existing file stays, the new one gets a second name.' } }
   },
   hash: {
     transient: false, action: 'retry',
-    ar: { cause: 'النسخة لم تطابق الأصل', what: 'سأمسح النسخة الناقصة وأعيد نسخ هذا الملف من أوله.', approve: 'موافق، أعد النسخ' },
-    en: { cause: 'Copy did not match the original', what: 'I will delete the incomplete copy and copy this file again from the start.', approve: 'Copy again' }
+    ar: { cause: 'النسخة لم تطابق الأصل', what: 'سأمسح النسخة الناقصة وأعيد نسخ هذا الملف من أوله.', approve: 'موافق، أعد النسخ',
+          many: { cause: 'نسخ لم تطابق الأصل', what: 'سأمسح النسخ الناقصة وأعيد نسخ هذه الملفات من أولها.' } },
+    en: { cause: 'Copy did not match the original', what: 'I will delete the incomplete copy and copy this file again from the start.', approve: 'Copy again',
+          many: { cause: 'Copies did not match the original', what: 'I will delete the incomplete copies and copy these files again from the start.' } }
   },
   io: {
     transient: true, retries: 2, waitMs: 5000,
@@ -73,9 +81,12 @@ function causeOf(err) {
   return BY_CODE[String(err.code || '')] || 'unknown';
 }
 
-// The sentence the user reads. `lang` is 'ar' or 'en'.
-function proposal(err, lang) {
-  const key = causeOf(err), d = CAUSES[key], t = d[lang === 'en' ? 'en' : 'ar'];
+// The sentence the user reads. `lang` is 'ar' or 'en'. `n` is how many files the card
+// covers, so one card for a disconnected drive reads as many files, not one.
+function proposal(err, lang, n) {
+  const key = causeOf(err), d = CAUSES[key], side = lang === 'en' ? 'en' : 'ar';
+  const one = d[side];
+  const t = (n > 1 && one.many) ? Object.assign({}, one, one.many) : one;
   return {
     cause: key, transient: !!d.transient, retries: d.retries || 0, waitMs: d.waitMs || 0,
     action: d.action || 'retry', label: t.cause, what: t.what, approve: t.approve

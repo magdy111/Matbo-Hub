@@ -427,13 +427,24 @@ class Transfer {
     return from === 0 ? hash.digest('hex') : null;
   }
 
+  // One card per cause, not per file: a drive that goes away blocks hundreds of files
+  // at once, and a thousand identical cards is not a failure list. A conflict keeps its
+  // own card per name only because every name is a different question; the actions are
+  // the same, so the card still carries every file it covers.
   problem(f, cause, action) {
     const j = this.state.job;
-    if (j.problems.some(p => p.fileId === f.id && p.cause === cause && !p.closed)) return null;
-    const p = { id: uid(), fileId: f.id, cause, action, createdAt: nowIso(), tries: f.tries || 0, closed: false };
-    j.problems.push(p);
+    j.problems = Array.isArray(j.problems) ? j.problems : [];
+    let p = j.problems.find(x => !x.closed && x.cause === cause);
+    if (!p) {
+      p = { id: uid(), fileId: f.id, cause, action, createdAt: nowIso(), tries: f.tries || 0, closed: false, files: [] };
+      j.problems.push(p);
+    }
+    if (!Array.isArray(p.files)) p.files = p.fileId ? [p.fileId] : [];
+    if (!p.files.includes(f.id)) p.files.push(f.id);
+    if (!p.fileId) p.fileId = f.id;
+    p.count = p.files.length;
     f.state = 'blocked';
-    this.log.warn(`problem: ${cause}`);
+    this.log.warn(`problem: ${cause} (${p.count})`);
     return p;
   }
 
@@ -441,25 +452,27 @@ class Transfer {
   async approve(problemId, action) {
     const j = this.state.job; if (!j) return;
     const p = j.problems.find(x => x.id === problemId); if (!p || p.closed) return;
-    const f = j.files.find(x => x.id === p.fileId); if (!f) return;
+    const ids = (Array.isArray(p.files) && p.files.length) ? p.files.slice() : (p.fileId ? [p.fileId] : []);
+    const targets = ids.map(id => j.files.find(x => x.id === id)).filter(Boolean);
+    if (!targets.length) return;
     p.closed = true;
     p.action = action || p.action;
-    this.log.info(`problem approved: ${p.cause} -> ${p.action}`);
-    if (p.action === 'skip') { f.state = 'skipped'; f.done = 0; }
-    else if (p.action === 'keep-both') {
-      const destPath = path.join(j.dest, f.rel);
-      let n = 2; let rel = Transfer.bothName(f.rel, n);
-      while (await exists(path.join(j.dest, rel))) rel = Transfer.bothName(f.rel, ++n);
-      f.rel = rel; f.state = 'pending';
-    } else if (p.action === 'replace') {
-      const destPath = path.join(j.dest, f.rel);
-      await fsp.unlink(destPath).catch(() => {});
-      f.state = 'pending';
-    } else if (p.action === 'shorten') {
-      const d = path.dirname(f.rel), e = path.extname(f.rel), b = path.basename(f.rel, e).slice(0, 200 - e.length);
-      f.rel = path.join(d, b + e); f.state = 'pending';
-    } else { // retry
-      f.state = 'pending'; f.tries = 0; f.resumedFrom = 0;
+    this.log.info(`problem approved: ${p.cause} -> ${p.action} (${targets.length} file(s))`);
+    for (const f of targets) {
+      if (p.action === 'skip') { f.state = 'skipped'; f.done = 0; }
+      else if (p.action === 'keep-both') {
+        let n = 2; let rel = Transfer.bothName(f.rel, n);
+        while (await exists(path.join(j.dest, rel))) rel = Transfer.bothName(f.rel, ++n);
+        f.rel = rel; f.state = 'pending';
+      } else if (p.action === 'replace') {
+        await fsp.unlink(path.join(j.dest, f.rel)).catch(() => {});
+        f.state = 'pending';
+      } else if (p.action === 'shorten') {
+        const d = path.dirname(f.rel), e = path.extname(f.rel), b = path.basename(f.rel, e).slice(0, 200 - e.length);
+        f.rel = path.join(d, b + e); f.state = 'pending';
+      } else { // retry
+        f.state = 'pending'; f.tries = 0; f.resumedFrom = 0;
+      }
     }
     this.save(true);
     if (j.state === 'waiting') { j.state = 'running'; this.stopped = false; }
@@ -504,8 +517,12 @@ class Transfer {
       job: { id: j.id, dest: j.dest, state: j.state, files: j.files.length },
       counts: this.counts(), speed, eta, doneBytes, totalBytes, active,
       problems: j.problems.filter(p => !p.closed).map(p => {
-        const f = j.files.find(x => x.id === p.fileId) || {};
-        return Object.assign({ id: p.id, file: path.basename(f.rel || ''), size: f.size || 0, tries: p.tries }, C.proposal({ cause: p.cause }, this.lang()), { cause: p.cause, action: p.action });
+        const ids = (Array.isArray(p.files) && p.files.length) ? p.files : (p.fileId ? [p.fileId] : []);
+        const group = ids.map(id => j.files.find(x => x.id === id)).filter(Boolean);
+        const f = group[0] || {};
+        const count = group.length || 1;
+        const size = group.reduce((a, x) => a + (x.size || 0), 0);
+        return Object.assign({ id: p.id, file: path.basename(f.rel || ''), size, count, tries: p.tries }, C.proposal({ cause: p.cause }, this.lang(), count), { cause: p.cause, action: p.action });
       }),
       list: j.files.map(f => ({ name: path.basename(f.rel), rel: f.rel, size: f.size, done: f.done || 0, state: f.state, cause: f.cause }))
     };
