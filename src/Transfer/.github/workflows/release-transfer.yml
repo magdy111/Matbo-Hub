@@ -1,0 +1,224 @@
+name: release-transfer
+
+# Builds Transfer on a Windows runner and publishes it as its own GitHub Release,
+# then adds this app's entry to catalog.json and leaves every other entry alone.
+# The keyboard helper is a native addon: it is built here, for Electron's ABI,
+# because a module built against plain Node headers will not load in Electron.
+
+on:
+  push:
+    tags:
+      - 'transfer-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, without the tag (for example 1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: src/Transfer/package-lock.json
+
+      - name: Work out the version
+        id: v
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $version = '${{ inputs.version }}'
+          } else {
+            $version = '${{ github.ref_name }}' -replace '^transfer-v', ''
+          }
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            Write-Error 'No version could be worked out'
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=transfer-v$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Publishing Transfer $version"
+
+      - name: Install
+        working-directory: src/Transfer
+        shell: pwsh
+        run: npm ci
+
+      - name: Test
+        working-directory: src/Transfer
+        shell: pwsh
+        env:
+          TR_DATA: ${{ runner.temp }}\trtest
+          TR_ENDPOINT: 'https://127.0.0.1:1/'
+        run: npm test
+
+      - name: Build the Windows keyboard helper for Electron
+        working-directory: src/Transfer
+        shell: pwsh
+        run: |
+          # The addon must match Electron's ABI, not Node's. The target is read
+          # from package.json so the two can never drift.
+          $electron = (Get-Content package.json -Raw | ConvertFrom-Json).devDependencies.electron -replace '[\^~]', ''
+          Write-Host "Building native/winpaste for Electron $electron"
+          npx --yes node-gyp rebuild -C native/winpaste --runtime=electron --target=$electron --dist-url=https://electronjs.org/headers --arch=x64 2>&1 | Tee-Object -FilePath native-build.log
+          if (-not (Test-Path 'native/winpaste/build/Release/winpaste.node')) {
+            Write-Host '--- native build log tail ---'
+            Get-Content native-build.log -Tail 60
+            Write-Error 'The keyboard helper did not build, so no release was made'
+            exit 1
+          }
+          Get-Item 'native/winpaste/build/Release/winpaste.node' | ForEach-Object { Write-Host ("winpaste.node: {0:N0} bytes" -f $_.Length) }
+
+      - name: Build win32-x64
+        working-directory: src/Transfer
+        shell: pwsh
+        run: |
+          npx --yes @electron/packager . Transfer --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/app.ico --app-copyright="Transfer" 2>&1 | Tee-Object -FilePath build.log
+
+      - name: Check the output is complete
+        working-directory: src/Transfer
+        shell: pwsh
+        run: |
+          # @electron/packager appends the platform and arch to the app name.
+          $out = 'dist/Transfer-win32-x64'
+          if (-not (Test-Path $out)) {
+            Write-Host '--- dist ---'
+            if (Test-Path dist) { Get-ChildItem dist | ForEach-Object { Write-Host $_.Name } }
+            Write-Host '--- build log tail ---'
+            if (Test-Path build.log) { Get-Content build.log -Tail 60 }
+            Write-Error "The packager did not write $out, so no release was made"
+            exit 1
+          }
+          $needed = @('Transfer.exe')
+          $missing = @($needed | Where-Object { -not (Test-Path (Join-Path $out $_)) })
+          if (-not (Test-Path (Join-Path $out 'resources/app/main.js')) -and -not (Test-Path (Join-Path $out 'resources/app.asar'))) {
+            $missing += 'resources/app/main.js (or app.asar)'
+          }
+          if (-not (Test-Path (Join-Path $out 'resources/app/native/winpaste/build/Release/winpaste.node'))) {
+            $missing += 'resources/app/native/winpaste/build/Release/winpaste.node'
+          }
+          if ($missing) {
+            Write-Host '--- missing from the build ---'
+            $missing | ForEach-Object { Write-Host $_ }
+            Write-Host '--- build log tail ---'
+            Get-Content build.log -Tail 60
+            Write-Error 'The build output is incomplete, so no release was made'
+            exit 1
+          }
+          Get-ChildItem $out | Measure-Object -Property Length -Sum |
+            ForEach-Object { Write-Host ("build: {0} files at the top level, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
+
+      - name: Zip the output
+        id: zip
+        shell: pwsh
+        run: |
+          $name = "transfer-win-x64-${{ steps.v.outputs.version }}.zip"
+          Compress-Archive -Path 'src/Transfer/dist/Transfer-win32-x64/*' -DestinationPath $name -Force
+          $size = (Get-Item $name).Length
+          Write-Host ("{0}: {1:N1} MB" -f $name, ($size / 1MB))
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "size=$size" >> $env:GITHUB_OUTPUT
+
+      - name: Write the checksums
+        shell: pwsh
+        run: |
+          $name = '${{ steps.zip.outputs.name }}'
+          $hash = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLower()
+          "$hash  $name" | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+
+      - name: Release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $file = "release-notes/transfer-${{ steps.v.outputs.version }}.md"
+          if (Test-Path $file) { "file=$file" >> $env:GITHUB_OUTPUT; Write-Host "Using $file" }
+          else { Write-Host 'No notes file for this version' }
+
+      - name: Stage the icon and the screenshots
+        id: icon
+        shell: pwsh
+        run: |
+          $extra = @()
+          $source = 'assets/icons/transfer-256.png'
+          if (Test-Path $source) { Copy-Item $source 'transfer-icon-256.png'; $extra += 'transfer-icon-256.png' }
+          if (Test-Path 'assets/screenshots') {
+            foreach ($s in @(Get-ChildItem 'assets/screenshots/transfer-*.png' | Sort-Object Name)) {
+              Copy-Item $s.FullName $s.Name -Force
+              $extra += $s.Name
+            }
+          }
+          "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
+          Write-Host "Staged $($extra.Count) file(s)"
+
+      - name: Create the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ steps.v.outputs.tag }}'
+          $zip = '${{ steps.zip.outputs.name }}'
+          $notes = '${{ steps.notes.outputs.file }}'
+          $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
+          $files = @($zip, 'SHA256SUMS.txt') + $extra
+          if ($notes) { gh release create $tag @files --title "Transfer ${{ steps.v.outputs.version }}" --notes-file $notes }
+          else { gh release create $tag @files --title "Transfer ${{ steps.v.outputs.version }}" --generate-notes }
+
+      - name: Publish the catalog entry
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $appId = 'transfer'
+          $version = '${{ steps.v.outputs.version }}'
+          $tag = '${{ steps.v.outputs.tag }}'
+          $zipName = '${{ steps.zip.outputs.name }}'
+
+          git fetch origin main --depth=1
+          git checkout -B catalog FETCH_HEAD
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          $size = (Get-Item $zipName).Length
+          $sha = ((Get-Content SHA256SUMS.txt) -split '\s+')[0].ToLower()
+          $notes = "Transfer $version"
+          if ('${{ steps.notes.outputs.file }}') { $notes = Get-Content '${{ steps.notes.outputs.file }}' -Raw }
+
+          $apps = @()
+          if (Test-Path catalog.json) {
+            $existing = Get-Content catalog.json -Raw | ConvertFrom-Json
+            if ($existing.apps) { $apps = @($existing.apps | Where-Object { $_.id -ne $appId }) }
+          }
+          $entry = [ordered]@{
+            id = $appId
+            version = $version
+            tag = $tag
+            asset = $zipName
+            icon = 'transfer-icon-256.png'
+            size = $size
+            sha256 = $sha
+            prerelease = $false
+            published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ')
+            notes = $notes
+          }
+          $apps = @($apps) + [pscustomobject]$entry
+          $apps = @($apps | Sort-Object id)
+          $out = [ordered]@{ generated = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ'); apps = $apps }
+          ($out | ConvertTo-Json -Depth 10) | Set-Content catalog.json -Encoding utf8
+          Get-Content catalog.json -Raw | ConvertFrom-Json | Select-Object -ExpandProperty apps | ForEach-Object { Write-Host ("{0} {1}" -f $_.id, $_.version) }
+
+          git add catalog.json
+          git commit -m "catalog: transfer $version"
+          git push origin catalog:main

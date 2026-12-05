@@ -1,0 +1,477 @@
+'use strict';
+// The queue. One job at a time, many files, a few at once.
+// Resumes from the last byte of every file, verifies each file with SHA-256,
+// and never writes anything to a source file: sources are opened read-only.
+const fs = require('fs'), fsp = fs.promises, path = require('path'), crypto = require('crypto'), os = require('os');
+const { pipeline } = require('stream/promises'), { Transform } = require('stream');
+const C = require('./classify');
+
+const CHUNK = 1 << 20;
+const PREALLOC_MIN = 4 * 1024 * 1024, PREALLOC_MAX = 64 * 1024 * 1024;
+const PIPE_MIN = 4 * 1024 * 1024;
+const SAVE_MS = 1000;
+const SPEED_MS = 2000;
+const PART = '.part';
+
+const uid = () => crypto.randomBytes(6).toString('hex');
+const nowIso = () => new Date().toISOString();
+
+class Transfer {
+  constructor(o = {}) {
+    this.dataDir = o.dataDir || path.join(os.tmpdir(), 'transfer');
+    this.log = o.log || { info() {}, warn() {}, error() {} };
+    this.emit = o.emit || (() => {});
+    this.parallel = Math.max(1, Math.min(4, o.parallel || 2));
+    this.verify = o.verify !== false;
+    this.stateFile = path.join(this.dataDir, 'state.json');
+    this.state = { job: null };
+    this.workers = 0;
+    this.stopped = false;
+    this.finished = false;
+    this.samples = [];
+    this.lastSave = 0;
+    this.lastEmit = 0;
+    this.load();
+  }
+
+  // ---------- persistence ----------
+  load() {
+    let s = null;
+    try { s = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); } catch { s = null; }
+    this.state = s && s.job ? s : { job: null };
+    const j = this.state.job;
+    if (!j) return;
+    // A job that was running when the app closed, or when the power went, comes back paused.
+    if (j.state === 'running') j.state = 'paused';
+    for (const f of j.files) {
+      if (f.state === 'copying' || f.state === 'verifying') f.state = 'pending';
+      if (f.state === 'done' || f.state === 'skipped') continue;
+    }
+    this.log.info(`state loaded: ${j.files.length} files, state ${j.state}`);
+  }
+  save(force) {
+    const t = Date.now();
+    if (!force && t - this.lastSave < SAVE_MS) return;
+    this.lastSave = t;
+    try {
+      fs.mkdirSync(this.dataDir, { recursive: true });
+      const tmp = this.stateFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(this.state));
+      fs.renameSync(tmp, this.stateFile);
+    } catch (e) { this.log.warn('state not saved: ' + e.message); }
+  }
+
+  // ---------- job setup ----------
+  static async expand(p) {
+    const out = [];
+    const st = await fsp.lstat(p);
+    if (st.isDirectory()) {
+      const base = path.basename(p);
+      async function walk(dir, rel) {
+        let d;
+        try { d = await fsp.opendir(dir); } catch { return; }
+        for await (const e of d) {
+          if (e.isSymbolicLink()) continue;
+          const full = path.join(dir, e.name), r = rel ? path.join(rel, e.name) : e.name;
+          if (e.isDirectory()) await walk(full, r);
+          else if (e.isFile()) { try { const s = await fsp.stat(full); out.push({ src: full, rel: path.join(base, r), size: s.size }); } catch {} }
+        }
+      }
+      await walk(p, '');
+    } else if (st.isFile()) {
+      out.push({ src: p, rel: path.basename(p), size: st.size });
+    }
+    return out;
+  }
+
+  async addSources(paths, dest) {
+    const files = [];
+    for (const p of paths) {
+      for (const f of await Transfer.expand(p)) files.push({ id: uid(), src: f.src, rel: f.rel, size: f.size, done: 0, state: 'pending', tries: 0, cause: null });
+    }
+    if (!files.length) return null;
+    const job = { id: uid(), createdAt: nowIso(), dest: dest || '', state: dest ? 'ready' : 'needs-dest', files, problems: [], startedAt: null, finishedAt: null };
+    // Two files with the same relative name inside one job: keep both from the start.
+    const seen = new Map();
+    for (const f of job.files) {
+      const k = f.rel.toLowerCase();
+      if (seen.has(k)) f.rel = Transfer.bothName(f.rel, seen.get(k) + 1), seen.set(k, seen.get(k) + 1);
+      else seen.set(k, 1);
+    }
+    this.state = { job };
+    this.finished = false;
+    this.save(true);
+    this.log.info(`job created: ${files.length} files`);
+    this.push();
+    return job.id;
+  }
+
+  static bothName(rel, n) {
+    const d = path.dirname(rel), e = path.extname(rel), b = path.basename(rel, e);
+    return path.join(d, `${b} (${n})${e}`);
+  }
+
+  setDest(dest) {
+    const j = this.state.job;
+    if (!j) return;
+    j.dest = dest;
+    if (j.state === 'needs-dest') j.state = 'ready';
+    this.save(true); this.push();
+  }
+
+  // ---------- running ----------
+  async start() {
+    const j = this.state.job;
+    if (!j || !j.dest) return false;
+    if (j.state === 'running') return true;
+    j.state = 'running';
+    if (!j.startedAt) j.startedAt = nowIso();
+    this.adaptParallel(j);
+    this.stopped = false;
+    this.finished = false;
+    this.log.info('job started');
+    this.save(true); this.push();
+    this.pump();
+    return true;
+  }
+
+  // Same physical place on both ends means one queue is enough; two volumes can take more.
+  // Best effort: the device id on POSIX, the drive letter on Windows, and the user's own
+  // number whenever the two ends cannot be told apart.
+  deviceKey(p) {
+    try {
+      if (process.platform === 'win32') return 'vol:' + path.parse(path.resolve(p)).root.toUpperCase();
+      const st = fs.statSync(p);
+      return 'dev:' + st.dev;
+    } catch { return null; }
+  }
+  adaptParallel(j) {
+    const base = this.baseParallel || this.parallel;
+    this.baseParallel = base;
+    const destKey = this.deviceKey(j.dest);
+    const srcKey = j.files.length ? this.deviceKey(j.files[0].src) : null;
+    let n = base;
+    if (destKey && srcKey) n = (destKey === srcKey) ? Math.min(base, 2) : Math.min(4, base + 1);
+    this.parallelNote = destKey && srcKey ? (destKey === srcKey ? 'same-device' : 'different-device') : 'unknown';
+    this.parallel = n;
+    this.log.info(`parallel set to ${n} (${this.parallelNote})`);
+  }
+
+  pause() {
+    const j = this.state.job;
+    if (!j || j.state !== 'running') return;
+    this.stopped = true;
+    j.state = 'paused';
+    this.save(true);
+    this.log.info('job paused');
+    this.push();
+  }
+
+  resume() {
+    const j = this.state.job;
+    if (!j) return;
+    if (j.state === 'paused' || j.state === 'waiting') { this.stopped = false; this.finished = false; j.state = 'running'; this.save(true); this.push(); this.pump(); }
+  }
+
+  cancel() {
+    const j = this.state.job;
+    if (!j) return;
+    this.stopped = true;
+    j.state = 'cancelled';
+    j.finishedAt = nowIso();
+    this.save(true); this.push();
+  }
+
+  clear() {
+    const j = this.state.job;
+    if (j && j.state === 'running') return false;
+    this.state = { job: null };
+    this.save(true); this.push();
+    return true;
+  }
+
+  next() {
+    const j = this.state.job;
+    return j.files.find(f => f.state === 'pending');
+  }
+
+  pump() {
+    const j = this.state.job;
+    if (!j || j.state !== 'running' || this.stopped) return;
+    while (this.workers < this.parallel) {
+      const f = this.next();
+      if (!f) break;
+      this.workers++;
+      this.runFile(f).catch(e => this.log.error('worker: ' + (e && e.message))).finally(() => {
+        this.workers--;
+        this.afterWork();
+        if (this.state.job && this.state.job.state === 'running') this.pump();
+      });
+    }
+    this.afterWork();
+  }
+
+  afterWork() {
+    const j = this.state.job;
+    if (!j) return;
+    const busy = j.files.some(f => f.state === 'pending' || f.state === 'copying' || f.state === 'verifying');
+    const blocked = j.files.filter(f => f.state === 'blocked');
+    const failed = j.files.filter(f => f.state === 'failed');
+    if (!busy && this.workers === 0) {
+      if (blocked.length) { if (j.state !== 'waiting') { j.state = 'waiting'; this.save(true); } }
+      else if (j.state === 'running') {
+        j.state = 'done';
+        j.finishedAt = nowIso();
+        this.log.info(`job finished: ${j.files.filter(f => f.state === 'done').length} done, ${failed.length} failed, ${j.files.filter(f => f.state === 'skipped').length} skipped`);
+        this.save(true);
+        this.reportJob();
+      }
+    }
+    this.push(true);
+  }
+
+  counts() {
+    const j = this.state.job; if (!j) return {};
+    const c = { total: j.files.length, copied: 0, verified: 0, failed: 0, skipped: 0, blocked: 0, bytes: 0, resumed: 0, causes: {} };
+    for (const f of j.files) {
+      c.bytes += f.size;
+      if (f.state === 'done') { c.copied++; if (f.hash) c.verified++; }
+      if (f.state === 'failed') { c.failed++; c.causes[f.cause || 'unknown'] = (c.causes[f.cause || 'unknown'] || 0) + 1; }
+      if (f.state === 'skipped') c.skipped++;
+      if (f.state === 'blocked') { c.blocked++; c.causes[f.cause || 'unknown'] = (c.causes[f.cause || 'unknown'] || 0) + 1; }
+      if (f.resumedFrom) c.resumed++;
+    }
+    c.avgFile = j.files.length ? Math.round(c.bytes / j.files.length) : 0;
+    c.parallel = this.parallel; c.verify = this.verify ? 'on' : 'off';
+    return c;
+  }
+
+  reportJob() {
+    const j = this.state.job; if (!j) return;
+    const c = this.counts();
+    const ctx = { op: 'copy', stage: 'finished', counts: c };
+    if (c.failed || c.blocked) this.log.report(ctx, Object.assign(new Error(`${c.failed} failed, ${c.blocked} blocked`), { code: 'JOB_PARTIAL', cause: Object.keys(c.causes)[0] || 'unknown' }));
+    else this.log.report(ctx);
+  }
+
+  // ---------- one file ----------
+  async runFile(f) {
+    const j = this.state.job;
+    if (j.state !== 'running' || this.stopped) { f.state = 'pending'; return; }
+    f.state = 'copying'; f.cause = null; f.error = null;
+    this.push(true);
+    const destPath = path.join(j.dest, f.rel);
+    try {
+      const dir = path.dirname(destPath);
+      this.dirs = this.dirs || new Set();
+      try { if (!this.dirs.has(dir)) { await fsp.mkdir(dir, { recursive: true }); this.dirs.add(dir); } }
+      catch (me) { if (['ENOENT', 'ENOTCONN', 'ENODEV', 'EACCES', 'EPERM'].includes(me.code)) me.cause = 'drive-offline'; throw me; }
+      const part = destPath + PART;
+      let have = 0;
+      try { const st = await fsp.stat(part); have = st.size; } catch {}
+      // A preallocated file has its full length before the data is written, so its size
+      // says nothing about how far the copy got. Those start again from zero.
+      if (f.prealloc && have > 0) { await fsp.unlink(part).catch(() => {}); have = 0; f.prealloc = false; }
+      if (have > f.size) { await fsp.unlink(part).catch(() => {}); have = 0; }
+      if (have > 0) { f.resumedFrom = have; this.log.info(`resuming a file from byte ${have}`); }
+      f.done = have;
+      let srcHash = null;
+      if (have < f.size) {
+        // Preallocate the small files so the drive lays them out in one run.
+        if (have === 0 && f.size >= PREALLOC_MIN && f.size <= PREALLOC_MAX) {
+          try { const fh = await fsp.open(part, 'w'); await fh.truncate(f.size); await fh.close(); f.prealloc = true; }
+          catch { f.prealloc = false; }
+        }
+        srcHash = f.size >= PIPE_MIN ? await this.copyRange(f, part, have) : await this.copySimple(f, part, have);
+      }
+      // Conflict: the destination name is already taken. Never overwrite without an answer.
+      let target = destPath;
+      if (await exists(target)) {
+        const p = this.problem(f, 'conflict', 'keep-both');
+        f.state = 'blocked';
+        this.save(true); this.push(true);
+        return;
+      }
+      f.state = 'verifying';
+      this.push(true);
+      if (this.verify) {
+        const b = await sha256File(part);
+        const a = srcHash || await sha256File(f.src);
+        if (a !== b) {
+          await fsp.unlink(part).catch(() => {});
+          f.done = 0;
+          throw Object.assign(new Error('hash mismatch'), { cause: 'hash' });
+        }
+        f.hash = a;
+      }
+      await fsp.rename(part, target);
+      f.state = 'done'; f.done = f.size; f.tries = 0;
+      this.save(true); this.push(true);
+      this.log.info(`file copied${this.verify ? ' and verified' : ''}`);
+    } catch (e) {
+      if (e.code === 'PAUSED') { f.state = 'pending'; this.save(true); return; }
+      const cause = C.causeOf(e);
+      const prop = C.proposal(e, 'ar');
+      f.tries = (f.tries || 0) + 1;
+      f.cause = cause;
+      this.log.error(`file failed: ${C.summaryOf(e)} at try ${f.tries}`);
+      if (prop.transient && f.tries <= (prop.retries || 0)) {
+        f.state = 'pending';
+        this.save(true); this.push(true);
+        await new Promise(r => setTimeout(r, Math.min(prop.waitMs || 5000, 20000)));
+        return;
+      }
+      f.state = 'failed';
+      this.problem(f, cause, prop.action);
+      this.save(true); this.push(true);
+    }
+  }
+
+  // Small files: one open, one write, one sync. The stream pipeline below costs more in
+  // object churn than it saves at this size, and there is only one chunk to move anyway.
+  async copySimple(f, part, from) {
+    const hash = crypto.createHash('sha256');
+    const fh = await fsp.open(part, from > 0 ? 'r+' : 'w');
+    let pos = from;
+    try {
+      const rs = fs.createReadStream(f.src, { start: from, highWaterMark: CHUNK });
+      for await (const chunk of rs) {
+        if (this.stopped) { rs.destroy(); throw Object.assign(new Error('paused'), { code: 'PAUSED' }); }
+        hash.update(chunk);
+        await fh.write(chunk, 0, chunk.length, pos);
+        pos += chunk.length;
+        f.done = pos;
+        this.progress(f);
+      }
+      await fh.sync();
+    } finally { await fh.close(); }
+    return from === 0 ? hash.digest('hex') : null;
+  }
+
+  // One read pass, one write pass, overlapped: the read stream keeps filling while the
+  // write stream drains, and the source hash is taken from the same bytes on the way through.
+  async copyRange(f, part, from) {
+    const hash = crypto.createHash('sha256');
+    let pos = from;
+    const rs = fs.createReadStream(f.src, { start: from, highWaterMark: CHUNK });
+    const ws = fs.createWriteStream(part, from > 0 ? { flags: 'r+', start: from } : { flags: 'w' });
+    const tap = new Transform({
+      transform: (chunk, enc, cb) => {
+        if (this.stopped) return cb(Object.assign(new Error('paused'), { code: 'PAUSED' }));
+        hash.update(chunk);
+        pos += chunk.length;
+        f.done = pos;
+        this.progress(f);
+        cb(null, chunk);
+      }
+    });
+    try { await pipeline(rs, tap, ws); }
+    catch (e) { if (this.stopped) throw Object.assign(new Error('paused'), { code: 'PAUSED' }); throw e; }
+    // Only a copy that started at zero has hashed the whole file.
+    return from === 0 ? hash.digest('hex') : null;
+  }
+
+  problem(f, cause, action) {
+    const j = this.state.job;
+    if (j.problems.some(p => p.fileId === f.id && p.cause === cause && !p.closed)) return null;
+    const p = { id: uid(), fileId: f.id, cause, action, createdAt: nowIso(), tries: f.tries || 0, closed: false };
+    j.problems.push(p);
+    f.state = 'blocked';
+    this.log.warn(`problem: ${cause}`);
+    return p;
+  }
+
+  // The user's click. Every one of these says what it will do before it does it.
+  async approve(problemId, action) {
+    const j = this.state.job; if (!j) return;
+    const p = j.problems.find(x => x.id === problemId); if (!p || p.closed) return;
+    const f = j.files.find(x => x.id === p.fileId); if (!f) return;
+    p.closed = true;
+    p.action = action || p.action;
+    this.log.info(`problem approved: ${p.cause} -> ${p.action}`);
+    if (p.action === 'skip') { f.state = 'skipped'; f.done = 0; }
+    else if (p.action === 'keep-both') {
+      const destPath = path.join(j.dest, f.rel);
+      let n = 2; let rel = Transfer.bothName(f.rel, n);
+      while (await exists(path.join(j.dest, rel))) rel = Transfer.bothName(f.rel, ++n);
+      f.rel = rel; f.state = 'pending';
+    } else if (p.action === 'replace') {
+      const destPath = path.join(j.dest, f.rel);
+      await fsp.unlink(destPath).catch(() => {});
+      f.state = 'pending';
+    } else if (p.action === 'shorten') {
+      const d = path.dirname(f.rel), e = path.extname(f.rel), b = path.basename(f.rel, e).slice(0, 200 - e.length);
+      f.rel = path.join(d, b + e); f.state = 'pending';
+    } else { // retry
+      f.state = 'pending'; f.tries = 0; f.resumedFrom = 0;
+    }
+    this.save(true);
+    if (j.state === 'waiting') { j.state = 'running'; this.stopped = false; }
+    this.push(true);
+    this.pump();
+  }
+
+  retryFailed() {
+    const j = this.state.job; if (!j) return;
+    for (const f of j.files) if (f.state === 'failed') { f.state = 'pending'; f.tries = 0; f.cause = null; }
+    for (const p of j.problems) p.closed = true;
+    if (j.state !== 'running') { j.state = 'running'; this.stopped = false; }
+    this.save(true); this.push(); this.pump();
+  }
+
+  // ---------- progress ----------
+  progress(f) {
+    const t = Date.now();
+    const j = this.state.job;
+    const total = j ? j.files.reduce((a, x) => a + Math.min(x.done || 0, x.size), 0) : f.done;
+    this.samples.push([t, total]);
+    while (this.samples.length > 200) this.samples.shift();
+    const cut = t - SPEED_MS;
+    const recent = this.samples.filter(s => s[0] >= cut);
+    if (recent.length > 1) {
+      const dt = (recent[recent.length - 1][0] - recent[0][0]) / 1000;
+      const db = recent[recent.length - 1][1] - recent[0][1];
+      if (dt > 0.2 && db >= 0) this.speed = db / dt;
+    }
+    if (t - this.lastEmit > 120) this.push(true);
+  }
+
+  snapshot() {
+    const j = this.state.job;
+    if (!j) return { job: null, counts: {}, speed: 0, eta: 0, doneBytes: 0, totalBytes: 0, problems: [] };
+    const totalBytes = j.files.reduce((a, f) => a + f.size, 0);
+    const doneBytes = j.files.reduce((a, f) => a + Math.min(f.done || 0, f.size), 0);
+    const speed = this.speed || 0;
+    const eta = speed > 1024 ? Math.round((totalBytes - doneBytes) / speed) : 0;
+    const active = j.files.filter(f => f.state === 'copying' || f.state === 'verifying').map(f => ({ id: f.id, name: path.basename(f.rel), size: f.size, done: f.done || 0, state: f.state }));
+    return {
+      job: { id: j.id, dest: j.dest, state: j.state, files: j.files.length },
+      counts: this.counts(), speed, eta, doneBytes, totalBytes, active,
+      problems: j.problems.filter(p => !p.closed).map(p => {
+        const f = j.files.find(x => x.id === p.fileId) || {};
+        return Object.assign({ id: p.id, file: path.basename(f.rel || ''), size: f.size || 0, tries: p.tries }, C.proposal({ cause: p.cause }, 'ar'), { cause: p.cause, action: p.action });
+      }),
+      list: j.files.map(f => ({ name: path.basename(f.rel), rel: f.rel, size: f.size, done: f.done || 0, state: f.state, cause: f.cause }))
+    };
+  }
+
+  push(force) {
+    const t = Date.now();
+    if (!force && t - this.lastEmit < 250) return;
+    this.lastEmit = t;
+    this.emit(this.snapshot());
+  }
+}
+
+async function exists(p) { try { await fsp.access(p); return true; } catch { return false; } }
+function sha256File(p) {
+  return new Promise((res, rej) => {
+    const h = crypto.createHash('sha256');
+    const s = fs.createReadStream(p, { highWaterMark: CHUNK });
+    s.on('data', c => h.update(c));
+    s.on('error', rej);
+    s.on('end', () => res(h.digest('hex')));
+  });
+}
+
+module.exports = { Transfer, sha256File, exists };
