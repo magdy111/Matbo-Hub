@@ -156,7 +156,13 @@ public static class IndexService
                 items.Add(item);
                 count++;
 
-                if (count % 200 == 0) progress(index, count);
+                if (count % 200 == 0)
+                {
+                    // What has been read so far goes onto the project, so the grid fills in
+                    // while the walk is still going instead of appearing all at once.
+                    index.Items = items.ToList();
+                    progress(index, count);
+                }
             }
 
             void TakeScene(string scene, string directory)
