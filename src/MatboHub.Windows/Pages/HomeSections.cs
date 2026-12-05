@@ -174,18 +174,32 @@ internal static class HomeSections
         head.Children.Add(chevron);
         stack.Children.Add(head);
 
-        var scroller = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            HorizontalScrollMode = ScrollMode.Enabled,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            VerticalScrollMode = ScrollMode.Disabled
-        };
+        // The row divides the width it has instead of laying fixed 208 px cards in the corner
+        // of a wide window. Up to four to a row, each an equal share; anything past four wraps.
+        var grid = new Grid { ColumnSpacing = Tokens.SpaceM, RowSpacing = Tokens.SpaceM };
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Tokens.SpaceM };
-        foreach (var row in rows) strip.Children.Add(PictureCard(row, open));
-        scroller.Content = strip;
-        stack.Children.Add(scroller);
+        var columns = Math.Min(rows.Count, 4);
+        for (var column = 0; column < columns; column++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var band = index / columns;
+            while (grid.RowDefinitions.Count <= band)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+
+            var card = CardStyles.Build(rows[index], open);
+            Grid.SetColumn(card, index % columns);
+            Grid.SetRow(card, band);
+            grid.Children.Add(card);
+        }
+
+        stack.Children.Add(grid);
 
         return stack;
     }
@@ -211,7 +225,7 @@ internal static class HomeSections
         return brush;
     }
 
-    private static FrameworkElement PictureCard(AppRow row, Action<AppRow> open)
+    internal static FrameworkElement PictureCard(AppRow row, Action<AppRow> open)
     {
         var card = new StackPanel { Width = 208, Spacing = Tokens.SpaceXs };
 
@@ -298,7 +312,7 @@ internal static class HomeSections
     }
 
     /// <summary>The small pill under a card: update, installed, or free. Nothing else is claimed.</summary>
-    private static (string Label, Windows.UI.Color Background, Windows.UI.Color Foreground) Pill(AppRow row)
+    internal static (string Label, Windows.UI.Color Background, Windows.UI.Color Foreground) Pill(AppRow row)
     {
         if (row.HasUpdate)
         {

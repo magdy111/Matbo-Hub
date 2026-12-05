@@ -45,6 +45,25 @@ public static class CaptureMode
             await SettleAsync(3200);
 
             failed += await ShotAsync(window, folder, "01-home", () => window.CaptureNavigate("home"));
+
+            // The three card treatments, on the real Home page. Each one rebuilds the page,
+            // because a treatment is chosen when the card is built.
+            foreach (var (style, name) in new[]
+                     {
+                         (Pages.CardStyle.Plate, "01a-home-plate"),
+                         (Pages.CardStyle.Window, "01b-home-window"),
+                         (Pages.CardStyle.Shelf, "01c-home-shelf")
+                     })
+            {
+                Pages.CardStyles.Current = style;
+                failed += await ShotAsync(window, folder, name, () =>
+                {
+                    window.CaptureNavigate("apps");
+                    window.CaptureNavigate("home");
+                });
+            }
+
+            Pages.CardStyles.Current = Pages.CardStyle.Classic;
             failed += await ShotAsync(window, folder, "02-apps", () => window.CaptureNavigate("apps"));
             failed += await ShotAsync(window, folder, "03-app-project-archiver",
                 () => window.CaptureOpenApp("project-archiver"));
@@ -54,6 +73,23 @@ public static class CaptureMode
             await SettleAsync(1200);
 
             failed += await ShotAsync(window, folder, "05-home-narrow", () => window.CaptureNavigate("home"));
+
+            foreach (var (style, name) in new[]
+                     {
+                         (Pages.CardStyle.Plate, "05a-home-plate-narrow"),
+                         (Pages.CardStyle.Window, "05b-home-window-narrow"),
+                         (Pages.CardStyle.Shelf, "05c-home-shelf-narrow")
+                     })
+            {
+                Pages.CardStyles.Current = style;
+                failed += await ShotAsync(window, folder, name, () =>
+                {
+                    window.CaptureNavigate("apps");
+                    window.CaptureNavigate("home");
+                });
+            }
+
+            Pages.CardStyles.Current = Pages.CardStyle.Classic;
             failed += await ShotAsync(window, folder, "06-app-narrow",
                 () => window.CaptureOpenApp("project-archiver"));
             failed += await ShotAsync(window, folder, "07-builder-narrow", () => window.CaptureNavigate("builder"));
