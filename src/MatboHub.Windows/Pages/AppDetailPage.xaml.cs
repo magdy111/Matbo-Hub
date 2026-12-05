@@ -1429,7 +1429,7 @@ public sealed partial class AppDetailPage : Page
                     Text = caption,
                     Width = 560,
                     FontSize = 14,
-                    FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                    FontWeight = Tokens.TypeTitleFontWeight,
                     MaxLines = 1,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
