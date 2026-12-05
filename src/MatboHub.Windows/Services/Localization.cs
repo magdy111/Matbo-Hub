@@ -177,6 +177,8 @@ public static class Localization
         ["home.title"] = ("Home", "الرئيسية"),
         ["home.sub"] = ("Everything you build or install on this PC, in one place.", "كل ما تبنيه أو تثبّته على هذا الجهاز في مكان واحد."),
         ["home.featured"] = ("Featured", "مميّز"),
+        ["home.section.updates"] = ("Updates available", "تحديثات متاحة"),
+        ["home.section.installed"] = ("Installed on this PC", "مثبّت على هذا الجهاز"),
         ["home.yourapps"] = ("Your apps", "تطبيقاتك"),
         ["home.seeall"] = ("See all", "عرض الكل"),
         ["home.uptodate"] = ("Everything is up to date", "كل شيء محدّث"),

@@ -1,6 +1,7 @@
 using System;
 using Matbo.Design;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using MatboHub.Models;
 using MatboHub.Services;
@@ -111,12 +112,24 @@ public sealed partial class HomePage : Page
             Body.Children.Add(Hero(featured));
         }
 
+        // The Store's home page, in its order: the hero, then titled rows of picture cards that
+        // scroll sideways, then the whole list. A row with nothing in it is not drawn.
+        AddRow(HomeSections.CardRow(Localization.T("home.section.updates"),
+            App.Updates.Rows.Where(r => r.HasUpdate).ToList(), OpenApp, () => Open("updates")));
+
+        AddRow(HomeSections.CardRow(Localization.T("home.section.installed"),
+            App.Updates.Rows.Where(r => !string.IsNullOrEmpty(r.InstalledVersion)).ToList(), OpenApp, () => Open("apps")));
+
+        foreach (var group in ByCategory(App.Updates.Rows))
+        {
+            AddRow(HomeSections.CardRow(group.Title, group.Rows, OpenApp, () => Open("apps")));
+        }
+
         Body.Children.Add(SectionHead(Localization.T("home.yourapps"), Localization.T("home.seeall"), () => Open("apps")));
         Body.Children.Add(Cards());
 
         Body.Children.Add(Strip());
 
-        if (HomeSections.Recent(App.Updates.Rows, OpenApp) is { } recent) Body.Children.Add(recent);
         if (HomeSections.FirstRunHint(() => Open("apps")) is { } hint) Body.Children.Add(hint);
 
         if (BuilderGate.IsUnlocked())
@@ -325,6 +338,40 @@ public sealed partial class HomePage : Page
 
         border.Child = panel;
         return border;
+    }
+
+    private void AddRow(FrameworkElement? row)
+    {
+        if (row is not null) Body.Children.Add(row);
+    }
+
+    /// <summary>
+    /// The apps grouped by the category each one carries in the registry, in a fixed order so
+    /// the page does not reshuffle itself, and only for categories that have an app in them.
+    /// </summary>
+    private static List<(string Title, List<AppRow> Rows)> ByCategory(IReadOnlyList<AppRow> rows)
+    {
+        var order = new List<string>();
+        var map = new Dictionary<string, List<AppRow>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var row in rows)
+        {
+            var entry = AppRegistry.All.FirstOrDefault(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+            if (entry is null) continue;
+
+            var title = Localization.Pick(entry.Category, entry.CategoryAr);
+            if (string.IsNullOrEmpty(title)) continue;
+
+            if (!map.TryGetValue(title, out var list))
+            {
+                map[title] = list = new List<AppRow>();
+                order.Add(title);
+            }
+
+            list.Add(row);
+        }
+
+        return order.Select(title => (title, map[title])).ToList();
     }
 
     private FrameworkElement SectionHead(string title, string link, Action onClick)

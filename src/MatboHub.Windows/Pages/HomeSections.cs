@@ -8,6 +8,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace MatboHub.Pages;
 
@@ -135,6 +136,154 @@ internal static class HomeSections
 
         border.Child = grid;
         return border;
+    }
+
+    /// <summary>
+    /// A titled row of picture cards, the way the Store's home page is built: a heading with a
+    /// chevron that opens the whole list, then a row of wide pictures that moves sideways. An
+    /// empty list draws nothing at all, so a section only exists when it has something in it.
+    /// </summary>
+    public static FrameworkElement? CardRow(string title, IReadOnlyList<AppRow> rows, Action<AppRow> open, Action seeAll)
+    {
+        if (rows.Count == 0) return null;
+
+        var stack = new StackPanel { Spacing = Tokens.SpaceS, Margin = Tokens.MarginTopXl };
+
+        var head = new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        head.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = Tokens.TypeTitleSize,
+            FontWeight = Tokens.TypeTitleFontWeight,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
+        var chevron = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE76C", FontSize = Tokens.IconXs },
+            Padding = new Thickness(8, 2, 8, 2),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        chevron.Click += (_, _) => seeAll();
+        Grid.SetColumn(chevron, 1);
+        head.Children.Add(chevron);
+        stack.Children.Add(head);
+
+        var scroller = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalScrollMode = ScrollMode.Enabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollMode = ScrollMode.Disabled
+        };
+
+        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Tokens.SpaceM };
+        foreach (var row in rows) strip.Children.Add(PictureCard(row, open));
+        scroller.Content = strip;
+        stack.Children.Add(scroller);
+
+        return stack;
+    }
+
+    /// <summary>
+    /// One card: the app's own picture as a wide tile, its name under it, and a small pill with
+    /// where it stands. The picture falls back to the accent tile with the app's icon in it.
+    /// </summary>
+    private static FrameworkElement PictureCard(AppRow row, Action<AppRow> open)
+    {
+        var card = new StackPanel { Width = 208, Spacing = Tokens.SpaceXs };
+
+        var picture = new Border
+        {
+            Width = 208,
+            Height = 117,
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x2A, 0x3A, 0x4A))
+        };
+
+        var shot = row.Screenshots.FirstOrDefault(u => Uri.TryCreate(u, UriKind.Absolute, out _));
+        if (shot is not null)
+        {
+            picture.Background = new ImageBrush
+            {
+                ImageSource = new BitmapImage { UriSource = new Uri(shot), DecodePixelWidth = 520 },
+                Stretch = Stretch.UniformToFill
+            };
+        }
+        else
+        {
+            AppIcons.Fill(picture, row);
+        }
+
+        card.Children.Add(picture);
+
+        card.Children.Add(new TextBlock
+        {
+            Text = row.Title,
+            FontSize = Tokens.TypeBodySize,
+            FontWeight = Tokens.TypeTitleFontWeight,
+            MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        });
+
+        var (label, background, foreground) = Pill(row);
+        card.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(Tokens.RadiusChip),
+            Padding = new Thickness(7, 1, 7, 1),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Background = new SolidColorBrush(background),
+            Child = new TextBlock
+            {
+                Text = label,
+                FontSize = Tokens.TypeCaptionSize,
+                Foreground = new SolidColorBrush(foreground)
+            }
+        });
+
+        var host = new Border
+        {
+            Child = card,
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0))
+        };
+
+        var captured = row;
+        host.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            open(captured);
+        };
+
+        Motion.Lift(host, 1.008, 2);
+        return host;
+    }
+
+    /// <summary>The small pill under a card: update, installed, or free. Nothing else is claimed.</summary>
+    private static (string Label, Windows.UI.Color Background, Windows.UI.Color Foreground) Pill(AppRow row)
+    {
+        if (row.HasUpdate)
+        {
+            return (Localization.T("action.update"),
+                Windows.UI.Color.FromArgb(46, 0xF5, 0xC5, 0x42),
+                Windows.UI.Color.FromArgb(255, 0xC7, 0x8E, 0x00));
+        }
+
+        if (!string.IsNullOrEmpty(row.InstalledVersion))
+        {
+            return (Localization.T("state.installed"),
+                Windows.UI.Color.FromArgb(36, 0x8A, 0x8A, 0x8A),
+                Windows.UI.Color.FromArgb(255, 0x8A, 0x8A, 0x8A));
+        }
+
+        return (Localization.T("detail.free"),
+            Windows.UI.Color.FromArgb(46, 0xF5, 0xC5, 0x42),
+            Windows.UI.Color.FromArgb(255, 0xC7, 0x8E, 0x00));
     }
 
     private static FrameworkElement Line(string title, string detail, AppRow? row)
