@@ -4,8 +4,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer Padding="28,16,28,24" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="5" MaxWidth="2400" HorizontalAlignment="Stretch">
+    <ScrollViewer Padding="28,16,28,24" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+        <StackPanel Spacing="5" HorizontalAlignment="Stretch">
             <TextBlock Tag="loc:apps.title" Text="Apps" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock Tag="loc:apps.sub" Text="Everything in the catalog, plus anything you built on this PC."
                        Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextWrapping="Wrap" />

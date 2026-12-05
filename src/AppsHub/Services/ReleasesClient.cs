@@ -285,6 +285,39 @@ public static class ReleasesClient
         }
     }
 
+    /// <summary>
+    /// What the catalogs saved on disk already say, with no network call at all. Used for the
+    /// first frame of a launch: the rows are on screen before anything is fetched, instead of
+    /// an empty page that fills in whenever a check happens to finish.
+    /// </summary>
+    public static Dictionary<string, ReleasesResult> CachedMany(IReadOnlyList<RegistryEntry> entries, string channel)
+    {
+        var results = new Dictionary<string, ReleasesResult>(StringComparer.OrdinalIgnoreCase);
+        var wantsBeta = string.Equals(channel, "beta", StringComparison.OrdinalIgnoreCase);
+
+        foreach (var group in entries.Where(e => e.HasRepo).GroupBy(e => e.Repo, StringComparer.OrdinalIgnoreCase))
+        {
+            var cached = LoadCache(group.Key);
+            if (cached is null) continue;
+
+            foreach (var pair in FromCatalog(group.Key, group.ToList(), cached, wantsBeta, fromCache: true))
+            {
+                results[pair.Key] = pair.Value;
+            }
+        }
+
+        return results;
+    }
+
+    /// <summary>The saved answer for one app, for the detail page's first frame.</summary>
+    public static ReleasesResult? CachedFor(RegistryEntry entry, string channel)
+    {
+        if (!entry.HasRepo) return null;
+
+        var many = CachedMany(new[] { entry }, channel);
+        return many.TryGetValue(entry.Id, out var result) ? result : null;
+    }
+
     private static CatalogFile? LoadCache(string repo)
     {
         try

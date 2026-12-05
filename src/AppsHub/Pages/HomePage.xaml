@@ -4,8 +4,15 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer Padding="28,16,28,24" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="5" MaxWidth="2400" HorizontalAlignment="Stretch">
+    <!-- Horizontal scrolling is off on purpose, both properties. With ScrollMode left on,
+         the ScrollViewer measures its content with infinite width, the star columns inside
+         collapse to their unwrapped text, and the page grows wider than the window. Turning
+         it off is what makes the rows fit the window at every size. -->
+    <ScrollViewer x:Name="HomeScroll" Padding="28,16,28,24"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  HorizontalScrollMode="Disabled">
+        <StackPanel Spacing="5" HorizontalAlignment="Stretch">
             <TextBlock Tag="loc:home.title" Text="Home" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock Tag="loc:home.sub" Text="Everything you build or install on this PC, in one place."
                        Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextWrapping="Wrap" />

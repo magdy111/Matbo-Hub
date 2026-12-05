@@ -99,17 +99,15 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid Margin="28,16,28,0" ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
+                <!-- The search box is centred in the header and the check state sits at the end,
+                     both in the same cell, so the box stays in the middle whatever the text on the
+                     right is wide. Page content starts directly under it at the same left edge. -->
+                <Grid Margin="28,16,28,0">
                     <TextBox x:Name="SearchBox" Tag="loc:shell.search" PlaceholderText="Search apps"
-                             Width="400" Height="34" TextChanged="SearchBox_TextChanged" />
+                             Width="400" Height="34" HorizontalAlignment="Center"
+                             TextChanged="SearchBox_TextChanged" />
 
-                    <TextBlock x:Name="CheckStateText" Grid.Column="2" VerticalAlignment="Center"
+                    <TextBlock x:Name="CheckStateText" HorizontalAlignment="Right" VerticalAlignment="Center"
                                Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
                 </Grid>
 

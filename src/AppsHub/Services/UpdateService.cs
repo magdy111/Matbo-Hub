@@ -55,6 +55,22 @@ public sealed class UpdateService
     {
         var settings = SettingsStore.Load();
         Channel = settings.Channel;
+
+        // The rows are built from the catalog saved on disk before the window exists, so the
+        // first frame has the list on it. This is not a refresh on a timer: it is the same
+        // BuildRows the check uses, run once with what is already known. The check that
+        // follows replaces these with live answers.
+        try
+        {
+            var saved = ReleasesClient.CachedMany(AppRegistry.All, Channel);
+            BuildRows(AppRegistry.All, InstalledStore.Load(), saved);
+            Log.Info($"Updates: {_rows.Count} rows from the saved catalog, before the first check");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: the saved catalog could not be used for the first frame ({ex.Message})");
+        }
+
         _ = FirstCheckAsync();
         _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
         Log.Info($"Background check scheduled every {Interval.TotalMinutes:0} min");
@@ -98,9 +114,10 @@ public sealed class UpdateService
 
     private async Task FirstCheckAsync()
     {
-        // Eight seconds after the window appears: long enough that the first paint is not
-        // competing with a network call, short enough that the rows are never stale for long.
-        var delay = TimeSpan.FromSeconds(8);
+        // The first frame already carries the saved rows, so this no longer has to wait for
+        // the window to paint. Two seconds keeps the launch quiet without leaving the list
+        // stale; on a machine with nothing saved it is the check that fills the page.
+        var delay = TimeSpan.FromSeconds(2);
         Log.Info($"Updates: first check in {delay.TotalSeconds:0} s");
         try
         {

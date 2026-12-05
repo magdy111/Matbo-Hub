@@ -77,6 +77,24 @@ public sealed partial class AppDetailPage : Page
             return;
         }
 
+        // What the saved catalog already says, painted before the network call so the page
+        // opens with the version on it instead of three dashes. The check below replaces it.
+        var saved = ReleasesClient.CachedFor(_entry, App.Updates.Channel);
+        if (saved?.Release is { } known)
+        {
+            AvailableText.Text = known.Version + (known.Prerelease ? " (beta)" : "");
+
+            var knownAsset = known.AppAsset(_entry.Id);
+            SizeText.Text = knownAsset is null ? "no Windows build in this release" : FormatSize(knownAsset.Size);
+            PublishedText.Text = known.PublishedAt is null
+                ? "-"
+                : known.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+
+            var knownNotes = Localization.Pick(known.Notes, known.NotesAr);
+            NotesText.Text = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
+            NotesPanel.Visibility = Visibility.Visible;
+        }
+
         await CheckAsync();
     }
 

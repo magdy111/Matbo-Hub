@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using AppsHub.Models;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
@@ -20,6 +22,12 @@ public sealed partial class HomePage : Page
     private bool _pointerInside;
     private bool _rebuildPending;
 
+    /// <summary>The featured card and the row cards of the render that is on screen, kept so
+    /// the layout numbers written to the log are about what was actually drawn.</summary>
+    private FrameworkElement? _hero;
+    private readonly List<(string Id, FrameworkElement Card)> _rowCards = new();
+    private double _loggedWidth = double.NaN;
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Localization.Apply(this);
@@ -28,6 +36,14 @@ public sealed partial class HomePage : Page
         // The rows are rebuilt when a check lands. Doing that while the pointer is over the
         // list swaps the card under the cursor mid-hover and can move a click onto another
         // app, so the rebuild waits here until the pointer leaves.
+        // A window that is resized without a rebuild still gets one set of numbers, and only
+        // when the width really moved, so dragging the edge does not fill the log.
+        SizeChanged += (_, _) =>
+        {
+            if (!double.IsNaN(_loggedWidth) && Math.Abs(ActualWidth - _loggedWidth) < 40) return;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogLayout);
+        };
+
         PointerEntered += (_, _) => _pointerInside = true;
         PointerExited += (_, _) =>
         {
@@ -47,7 +63,9 @@ public sealed partial class HomePage : Page
 
     private void OnStateChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (_pointerInside)
+        // Nothing on screen yet means nothing can be swapped under the pointer, so the first
+        // fill is never held back.
+        if (_pointerInside && _rowCards.Count > 0)
         {
             _rebuildPending = true;
             return;
@@ -59,6 +77,17 @@ public sealed partial class HomePage : Page
     private void Build()
     {
         Body.Children.Clear();
+        _rowCards.Clear();
+        _hero = null;
+        _loggedWidth = double.NaN;
+
+        if (App.Updates.Rows.Count == 0)
+        {
+            // Nothing known yet: say so instead of showing an empty page that looks broken.
+            Body.Children.Add(Loading());
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogLayout);
+            return;
+        }
 
         AppRow? featured = null;
         foreach (var row in App.Updates.Rows)
@@ -82,6 +111,60 @@ public sealed partial class HomePage : Page
                 () => App.Main?.ShowBuilder()));
             Body.Children.Add(BuilderCard());
         }
+
+        // Once the layout has run, not before: at this point every ActualWidth is still zero.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogLayout);
+    }
+
+    /// <summary>
+    /// The numbers behind what the page looks like, written to the log once per render: the
+    /// window and the rasterization scale, whether the page is wider than its viewport, and
+    /// where each card actually landed. It exists so a report from a machine we cannot see
+    /// carries measurements instead of a photograph. Nothing here is read on another page.
+    /// </summary>
+    private void LogLayout()
+    {
+        try
+        {
+            var root = XamlRoot;
+            if (root is null) return;
+
+            var width = ActualWidth;
+            Log.Info($"Layout: window {root.Size.Width:0.#} x {root.Size.Height:0.#} DIP, " +
+                     $"scale {root.RasterizationScale:0.##}, page {width:0.#} x {ActualHeight:0.#}, " +
+                     $"language {(Localization.IsArabic ? "ar" : "en")}");
+            Log.Info($"Layout: scroll viewport {HomeScroll.ViewportWidth:0.#}, extent {HomeScroll.ExtentWidth:0.#}, " +
+                     $"horizontal overflow {HomeScroll.ScrollableWidth:0.#}");
+
+            if (_hero is not null) Log.Info(Describe("featured", _hero));
+            foreach (var (id, card) in _rowCards) Log.Info(Describe(id, card));
+
+            _loggedWidth = width;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Layout: the numbers could not be read ({ex.Message})");
+        }
+    }
+
+    private string Describe(string id, FrameworkElement element)
+    {
+        var x = 0.0;
+        var y = 0.0;
+
+        try
+        {
+            var point = element.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, 0));
+            x = point.X;
+            y = point.Y;
+        }
+        catch (Exception)
+        {
+            // an element that is not in the tree yet; the sizes below are still worth having
+        }
+
+        return $"Layout: {id} {element.ActualWidth:0.#} x {element.ActualHeight:0.#} at {x:0.#},{y:0.#}, " +
+               $"ends at {x + element.ActualWidth:0.#}";
     }
 
     private void Open(string tag)
@@ -108,16 +191,27 @@ public sealed partial class HomePage : Page
         var border = new Border
         {
             CornerRadius = new CornerRadius(8),
-            Height = 190,
+            MinHeight = 190,
             Background = gradient,
-            Padding = new Thickness(30, 0, 30, 0)
+            Padding = new Thickness(30, 22, 30, 22)
         };
 
+        // Three columns, and the middle one is the reason this card cannot break: the text
+        // keeps a readable measure at one end, the icon sits at the other, and every spare
+        // pixel goes into the empty column between them. Nothing in here is measured with an
+        // unbounded width, so nothing can push the card past the page.
         var grid = new Grid { ColumnSpacing = 24 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 6 };
+        var text = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 6,
+            MaxWidth = 780
+        };
+
         text.Children.Add(new TextBlock
         {
             Text = Localization.T("home.featured").ToUpperInvariant(),
@@ -137,21 +231,29 @@ public sealed partial class HomePage : Page
         text.Children.Add(new TextBlock
         {
             Text = row.Description,
-            FontSize = 12.5,
-            MaxWidth = 620,
+            FontSize = 13.5,
             TextWrapping = TextWrapping.Wrap,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
             Opacity = 0.93
         });
 
+        // The label is a TextBlock with its own colour. A Foreground set on the button itself
+        // is replaced by the button template states, which is why this drew as a white box
+        // with white text on it.
         var action = new Button
         {
-            Content = AppCard.ActionLabel(row),
             Background = new SolidColorBrush(Microsoft.UI.Colors.White),
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xA8, 0x40, 0x1A)),
             BorderThickness = new Thickness(0),
-            Margin = new Thickness(0, 8, 0, 0),
-            MinWidth = 96
+            Margin = new Thickness(0, 10, 0, 0),
+            Padding = new Thickness(18, 7, 18, 8),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = new TextBlock
+            {
+                Text = AppCard.ActionLabel(row),
+                FontSize = 13.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xA8, 0x40, 0x1A))
+            }
         };
         action.Click += (_, _) => OpenApp(row);
         text.Children.Add(action);
@@ -173,10 +275,41 @@ public sealed partial class HomePage : Page
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
             }
         };
-        Grid.SetColumn(icon, 1);
+        Grid.SetColumn(icon, 2);
         grid.Children.Add(icon);
 
         border.Child = grid;
+        _hero = border;
+        return border;
+    }
+    /// <summary>What the page shows for the moment before the first answer exists.</summary>
+    private FrameworkElement Loading()
+    {
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(20, 26, 20, 26),
+            Background = AppCard.Background(),
+            BorderBrush = AppCard.Stroke()
+        };
+
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 14,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        panel.Children.Add(new ProgressRing { IsActive = true, Width = 22, Height = 22 });
+        panel.Children.Add(new TextBlock
+        {
+            Text = Localization.T("home.loading"),
+            FontSize = 13.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.8
+        });
+
+        border.Child = panel;
         return border;
     }
 
@@ -212,6 +345,7 @@ public sealed partial class HomePage : Page
             Grid.SetColumn(card, index);
             grid.Children.Add(card);
             Motion.Reveal(card, index);
+            _rowCards.Add((row.Id, card));
             index++;
         }
 

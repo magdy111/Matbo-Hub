@@ -332,6 +332,7 @@ public static class Localization
         ["settings.copied"] = ("Copied", "تم النسخ"),
         ["settings.copied.body"] = ("A summary of the settings is on the clipboard, ready to paste.", "ملخص الإعدادات في الحافظة، جاهز للصق."),
         ["settings.copyfailed"] = ("Could not copy", "تعذّر النسخ"),
+        ["home.loading"] = ("Loading the apps on this PC...", "جارٍ تحميل التطبيقات على هذا الجهاز..."),
         ["settings.autoreport"] = ("Send a report by itself when something fails", "إرسال تقرير تلقائيًا عند حدوث خطأ"),
         ["settings.autoreport.hint"] = (
             "Only when an app fails to install, or the Hub stops, or a new build does not start. One report per problem, three a day at most, and the same log the button sends: no file names, nothing about your work.",

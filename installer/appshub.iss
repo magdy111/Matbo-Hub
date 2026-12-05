@@ -71,9 +71,12 @@ Type: filesandordirs; Name: "{localappdata}\AppsHub"
 UninstalledAll=Apps Hub was removed.%n%nFolders that Apps Hub created for other apps were left in place.
 
 [Code]
+// Pascal Script: semicolons end statements here, so every comment in this section is a
+// double slash. Never a semicolon and never a brace, on any line of [Code].
+
 const
-  ; The 10.0 channel link Microsoft keeps current. It always points at the newest 10.0 patch,
-  ; so this setup does not have to be rebuilt every time .NET ships one.
+  // The 10.0 channel link Microsoft keeps current. It always points at the newest 10.0
+  // patch, so this setup does not have to be rebuilt every time .NET ships one.
   DotNetUrl = 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe';
 
 function NeedRuntime(): Boolean;
@@ -85,8 +88,8 @@ begin
   Result := not (Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0));
 end;
 
-{ True when this machine has no .NET 10 desktop runtime. Microsoft's installers keep one value
-  per installed version under this key, and the Hub cannot start without a 10.x one. }
+// True when this machine has no .NET 10 desktop runtime. Microsoft's installers keep one
+// value per installed version under this key, and the Hub cannot start without a 10.x one.
 function NeedDotNet(): Boolean;
 var
   Names: TArrayOfString;
@@ -107,8 +110,8 @@ begin
   end;
 end;
 
-{ Before anything is written to disk, so a machine that cannot get the runtime is left exactly
-  as it was, instead of ending up with a Hub that will not start. }
+// Runs before anything is written to disk, so a machine that cannot get the runtime is left
+// exactly as it was, instead of ending up with a Hub that will not start.
 procedure InstallDotNetIfNeeded();
 var
   ResultCode: Integer;
@@ -137,7 +140,7 @@ begin
   WizardForm.StatusLabel.Caption := 'Installing the .NET 10 Desktop Runtime...';
   WizardForm.Update;
 
-  { 3010 and 1641 both mean the runtime went in and Windows wants a restart. Not a failure. }
+  // 3010 and 1641 both mean the runtime went in and Windows wants a restart. Not a failure.
   if (not Exec(Target, '/install /quiet /norestart', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
      ((ResultCode <> 0) and (ResultCode <> 3010) and (ResultCode <> 1641)) then
   begin
@@ -162,8 +165,8 @@ begin
     InstallDotNetIfNeeded();
   end;
 
-  { The Windows App Runtime is installed after the files, so the only thing left is to say so
-    plainly when it did not arrive: otherwise the Hub installs and then refuses to open. }
+  // The Windows App Runtime installs after the files, so the only thing left is to say so
+  // plainly when it did not arrive: otherwise the Hub installs and then refuses to open.
   if CurStep = ssDone then
   begin
     if NeedRuntime() then
