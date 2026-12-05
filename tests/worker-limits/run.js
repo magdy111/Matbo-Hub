@@ -3,6 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+const { pathToFileURL } = require("url");
 
 let failed = 0;
 const check = (name, ok) => { console.log((ok ? "ok   " : "FAIL ") + name); if (!ok) failed++; };
@@ -21,7 +22,7 @@ class KV {
   const src = fs.readFileSync(path.join(__dirname, "../../worker/appshub-logs-worker.js"), "utf8");
   const tmp = path.join(os.tmpdir(), "appshub-worker-test.mjs");
   fs.writeFileSync(tmp, src);
-  const worker = (await import(tmp)).default;
+  const worker = (await import(pathToFileURL(tmp).href)).default;
 
   const post = (env, body, device, ip) => worker.fetch(new Request("https://w.test/", {
     method: "POST",

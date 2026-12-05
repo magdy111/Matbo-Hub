@@ -122,4 +122,5 @@ async function main() {
   console.log(`catalog: ${existing.length} existing, ${rebuilt.length} from releases, ${apps.length} written: ` + apps.map((a) => `${a.id} ${a.version}`).join(", "));
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith("rebuild.mjs")) await main();
+// Compared by file name: on Windows argv[1] is a drive path, never equal to a file:// URL.
+if (/rebuild\.mjs$/.test(process.argv[1] || "")) await main();
