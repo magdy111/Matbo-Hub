@@ -44,6 +44,23 @@
                 </StackPanel>
             </Grid>
 
+            <!-- The app's pictures come first, straight under the name and the buttons. -->
+            <StackPanel x:Name="ShotsPanel" Spacing="{StaticResource SpaceS}" Visibility="Collapsed">
+                <TextBlock Tag="loc:detail.shots" Text="Screenshots"
+                           Style="{StaticResource TextTitleStyle}" />
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
+                              VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
+                    <StackPanel x:Name="ShotsStrip" Orientation="Horizontal" Spacing="{StaticResource SpaceM}" />
+                </ScrollViewer>
+            </StackPanel>
+
+            <Border x:Name="ShotsEmpty" Visibility="Collapsed" CornerRadius="{StaticResource CornerRadiusCard}" BorderThickness="1"
+                    Padding="{StaticResource CardPaddingCompact}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <TextBlock Tag="loc:detail.shots.empty" Text="No screenshots yet" Opacity="0.7"
+                           Style="{StaticResource TextCaptionStyle}" TextWrapping="Wrap" />
+            </Border>
+
             <InfoBar x:Name="StatusBar" IsOpen="True" IsClosable="False" Severity="Informational"
                      Tag="loc:detail.loading" Title="Loading" Message="" />
 
@@ -68,22 +85,6 @@
                         <TextBlock x:Name="NotesText" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                    Style="{StaticResource TextBodyStyle}" />
                     </StackPanel>
-
-                    <StackPanel x:Name="ShotsPanel" Spacing="{StaticResource SpaceS}" Visibility="Collapsed">
-                        <TextBlock Tag="loc:detail.shots" Text="Screenshots"
-                                   Style="{StaticResource TextTitleStyle}" />
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
-                                      VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
-                            <StackPanel x:Name="ShotsStrip" Orientation="Horizontal" Spacing="{StaticResource SpaceM}" />
-                        </ScrollViewer>
-                    </StackPanel>
-
-                    <Border x:Name="ShotsEmpty" Visibility="Collapsed" CornerRadius="{StaticResource CornerRadiusCard}" BorderThickness="1"
-                            Padding="{StaticResource CardPaddingCompact}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
-                        <TextBlock Tag="loc:detail.shots.empty" Text="No screenshots yet" Opacity="0.7"
-                                   Style="{StaticResource TextCaptionStyle}" TextWrapping="Wrap" />
-                    </Border>
 
                     <StackPanel x:Name="PanelsPanel" Spacing="8" Visibility="Collapsed">
                         <TextBlock Tag="loc:detail.panels" Text="Panels in your editor"
