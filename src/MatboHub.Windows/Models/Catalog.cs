@@ -30,6 +30,18 @@ public sealed class CatalogApp
     [JsonPropertyName("icon")]
     public string IconUrl { get; set; } = "";
     public string MinWindows { get; set; } = "";
+
+    // The app's own words. They live in the catalog so an app can be added without a Hub
+    // build: without them a new entry would arrive with no name and an empty page.
+    public string Category { get; set; } = "";
+    public string CategoryAr { get; set; } = "";
+    public string Glyph { get; set; } = "";
+    public List<string> Features { get; set; } = new();
+    public List<string> FeaturesAr { get; set; } = new();
+    public string DataFolder { get; set; } = "";
+
+    /// <summary>The repository its releases come from. Empty means this one.</summary>
+    public string Repo { get; set; } = "";
 }
 
 public sealed class InstalledApp

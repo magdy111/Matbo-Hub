@@ -31,6 +31,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The public half of the catalog signing key, embedded at build time. An empty file
+         means this build carries no key yet: the Hub then says the catalog is unsigned
+         instead of pretending it verified it. -->
+    <EmbeddedResource Include="Assets\catalog-public-key.pem"
+                      LogicalName="MatboHub.catalog-public-key.pem"
+                      Condition="Exists('Assets\catalog-public-key.pem')" />
+
     <Content Include="Assets\hub.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

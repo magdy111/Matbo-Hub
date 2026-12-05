@@ -24,6 +24,11 @@ public sealed class UpdateService
     private Timer? _timer;
     private CancellationTokenSource? _cts;
     private bool _busy;
+
+    /// <summary>How far the catalog in hand can be trusted. Shown on the page, never assumed.</summary>
+    public CatalogTrust Trust { get; private set; } = CatalogTrust.None;
+
+    public string TrustText => CatalogTrustText.Title(Trust);
     private int _failures;
     private DateTimeOffset? _offlineUntil;
 
@@ -184,6 +189,12 @@ public sealed class UpdateService
 
             LastChecked = DateTimeOffset.Now;
             SetState(CheckState.Checking, Localization.T("update.checking"));
+
+            // The catalog first: it can add apps this build has never heard of, and what it is
+            // worth is decided here rather than assumed.
+            var fetched = await CatalogClient.FetchAsync(settings.PrimarySource, token);
+            Trust = fetched.Trust;
+            CatalogEntries.Refresh();
 
             var entries = AppRegistry.All;
             var installed = InstalledStore.Load();

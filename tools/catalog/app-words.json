@@ -1,0 +1,55 @@
+{
+  "note": "The app's own words, per id. Adding an app means adding its release and its entry here; no Hub build.",
+  "apps": {
+    "appshub": {
+      "name": "MatboHub",
+      "description": "Everything you build or install on this PC, in one place.",
+      "category": "Utilities",
+      "categoryAr": "أدوات",
+      "glyph": "\\uE7B8",
+      "features": [],
+      "featuresAr": [],
+      "dataFolder": "MatboHub"
+    },
+    "matbo-hub": {
+      "name": "MatboHub",
+      "description": "The Hub itself. Keep it current and it keeps everything else current.",
+      "category": "Utilities",
+      "categoryAr": "أدوات",
+      "glyph": "\\uE7B8",
+      "features": [],
+      "featuresAr": [],
+      "dataFolder": "MatboHub"
+    },
+    "project-archiver": {
+      "name": "Project Archiver",
+      "description": "Archive finished projects and the media they use, then restore them later.",
+      "category": "Utilities",
+      "categoryAr": "أدوات",
+      "glyph": "\\uE7B8",
+      "features": [],
+      "featuresAr": [],
+      "dataFolder": "ProjectArchiver"
+    },
+    "transfer": {
+      "name": "Transfer",
+      "description": "Copy files and folders with a queue that resumes, verifies every file, and asks before it fixes anything.",
+      "category": "Utilities",
+      "categoryAr": "أدوات",
+      "glyph": "\\uE7B8",
+      "features": [],
+      "featuresAr": [],
+      "dataFolder": "Transfer"
+    },
+    "video-assets": {
+      "name": "Video Assets",
+      "description": "A project folder, scene by scene, with a note and the script beside the frames, favourites, and the shots you already used.",
+      "category": "Video",
+      "categoryAr": "فيديو",
+      "glyph": "\\uE714",
+      "features": [],
+      "featuresAr": [],
+      "dataFolder": "VideoAssets"
+    }
+  }
+}

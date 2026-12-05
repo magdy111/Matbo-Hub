@@ -45,7 +45,14 @@ public sealed class RegistryEntry
 /// </summary>
 public static class AppRegistry
 {
-    public static IReadOnlyList<RegistryEntry> All { get; } = new[]
+    /// <summary>
+    /// Every app the Hub works from: the ones compiled into this build, plus any the catalog
+    /// lists that this build has never heard of. Reading the merged list is what makes a new
+    /// app appear without a new Hub, and the compiled list is the floor when nothing is cached.
+    /// </summary>
+    public static IReadOnlyList<RegistryEntry> All => Services.CatalogEntries.Merged(Compiled);
+
+    private static readonly IReadOnlyList<RegistryEntry> Compiled = new[]
     {
         new RegistryEntry
         {

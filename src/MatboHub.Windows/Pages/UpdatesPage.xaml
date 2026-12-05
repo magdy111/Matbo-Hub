@@ -28,6 +28,8 @@
                            Style="{StaticResource TextBodyStyle}" />
                 <TextBlock x:Name="LastCheckedText" Tag="loc:updates.never" Text="Never checked" HorizontalAlignment="Right"
                            Style="{StaticResource TextCaptionStyle}" Opacity="0.7" />
+                <TextBlock x:Name="TrustText" HorizontalAlignment="Right" Visibility="Collapsed"
+                           Style="{StaticResource TextCaptionStyle}" Opacity="0.7" />
             </StackPanel>
 
             <Button x:Name="CheckButton" Grid.Column="2" Tag="loc:updates.checkall" Content="Check for updates"

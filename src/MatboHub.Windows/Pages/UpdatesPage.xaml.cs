@@ -73,6 +73,12 @@ public sealed partial class UpdatesPage : Page
                     }
                 : App.Updates.StatusText;
 
+        // Which catalog this is, said plainly: verified, official but unsigned, or his own
+        // address with checksums only. It is never left for him to guess.
+        var trust = App.Updates.TrustText;
+        TrustText.Text = trust;
+        TrustText.Visibility = string.IsNullOrEmpty(trust) ? Visibility.Collapsed : Visibility.Visible;
+
         var last = App.Updates.LastChecked;
         LastCheckedText.Text = last is null
             ? Localization.T("updates.never")

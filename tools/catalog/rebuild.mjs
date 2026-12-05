@@ -117,6 +117,21 @@ export function entryFromRelease(rel, repo, sums) {
   };
 }
 
+export function applyWords(apps, path = "tools/catalog/app-words.json") {
+  let words = {};
+  try { words = JSON.parse(fs.readFileSync(path, "utf8")).apps || {}; } catch (_) { words = {}; }
+  for (const app of apps) {
+    const w = words[app.id];
+    if (!w) continue;
+    for (const key of ["name", "description", "category", "categoryAr", "glyph", "dataFolder"]) {
+      if (w[key]) app[key] = w[key];
+    }
+    if (Array.isArray(w.features) && w.features.length) app.features = w.features;
+    if (Array.isArray(w.featuresAr) && w.featuresAr.length) app.featuresAr = w.featuresAr;
+  }
+  return apps;
+}
+
 export function merge(existing, rebuilt) {
   const byId = new Map();
   for (const e of existing) byId.set(e.id, e);
@@ -180,7 +195,10 @@ async function main() {
     else if (e) console.log(`catalog: ${e.id} ${e.version} skipped, no checksum found`);
   }
 
-  const apps = merge(existing, rebuilt);
+  // The app's own words come from one small file in the repo, not from the release. That is
+  // what lets an app be added without a Hub build: its name, its line, its category and its
+  // features arrive in the catalog the Hub already reads.
+  const apps = applyWords(merge(existing, rebuilt));
   if (apps.length < existing.length) { console.error("catalog: would lose entries, refusing"); process.exit(1); }
   fs.writeFileSync(out, JSON.stringify({ generated: new Date().toISOString(), apps }, null, 2) + "\n", "utf8");
   console.log(`catalog: ${existing.length} existing, ${rebuilt.length} from releases, ${apps.length} written: ` + apps.map((a) => `${a.id} ${a.version}`).join(", "));
