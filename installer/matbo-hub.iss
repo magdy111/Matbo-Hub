@@ -138,12 +138,16 @@ end;
 
 // Ends the old build before anything is replaced. It runs from a different folder than the new
 // files, so Inno would not see it. The helper it started is the same exe, so this ends that too.
+// A Hub that is open right now is ended as well: otherwise the "Start MatboHub" at the end
+// starts a second copy that loses the single-instance check and quits, and he stays on the old
+// version without knowing.
 // The old logon task is removed as well, so it can never start a deleted exe.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM AppsHub.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM MatboHub.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "AppsHub\Helper" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := '';
 end;

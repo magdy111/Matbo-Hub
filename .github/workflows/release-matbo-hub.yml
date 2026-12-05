@@ -48,6 +48,10 @@ jobs:
         shell: bash
         run: node tests/hub-panel-cache-guard/run.js
 
+      - name: Setup script check
+        shell: bash
+        run: node tests/installer-lint/run.js
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:

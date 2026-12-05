@@ -118,8 +118,9 @@ public partial class App : Application
             _ = Task.Run(() => Housekeeping.Run("matbo-hub"));
 
             // The Premiere panel: written into the folder Premiere loads from, handed the open
-            // project's scenes and thumbnails, and put back when a Premiere update or a wiped
-            // UXP cache dropped it. Nobody is asked anything, and a failure is only a log line.
+            // project's scenes and thumbnails, and put back when a Premiere update dropped it.
+            // Adobe's own plugin cache is never touched. Nobody is asked anything, and a
+            // failure is only a log line.
             _ = Task.Run(() => PanelInstall.Ensure());
 
             // The Resolve panel: the same pass against Resolve's own plugin folder. That folder
