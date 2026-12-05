@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T18:58:06.581Z",
+  "generated": "2026-12-05T19:12:01.672Z",
   "apps": [
     {
       "id": "appshub",
@@ -39,31 +39,31 @@
     },
     {
       "id": "matbo-hub",
-      "version": "0.1.36",
-      "tag": "matbo-hub-v0.1.36",
+      "version": "0.1.37",
+      "tag": "matbo-hub-v0.1.37",
       "platforms": [
         "windows-x64"
       ],
       "downloads": {
         "windows-x64": {
-          "asset": "matbohub-win-x64-0.1.36.zip",
-          "size": 12258944,
-          "sha256": "d237fbc494027f03e519b45eb2bf665c8e4fdcbbc630907d8c564b56147db7ee",
-          "setup": "MatboHub-Setup-0.1.36.exe",
-          "setupSize": 9389367,
-          "setupSha256": "28aac72442a9cf9a6b1c2ab2c88ab3726f488fe98205f8a71c509cb90018accb"
+          "asset": "matbohub-win-x64-0.1.37.zip",
+          "size": 12261667,
+          "sha256": "1cb8d8b02ce53f75bfbeda265290e6ebc9102fcc8f71a9e3537e430c68be0243",
+          "setup": "MatboHub-Setup-0.1.37.exe",
+          "setupSize": 9385184,
+          "setupSha256": "76f84965427567f1591d92abc1058b4e2b5cf80cb20401b1b1992639e4dc5819"
         }
       },
-      "asset": "matbohub-win-x64-0.1.36.zip",
-      "size": 12258944,
-      "sha256": "d237fbc494027f03e519b45eb2bf665c8e4fdcbbc630907d8c564b56147db7ee",
+      "asset": "matbohub-win-x64-0.1.37.zip",
+      "size": 12261667,
+      "sha256": "1cb8d8b02ce53f75bfbeda265290e6ebc9102fcc8f71a9e3537e430c68be0243",
       "publicAsset": "",
       "publicSize": 0,
       "publicSha256": "",
       "prerelease": false,
-      "published": "2026-12-05T18:58:03Z",
-      "notes": "- Setup no longer downloads the Windows App Runtime again when it is already installed and healthy. It checks the real package, and only installs it when it is missing, or repairs it when it is installed but broken.\n- If MatboHub cannot start, startup-error.txt now lists the full error with every inner error, the error code, the Windows App SDK files that were loaded, the app folder and its files.",
-      "notesAr": "- المثبِّت لم يعد ينزّل Windows App Runtime من جديد إن كان مثبّتًا وسليمًا. صار يفحص الحزمة الحقيقية، ولا يثبّته إلا إذا كان مفقودًا، ويصلحه إن كان مثبّتًا لكنه معطوب.\n- إن تعذّر تشغيل MatboHub فإن ملف startup-error.txt يسرد الآن الخطأ كاملًا مع كل الأخطاء الداخلية ورمز الخطأ وملفات Windows App SDK التي حُمّلت ومجلد التطبيق وملفاته.",
+      "published": "2026-12-05T19:11:58Z",
+      "notes": "- Fixes the Hub not opening on some Windows builds: the main window's layout values are written out directly again, as in the last build that opened there, and the shared design values use the plain XAML number type.\n- A start that fails is now always reported to the private logs, with the full error and the details needed to find the cause, whatever the machine.\n- On the first start of this version the Hub checks the kinds of layout it uses and writes the result to startup-error.txt.",
+      "notesAr": "- إصلاح عدم فتح الهاب على بعض إصدارات ويندوز: قيم تخطيط النافذة الرئيسية عادت مكتوبة مباشرة كما في آخر إصدار فُتح هناك، وقيم التصميم المشتركة تستخدم نوع الرقم العادي في XAML.\n- أي بدء تشغيل يفشل يُرسَل الآن دائمًا إلى السجلات الخاصة مع الخطأ كاملًا والتفاصيل اللازمة لمعرفة السبب، مهما كان الجهاز.\n- عند أول تشغيل لهذا الإصدار يفحص الهاب أنواع التخطيط التي يستخدمها ويكتب النتيجة في startup-error.txt.",
       "screenshots": [],
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/matbohub-256.png"
     },
