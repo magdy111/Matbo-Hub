@@ -250,7 +250,7 @@ public static class PanelInstall
         try
         {
             Directory.CreateDirectory(LocalData);
-            File.WriteAllText(PanelStateFile, JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
+            SafeFile.WriteAll(PanelStateFile, JsonSerializer.Serialize(state, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex)
         {
@@ -382,9 +382,9 @@ public static class PanelInstall
 
         var target = Path.Combine(dataFolder, "library.json");
         var text = library.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
-        if (File.Exists(target) && File.ReadAllText(target) == text) return false;
+        if (File.Exists(target) && LibraryText.SameContent(File.ReadAllText(target), text)) return false;
 
-        File.WriteAllText(target, text);
+        SafeFile.WriteAll(target, text);
         return true;
     }
 
