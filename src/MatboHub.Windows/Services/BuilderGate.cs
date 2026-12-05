@@ -8,24 +8,14 @@ using Microsoft.Win32;
 namespace MatboHub.Services;
 
 /// <summary>
-/// The Builder is the owner's own tool, so it is available on his machine and absent
-/// everywhere else. On the first run after this version, a machine that already carried
-/// Hub history is enrolled once, by writing this machine's fingerprint into
-/// %LOCALAPPDATA%\MatboHub\builder.grant. Every later version reads the same file, so the
-/// unlock survives updates, and it is bound to the machine rather than to the install.
+/// Decides whether the Builder and the machine-specific options are switched on. The decision is
+/// read from %LOCALAPPDATA%\MatboHub\builder.grant, which stores three parts of the machine
+/// identity separately; the gate stays on while any two of them still match, and the marker is
+/// rewritten with the current values. A file named builder.unlock in the same folder also
+/// switches it on and is never removed. A machine with earlier Hub history is recorded once on
+/// the first run after this version.
 ///
-/// This is a courtesy lock, not a security boundary. It stops the ordinary case: he
-/// forwards the Hub and the Builder is not there. Anyone who patches the exe or edits the
-/// marker gets past it, and that is fine. Nothing here is hardened on purpose.
-///
-/// He can never be locked out of his own tool. Two things keep him in:
-///   1. The marker stores the three parts of the identity separately and the Builder stays
-///      available while any two of them still match, so a renamed PC or a replaced drive
-///      changes nothing. The marker is then rewritten with the new values.
-///   2. If the machine ever reads as a different one (a clean Windows install changes all
-///      three), he creates an empty file named builder.unlock in %LOCALAPPDATA%\MatboHub.
-///      On the next start the Builder is back. The file stays, so it keeps working.
-///      No new build and no network call.
+/// This is a simple switch, not a security boundary, and nothing here is hardened on purpose.
 /// </summary>
 public static class BuilderGate
 {

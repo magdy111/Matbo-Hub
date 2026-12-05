@@ -20,8 +20,7 @@
   #define MyVersion "0.0.0"
 #endif
 
-; One installer for everyone. Which machine is the owner's is decided by the app when it runs
-; (BuilderGate and BuildInfo), not by which file was downloaded, so there is no second variant.
+; One installer for everyone.
 #define BuildSrc "..\publish"
 #define BuildOut "..\dist"
 #define OutName "MatboHub-Setup-" + MyVersion
