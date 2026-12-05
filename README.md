@@ -1,242 +1,76 @@
-# AppsHub على ويندوز، نسخة 0.1.19.1
+# Matbo Hub
 
-> **أسرع طريقة:** دبل كليك على `Setup-and-Run.cmd`.
-> بيتأكد من .NET 10، ولو مش موجود ينزّله، وبعدها يبني المشروع ويشغّل AppsHub، كله لوحده.
-> بيسيب ملف `setup-log.txt` جنبه، ولو حصل أي خطأ ابعتهولي هو.
-> رسايله إنجليزي عشان تشتغل على أي نسخة ويندوز، بس اللي بيعمله هو نفسه الخطوات اللي تحت.
+<div dir="rtl">
 
-## ١. ده إيه؟
+**Matbo Hub** تطبيقات لمحرري الفيديو على ويندوز، في مكان واحد.
 
-Hub التطبيقات على ويندوز، مبني بتصميم ويندوز ١١ نفسه (WinUI 3 + Mica).
-بقى فيه: نافذة، أيقونة في التراي، شاشة تحديثات، قراءة الكتالوج، فحص SHA-256 بعد التحميل، صفحة لكل تطبيق، وتثبيت فعلي في `C:\Program Files\AppsHub`.
-لسه **مفيش نسخ ويندوز من التطبيقات التلاتة**. إذن ويندوز بقى **مرة واحدة بس**: بعدها التحديثات بتحصل من غير ما تقاطعك (التفاصيل في قسم الإذن تحت).
+</div>
 
-## ٢. اللي محتاجه على الجهاز
+**Matbo Hub** is a set of Windows apps for video editors, all in one place.
 
-- ويندوز ١٠ نسخة 19041 أو أحدث، أو ويندوز ١١ (٦٤ بت)
-- **.NET 10 Desktop Runtime** (مطلوب، مرة واحدة): السطّاب بينزّله ويثبّته لوحده لو مش موجود (حوالي ٥٧ ميجا).
-- .NET 10 SDK (للبناء من السورس بس، مش محتاجه اللي بيثبّت السطّاب)
-- WinApp CLI (اختياري، بيخلي التشغيل أمر واحد)
-- **Windows App Runtime 2.7** (مطلوب، مرة واحدة بس): النسخة دي بقت framework-dependent يعني مش شايلة runtime الويندوز جواها، عشان حجمها يبقى صغير.
-  التحميل مرة واحدة حوالي ١٢٠ ميجا، وبعد كده كل تحديث حوالي ١١ ميجا.
-  لو مش موجود، `Setup-and-Run.cmd` هيقوله لك ويوقف. التحميل من هنا (شغّله مرة واحدة، بيطلب صلاحيات أدمن):
-  `https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe`
-- حوالي ١ جيجا فاضي (الـ SDK لوحده)
+## تثبيت الهب | Install the Hub
 
-## ٣. التثبيت خطوة بخطوة
+<div dir="rtl">
 
-> **لو عايز أسهل طريق:** في صفحة الريليز على GitHub فيه ملف `AppsHub-Setup-<version>.exe`.
-> دبل كليك عليه، دوس Yes لإذن ويندوز، وهو بيثبّت على `C:\Program Files\AppsHub` ويعمل أيقونة في قائمة ابدأ.
-> السطّاب بيجيب المتطلبات لوحده لو ناقصة: .NET 10 Desktop Runtime (حوالي ٥٧ ميجا) قبل ما يكتب أي حاجة، وWindows App Runtime (حوالي ١٢٠ ميجا) بعدها. الجهاز اللي فيهم مش بينزّل حاجة زيادة، والتحديثات بعد كده حوالي ١١ ميجا لأنها بتستبدل التطبيق بس.
-> الباقي تحت ده لو حبيت تبني من السورس بنفسك.
+1. افتح [صفحة الإصدار 0.1.31](https://github.com/magdy111/Matbo-Hub/releases/tag/v0.1.31) ونزّل الملف `AppsHub-Setup-0.1.31.exe`.
+2. شغّل الملف بنقرتين.
+3. إذا ظهرت نافذة **Windows protected your PC** (SmartScreen)، فاضغط **More info** ثم **Run anyway**. تظهر لأن البرنامج غير موقَّع رقميًا، وفي المرة الأولى فقط.
+4. إذا سألك ويندوز هل تسمح للتطبيق بإجراء تغييرات (UAC)، فاضغط **Yes**. الهب يُثبَّت في `C:\Program Files\AppsHub`، وهذا يتطلب الإذن.
+5. اقرأ صفحة الإرشادات القصيرة (عربي ثم إنجليزي)، ثم اضغط «التالي» حتى ينتهي التثبيت.
+6. افتح **AppsHub** من قائمة ابدأ. إذا كان ينقص جهازك مكوّن لازم (.NET 10 Desktop Runtime أو Windows App Runtime)، ينزّله المثبّت تلقائيًا، وهذا يحتاج اتصالًا بالإنترنت مرة واحدة.
 
-الخطوات دي لو عايز تعمل كل حاجة بإيدك. لو استخدمت `Setup-and-Run.cmd` تقدر تنط للقسم اللي بعده.
+</div>
 
-**الخطوة ١:** افتح PowerShell كمسؤول (كليك يمين على Start ← Terminal (Admin)).
+1. Open the [0.1.31 release page](https://github.com/magdy111/Matbo-Hub/releases/tag/v0.1.31) and download `AppsHub-Setup-0.1.31.exe`.
+2. Double-click the file.
+3. If **Windows protected your PC** (SmartScreen) appears, click **More info**, then **Run anyway**. It shows because the app is not code-signed, and only on the first run.
+4. If Windows asks whether to allow the app to make changes (UAC), click **Yes**. The Hub installs to `C:\Program Files\AppsHub`, which needs permission.
+5. Read the short guide page (Arabic, then English) and click Next until it finishes.
+6. Open **AppsHub** from the Start menu. If your PC lacks a required component (.NET 10 Desktop Runtime or Windows App Runtime), the installer downloads it for you. That needs an internet connection once.
 
-**الخطوة ٢:** نزّل .NET 10 SDK:
+<div dir="rtl">
 
-```powershell
-winget install --id Microsoft.DotNet.SDK.10 -e --source winget
-```
+بعد ذلك تصل التحديثات من داخل الهب، فلا تظهر لك هذه النوافذ مرة أخرى.
 
-لو winget نفسه مش موجود، نزّل "App Installer" من Microsoft Store الأول.
+</div>
 
-**الخطوة ٣:** نزّل WinApp CLI:
+After that, updates arrive from inside the Hub, so you will not see these prompts again.
 
-```powershell
-winget install --id Microsoft.winappcli -e --source winget
-```
+## التطبيقات | Apps
 
-**الخطوة ٤:** اقفل التيرمنال وافتحه تاني (مهم، عشان المسارات الجديدة تتحمّل)، وبعدها اتأكد:
+<div dir="rtl">
 
-```powershell
-dotnet --version
-winapp --help
-```
+- **Apps Hub** (الإصدار 0.1.31): يعرض التطبيقات، ويتحقق من التحديثات، ويفحص SHA-256 بعد كل تنزيل. [التحميل](https://github.com/magdy111/Matbo-Hub/releases/tag/v0.1.31)
+- **Project Archiver** (الإصدار 0.2.3، نسخة تجريبية): يجمع مشروع Premiere Pro أو After Effects أو DaVinci Resolve مع الوسائط المستخدمة في أرشيف واحد، ويستعيده لاحقًا. [التحميل](https://github.com/magdy111/Matbo-Hub/releases/tag/project-archiver-v0.2.3)
+- **Transfer** (الإصدار 1.0.1): ينسخ الملفات الكبيرة مع إيقاف مؤقت واستئناف وقائمة بما فشل. [التحميل](https://github.com/magdy111/Matbo-Hub/releases/tag/transfer-v1.0.1)
+- **Video Assets** (الإصدار 0.1.0): يفتح مجلد المشروع، ويعرض لكل مشهد صوره ومقاطعه بجانب النص والملاحظة، مع المفضلة وما استُخدم. [التحميل](https://github.com/magdy111/Matbo-Hub/releases/tag/video-assets-v0.1.0)
 
-لازم `dotnet --version` يطلع رقم بيبدأ بـ `10.`.
+سيُضاف شرح تثبيت بقية التطبيقات لاحقًا.
 
-**الخطوة ٥ (اختياري):** شغّل Developer Mode من Settings ← System ← For developers.
-النسخة دي unpackaged فمش محتاجاه، بس هتحتاجه لما نبني نسخة MSIX.
+</div>
 
-## ٤. البيلد والتشغيل
+- **Apps Hub** (version 0.1.31): lists the apps, checks for updates, verifies SHA-256 after every download. [Download](https://github.com/magdy111/Matbo-Hub/releases/tag/v0.1.31)
+- **Project Archiver** (version 0.2.3, beta): packs a Premiere Pro, After Effects or DaVinci Resolve project with the media it uses into one archive, and restores it later. [Download](https://github.com/magdy111/Matbo-Hub/releases/tag/project-archiver-v0.2.3)
+- **Transfer** (version 1.0.1): copies large files with pause, resume and a list of what failed. [Download](https://github.com/magdy111/Matbo-Hub/releases/tag/transfer-v1.0.1)
+- **Video Assets** (version 0.1.0): opens a project folder and shows each scene's images and clips beside its script and a note, plus favourites and what you already used. [Download](https://github.com/magdy111/Matbo-Hub/releases/tag/video-assets-v0.1.0)
 
-**الخطوة ١:** فك ضغط الـ zip في مكان ثابت، مثلاً `C:\AppsHub-Windows`.
+Install steps for the other apps will be added later.
 
-**الخطوة ٢:** افتح PowerShell جوّه المجلد:
+## معاينات الواجهة | Interface previews
 
-```powershell
-cd C:\AppsHub-Windows
-```
+<div dir="rtl">
 
-**الخطوة ٣:** نزّل الحزم:
+هذه معاينات مرسومة للواجهة ببيانات تجريبية، وليست لقطات شاشة من ويندوز. ستحل محلها لقطات حقيقية. تطبيق Apps Hub وتطبيق Video Assets بلا صور حتى الآن.
 
-```powershell
-dotnet restore src\AppsHub\AppsHub.csproj
-```
+</div>
 
-**الخطوة ٤:** اعمل build:
+These are rendered previews of the interface with sample data, not screenshots taken on Windows. Real screenshots will replace them. Apps Hub and Video Assets have no images yet.
 
-```powershell
-dotnet publish src\AppsHub\AppsHub.csproj -c Release -o publish
-```
+<!-- To swap in a real screenshot, change only the image URL on its line. -->
+**Project Archiver**
 
-**الخطوة ٥:** شغّل:
+<img src="https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.2/project-archiver-1-scan.png" width="520" alt="Project Archiver interface preview, sample data">
 
-```powershell
-.\publish\AppsHub.exe
-```
+**Transfer**
 
-**طريقة تانية أسرع (لو نصّبت WinApp CLI):**
-
-```powershell
-cd src\AppsHub
-winapp run
-```
-
-ولو حصل كراش وعايز تفاصيل:
-
-```powershell
-winapp run --debug-output
-```
-
-## ٥. إيه اللي تشوفه
-
-- نافذة بتصميم ويندوز ١١: خلفية Mica، شريط جانبي، أيقونة النافذة.
-- أيقونة AppsHub في التراي: كليك يمين ← Open / Check for updates / Exit، ودبل كليك يفتح النافذة.
-- شاشة **Apps**: التطبيقات اللي في السجل، وحالة كل واحد: متثبت، وفيه تحديث، ولا لسه مفيش نسخة ويندوز ("غير متاح بعد").
-- شاشة **Updates**: زرار "Check now" ونتيجة الفحص ووقت آخر فحص.
-- **لما النت يقطع**: شريط هادي فوق الشاشة بيقول "Offline، دي آخر نتيجة اتعملت الساعة كذا"، والبرنامج بيسكت نص ساعة بدل ما يفضل يحاول ويصرف من الباقة. أيقونة التراي كمان بتقولك آخر فحص كان الساعة كام.
-- **النافذة بتفتح بنفس الحجم اللي سبتها بيه**، ولو كنت مكبّرها بتفتح مكبّرة.
-- **الشكل الجديد زي المتجر**: شريط جانبي بأيقونات، بحث فوق، صفحة رئيسية فيها تطبيق مختار وتطبيقاتك وحالة التحديث، وصفحة لكل تطبيق بنفس ترتيب صفحة المتجر.
-- **الواجهة عربي وإنجليزي**: زرار اللغة تحت في الشريط الجانبي، بضغطة واحدة كل الواجهة تتحول من غير ما تقفل البرنامج، والعربي بيمشي من اليمين للشمال.
-- شاشة **What was sent**: بتقول إيه اللي بيتبعت وإمتى، وفين ملف اللوج.
-- **Settings**: تحط فيها لينك الكتالوج (JSON)، القناة (stable/beta)، وكل كام ساعة يفحص، وحالة المساعد (متسجّل / شغال) وزرار يرجّعه، وزرار **Copy settings** بيحط ملخص إعداداتك كنص في الكليبورد عشان تلزقه لما تسأل عن أي حاجة.
-- **Send a report** في صفحة كل تطبيق: اللوج بيروح على السيرفر بتاعنا وبيعمل Issue في ريبو `appshub-logs` الخاص، ولو السيرفر مش راد بيفتح صفحة GitHub متعبّية. اللي بيتبعت هو الملخص واللوج بس، من غير اسم الجهاز ولا اسم المستخدم.
-- **التقرير بيتبعت لوحده** أول ما يحصل عطل: فشل تثبيت، أو البرنامج وقع، أو نسخة جديدة مشتغلش فرجّعنا اللي قبلها. مرة واحدة لكل مشكلة، وتلاتة في اليوم كحد أقصى، واللي ميقدرش يطلع (النت مقطوع) بيتحفظ ويطلع أول ما النت يرجع. فيه مفتاح في الإعدادات بيقفله.
-- **Report a problem** لو عايز الملف بنفسك: بيعمل zip في `%LOCALAPPDATA%\AppsHub\reports` فيه اللوج والإعدادات وقائمة اللي متثبت، على جهازك بس ومش بيتبعت لحد، وفيه زرار **Show the file** بيوريك مكانه.
-- **Builder** أداة خاصة بصاحب الجهاز، وبتظهر بس على الجهاز اللي اشتغل عليه الـ Hub قبل كده. على أي جهاز تاني الشاشة دي مش موجودة أصلاً، والباقي شغال عادي.
-- **Builder** (تحت Library في الشريط الجانبي): تجيب مجلد مشروع أو تسحب مجلد/zip على الصفحة، فيبني ويعمل zip ويضيف التطبيق للقائمة ويثبّته ويفتحه، بخمس خطوات ولوج بيظهر سطر بسطر وزرار Cancel.
-
-### التطبيقات بتتثبت فين
-
-- مجلد النسخة: `C:\Program Files\AppsHub\apps\<اسم التطبيق>\<رقم النسخة>`
-- ملف صغير في بروفايلك بيقول النسخة الحالية: `%LOCALAPPDATA%\AppsHub\pointers\<اسم التطبيق>.txt`
-- التحديث بينزّل النسخة الجديدة في مجلد جديد، وما بيمسحش القديمة، فلو الجديدة فيها مشكلة تقدر ترجع للقديمة من غير ما تطلب إذن ويندوز تاني.
-
-**إذن ويندوز (UAC):** الكتابة في `C:\Program Files` محتاجة صلاحيات أدمن، والإذن ده بقى **مرة واحدة بس**:
-- السطّاب (`AppsHub-Setup-<version>.exe`) أصلاً شغال بصلاحيات أدمن، فبيعمل مهمة مجدولة اسمها `AppsHub\Helper` من غير ما يسألك أي حاجة زيادة.
-- المهمة دي بتشغّل مساعد صغير (Helper) بيقعد في الخلفية، وهو اللي بيكتب النسخ الجديدة في `C:\Program Files` بدالك، فالتحديثات بعد كده بتحصل من غير أي نافذة إذن.
-- لو نزّلت النسخة الجديدة بالسطّاب نفسه، الإذن اللي هتدوس عليه Yes مرة واحدة بيسجّل المهمة في نفس اللحظة.
-- لو المهمة اتشالت من الجهاز، التحديث هيرجع يطلب الإذن **مرة واحدة** بس، و**Settings** فيها سطر بيقولك المساعد متسجّل ولا لأ وزرار **Put it back** يرجّعه.
-- لو دوست **No** في نافذة الإذن، التثبيت بيتلغى وما بيتغيرش أي حاجة.
-- كل طلب للمساعد موقّع بمفتاح خاص بحسابك على الجهاز (`%LOCALAPPDATA%\AppsHub\helper.key`)، فمفيش برنامج تاني يقدر يخليه يكتب حاجة.
-
-ملف اللوج: `%LOCALAPPDATA%\AppsHub\logs\hub.log`
-الإعدادات: `%LOCALAPPDATA%\AppsHub\settings.json`
-
-**ملاحظة مهمة:** النسخة دي مش موقّعة رقمياً، فأول مرة تشغّلها ويندوز ممكن يطلعلك "Windows protected your PC".
-دوس **More info** ← **Run anyway**. ده طبيعي، التوقيع المدفوع مؤجل لحد ما نبقى ننشر للناس.
-
-ولو ويندوز وقف `Setup-and-Run.cmd` وقال إنه ملف من مصدر غير معروف: ابعتلي نص الرسالة اللي ظهرت زي ما هي (نسخ أو صورة)، وأنا أقولك تعمل إيه.
-
-## ٦. لو عايز ترفعه على GitHub (اختياري)
-
-الـ workflow اللي في `.github/workflows/build.yml` بيبني zip على كل push، لكنه مش هيعمل حاجة غير لما الريبو يبقى موجود.
-
-```powershell
-cd C:\AppsHub-Windows
-git init
-git add .
-git commit -m "AppsHub M0"
-gh repo create appshub-windows --private --source . --push
-```
-
-لو `gh` مش متثبت: `winget install --id GitHub.cli -e`. أو اعمل الريبو من الموقع (Private) وبعدين:
-
-```powershell
-git remote add origin https://github.com/<اسمك>/appshub-windows.git
-git branch -M main
-git push -u origin main
-```
-
-بعد الـ push: تبويب Actions ← build ← هتلاقي `AppsHub-win-x64.zip` و`build-log` في Artifacts.
-
-## ٧. لو حصل خطأ
-
-**أسهل طريق:** مش محتاج تعمل حاجة. التقرير بيتبعت لوحده أول ما يحصل عطل، والملخص واللوج بيوصلوا على طول. ولو حبيت تبعت حاجة بإيدك، افتح صفحة التطبيق ودوس **Send a report**؛ ولو عايز الملف نفسه على جهازك، **Report a problem** بيعمله في `%LOCALAPPDATA%\AppsHub\reports`.
-
-ولو الصفحة نفسها مش بتفتح، ابعتلي الأربعة دول:
-
-1. ملف `setup-log.txt` اللي جنب `Setup-and-Run.cmd`
-   ولو موجود كمان `%LOCALAPPDATA%\AppsHub\startup-error.txt`
-2. آخر ٥٠ سطر من `%LOCALAPPDATA%\AppsHub\logs\hub.log`
-3. صورة الشاشة للخطأ
-4. ناتج `winapp run --debug-output` لو استخدمته
-
-**لو ظهرت رسالة فيها `WMC1509` أو `WMC9999`:** دي أعراض بتتبع خطأ C# قبلها في نفس اللوج، مش مشكلة في الـ XAML نفسه.
-أول سطر فيه `error CS` هو المشكلة الحقيقية، والـ `Setup-and-Run.cmd` بيطبع لك أول الأخطاء في آخر الشاشة عشان تشوفها من غير ما تفتح اللوج.
-
-**لو التطبيق فتح وقفل فوراً من غير نافذة:** الـ `Setup-and-Run.cmd` بقى يشغّل AppsHub في نفس شباك الـ cmd
-ويستنى لحد ما يقفل، وبعدها يطبع كود الخروج ومعناه، ولو التطبيق نفسه وقع بيطلع رسالة ويندوز فيها نص المشكلة.
-وفي الحالة دي هتلاقي ملف `%LOCALAPPDATA%\AppsHub\startup-error.txt` فيه آخر خطأ كتبه التطبيق.
-
-## ٨. إيه اللي **متجربش** (اقرا الجزء ده)
-
-الكود ده اتكتب على جهاز مش ويندوز، و**معملوش كومبايل ولا مرة**.
-يعني أول كومبايل في الدنيا هيبقى على جهازك أو على GitHub Actions. بالتالي دي حاجات متأكدش منها:
-
-- إن المشروع بيتكومبايل أصلاً من غير أخطاء
-- خلفية Mica وشريط العنوان
-- أيقونة التراي والمنيو بتاعها
-- قراءة الكتالوج من النت
-- حفظ الإعدادات وقراءتها
-- التنقل بين الشاشات
-- إن `dotnet publish` بيطلع نسخة تشتغل لوحدها
-- الـ workflow بتاع GitHub Actions (معملوش run)
-- المهمة المجدولة `AppsHub\Helper` والمساعد بتاعها: جداد في النسخة دي، ولسه متجربوش ولا مرة
-- صفحة **Builder** والبيلد نفسه: الكود موجود بس متجربش على مشروع حقيقي ولا مرة، وأول بيلد على جهازك هو الاختبار
-- وضع **Offline**: الباك-أوف نص الساعة ومتى بيتفعّل اتحسبوا على الورق، لسه متجربوش على نت مقطوع فعلاً
-- **حفظ حجم النافذة**: بيرجّع الحجم اللي كان محفوظ، بس لسه متجربش على شاشة تانية أو بعد تغيير الدقة
-- زرار **Send a report** والإرسال التلقائي: الكود موجود، لسه متجربش على جهازك
-- زرار **Copy settings** والكليبورد: لسه متجربش
-- **الشكل الجديد وقلب اللغة**: الكود اتكتب ومحدش شغّله، فأول تشغيل عندك هو الاختبار. لو حصلت مشكلة في الاتجاه (عربي/إنجليزي) ابعتها وأنا أصلحها
-- **محتوى Builder لسه إنجليزي في أجزاء منه** (اللوج نفسه وسطور البيلد)، والشاشات التانية كلها عربي
-- أي حاجة عربية أو RTL (النسخة دي واجهتها إنجليزي، العربي في مرحلة جاية)
-
-لو ظهرت أخطاء كومبايل، ابعتها زي ما هي وأنا أصلحها وأبعتلك نسخة تانية.
-
-## ٩. اللي جاي
-
-- **M1 (شغال دلوقتي):** التحميل وفحص SHA-256 والتثبيت في `C:\Program Files` والرجوع لآخر نسخة، الكود موجود، مستني أول ريبو حقيقي فيه Release عشان يتجرب عليه.
-- رفع اللوج: **شغال** — بيتبعت لوحده عند العطل، وبزرار لو حبيت.
-- واجهة عربي RTL زي الموك-أب.
-- نسخ ويندوز من التطبيقات: Project Archiver الأول، بعده Video Assets وBuild Apps.
-
-## ١٠. ملفات المشروع
-
-```
-Setup-and-Run.cmd        دبل كليك: يثبّت .NET 10 لو ناقص، يبني، ويشغّل
-tools/install-dotnet.ps1 تثبيت .NET من غير صلاحيات أدمن
-src/AppsHub/            الكود
-  MainWindow.xaml       النافذة والتنقل
-  Pages/                Apps / Updates / What was sent / Settings / Builder
-  Services/             التراي، اللوج، الإعدادات، قراءة الكتالوج، التحديثات
-                        والمساعد: HelperProtocol / HelperServer / HelperClient / HelperTask
-                        والبيلد: BuildManifest / BuildRunner / BuildStore / LocalCatalog
-                        والتقرير: ProblemReport.cs / LogReport.cs / AutoReport.cs
-  Assets/               الأيقونات
-catalog/catalog.json    كتالوج تجريبي (بيتقرا من Settings)
-.github/workflows/build.yml   بيبني zip على كل push
-docs/logs-repo.example.yml    قالب رفع اللوج (مش مفعّل)
-```
-
-## تطبيق Video Assets
-
-أول تطبيق ويندوز حقيقي في العيلة، بيتثبت من الـ Hub نفسه في `C:\Program Files\AppsHub\apps\video-assets`.
-
-- بتفتح مجلد مشروع، وهو يقراه ويقسّمه سينات (كل سين فولدر).
-- شبكة لكل سين فيها الصور والكليبات، ونجمة للمفضّل، ومربع أخضر للي استخدمته.
-- السكربت والملاحظة جانب الصور، والمفضلة والـ Used بيتجمعوا من كل السينات.
-- ملفاتك زي ما هي: مفيش تسمية ولا نقل ولا مسح، وكل حاجة بيتحفظ في AppData.
+<img src="https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-1-main.png" width="520" alt="Transfer interface preview, sample data">
