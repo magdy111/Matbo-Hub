@@ -254,7 +254,7 @@ public static class ReleasesClient
                     Notes = entry.Notes,
                     NotesAr = entry.NotesAr,
                     Screenshots = entry.Screenshots ?? new List<string>(),
-                    IconUrl = entry.Icon ?? "",
+                    IconUrl = entry.IconUrl ?? "",
                     Prerelease = entry.Prerelease,
                     PublishedAt = ParseDate(entry.Published),
                     Assets = new List<ReleaseAsset>

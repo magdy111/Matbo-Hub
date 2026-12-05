@@ -20,6 +20,12 @@ public sealed class ReleaseInfo
 
     /// <summary>The changelog in Arabic, when the catalog carries one.</summary>
     public string NotesAr { get; init; } = "";
+
+    /// <summary>Image URLs published with the release, in the order they should be shown.</summary>
+    public List<string> Screenshots { get; init; } = new();
+
+    /// <summary>The icon published with the release, used before the app is installed.</summary>
+    public string IconUrl { get; init; } = "";
     public DateTimeOffset? PublishedAt { get; init; }
     public bool Prerelease { get; init; }
     public List<ReleaseAsset> Assets { get; init; } = new();
