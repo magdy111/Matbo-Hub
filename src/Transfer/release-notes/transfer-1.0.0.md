@@ -1,10 +1,6 @@
-<!-- catalog:notes-ar -->
-
 # نقل 1.0.0
 
 **هذه أول نسخة. اقرأ القسم الأخير قبل تشغيلها: فيه أجزاء لم تُجرَّب على ويندوز بعد.**
-
-دليل الاستخدام الكامل بالعربية والإنجليزية: ملف `HOW-TO-AR-EN.txt` داخل الملف المضغوط، ومرفق بهذه الصفحة بصيغة markdown. فيه أول تشغيل، وتحذير ويندوز، والنسخ واللصق، والإيقاف المؤقت والاستئناف، وما يفعله مفتاح Ctrl+V وما لا يفعله.
 
 ## ما تفعله هذه النسخة
 
@@ -61,11 +57,7 @@
 
 ---
 
-<!-- catalog:notes-en -->
-
 # Transfer 1.0.0 (English)
-
-Full instructions in Arabic and English: `HOW-TO-AR-EN.txt` inside the zip, and attached to this page as markdown. It covers the first run, the Windows warning, copy and paste, pause and resume, and what the Ctrl+V switch does and does not do.
 
 First build. Read the last section before running it: some parts have never run on Windows.
 

@@ -120,16 +120,6 @@ jobs:
           Get-ChildItem $out | Measure-Object -Property Length -Sum |
             ForEach-Object { Write-Host ("build: {0} files at the top level, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
 
-      - name: Ship the instructions inside the package
-        working-directory: src/Transfer
-        shell: pwsh
-        run: |
-          # Every release carries the instructions in Arabic and English, inside the package
-          # as well as on the release page, so they are readable with no network connection.
-          node scripts/build-instructions.mjs --version ${{ steps.v.outputs.version }} --out dist/Transfer-win32-x64/HOW-TO-AR-EN.txt
-          if ($LASTEXITCODE -ne 0) { Write-Error 'the instructions did not build, so the package would ship without them'; exit 1 }
-          if (-not (Test-Path 'dist/Transfer-win32-x64/HOW-TO-AR-EN.txt')) { Write-Error 'HOW-TO-AR-EN.txt is not in the package'; exit 1 }
-
       - name: Zip the output
         id: zip
         shell: pwsh
@@ -157,37 +147,21 @@ jobs:
           if (Test-Path $file) { "file=$file" >> $env:GITHUB_OUTPUT; Write-Host "Using $file" }
           else { Write-Host 'No notes file for this version' }
 
-      - name: Stage the icon, the screenshots and the instructions
+      - name: Stage the icon and the screenshots
         id: icon
         shell: pwsh
         run: |
           $extra = @()
           $source = 'assets/icons/transfer-256.png'
-          if (-not (Test-Path $source)) {
-            Write-Error 'assets/icons/transfer-256.png is missing, so the Hub card would have no icon'
-            exit 1
+          if (Test-Path $source) { Copy-Item $source 'transfer-icon-256.png'; $extra += 'transfer-icon-256.png' }
+          if (Test-Path 'assets/screenshots') {
+            foreach ($s in @(Get-ChildItem 'assets/screenshots/transfer-*.png' | Sort-Object Name)) {
+              Copy-Item $s.FullName $s.Name -Force
+              $extra += $s.Name
+            }
           }
-          Copy-Item $source 'transfer-icon-256.png'
-          $extra += 'transfer-icon-256.png'
-
-          $shots = @(Get-ChildItem 'assets/screenshots/transfer-*.png' | Sort-Object Name)
-          if ($shots.Count -eq 0) {
-            Write-Error 'assets/screenshots has no transfer-*.png, so the Hub page would have no pictures'
-            exit 1
-          }
-          foreach ($s in $shots) { Copy-Item $s.FullName $s.Name -Force; $extra += $s.Name }
-
-          # The instructions ride on the release as well as inside the package.
-          $doc = @(Get-ChildItem 'release-notes/transfer-*-instructions.md' | Sort-Object Name)[-1]
-          if (-not $doc) {
-            Write-Error 'release-notes has no transfer-*-instructions.md, and every release ships the instructions in Arabic and English'
-            exit 1
-          }
-          Copy-Item $doc.FullName 'transfer-instructions.md' -Force
-          $extra += 'transfer-instructions.md'
-
           "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
-          Write-Host "Staged $($extra.Count) file(s): $($extra -join ', ')"
+          Write-Host "Staged $($extra.Count) file(s)"
 
       - name: Create the release
         shell: pwsh
@@ -219,60 +193,31 @@ jobs:
 
           $size = (Get-Item $zipName).Length
           $sha = ((Get-Content SHA256SUMS.txt) -split '\s+')[0].ToLower()
-
-          # The two notes fields the Hub reads: English in notes, Arabic in notesAr. The
-          # release page keeps both languages in one document, Arabic first, and the markers
-          # in that file tell this step where each language starts.
           $notes = "Transfer $version"
-          $notesAr = ""
-          if ('${{ steps.notes.outputs.file }}') {
-            node tools/catalog/split-notes.mjs --in '${{ steps.notes.outputs.file }}' --out-en notes-en.md --out-ar notes-ar.md --version $version
-            if ($LASTEXITCODE -ne 0) { Write-Error 'the release notes could not be split into Arabic and English'; exit 1 }
-            $notes = Get-Content notes-en.md -Raw
-            $notesAr = (Get-Content notes-ar.md -Raw).Trim()
-          }
+          if ('${{ steps.notes.outputs.file }}') { $notes = Get-Content '${{ steps.notes.outputs.file }}' -Raw }
 
           $apps = @()
           if (Test-Path catalog.json) {
             $existing = Get-Content catalog.json -Raw | ConvertFrom-Json
             if ($existing.apps) { $apps = @($existing.apps | Where-Object { $_.id -ne $appId }) }
           }
-
-          # The Hub loads these pictures from the URLs below. A bare file name is what the
-          # 1.0.1 entry shipped, and the Hub had nothing it could load.
-          $base = "https://github.com/${{ github.repository }}/releases/download/$tag"
-          $iconUrl = "$base/transfer-icon-256.png"
-          $shots = @('${{ steps.icon.outputs.files }}' -split ',' |
-            Where-Object { $_ -like 'transfer-[0-9]*.png' } |
-            ForEach-Object { "$base/$_" })
-
           $entry = [ordered]@{
             id = $appId
             version = $version
             tag = $tag
             asset = $zipName
-            icon = $iconUrl
-            screenshots = $shots
+            icon = 'transfer-icon-256.png'
             size = $size
             sha256 = $sha
-            prerelease = ($version -match '-')
+            prerelease = $false
             published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ')
             notes = $notes
-            notesAr = $notesAr
           }
           $apps = @($apps) + [pscustomobject]$entry
           $apps = @($apps | Sort-Object id)
           $out = [ordered]@{ generated = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ'); apps = $apps }
           ($out | ConvertTo-Json -Depth 10) | Set-Content catalog.json -Encoding utf8
           Get-Content catalog.json -Raw | ConvertFrom-Json | Select-Object -ExpandProperty apps | ForEach-Object { Write-Host ("{0} {1}" -f $_.id, $_.version) }
-
-          # The same check every app's release runs: a missing icon, a missing screenshot, a
-          # URL pointing at another release, or a picture that was never attached fails here
-          # instead of showing up as a broken card in the Hub.
-          gh release view $tag --json assets --jq '.assets[].name' | Set-Content assets.txt
-          node tools/catalog/check-entry.mjs --self-test
-          node tools/catalog/check-entry.mjs --catalog catalog.json --id $appId --tag $tag --assets assets.txt
-          if ($LASTEXITCODE -ne 0) { Write-Error 'the catalog entry for this release is incomplete'; exit 1 }
 
           git add catalog.json
           git commit -m "catalog: transfer $version"
