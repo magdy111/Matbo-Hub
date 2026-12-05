@@ -5,8 +5,13 @@
 ; so a fresh install from this setup and a self-update end up in exactly the same shape,
 ; and the Hub only has to notice where it is running from.
 ;
-; The Windows App Runtime is not carried inside this file. It is downloaded at install
-; time when it is missing, which keeps the installer near 12 MB instead of about 132 MB.
+; Nothing is carried inside this file except the Hub itself. Both runtimes it needs are
+; fetched at install time, and only when they are missing:
+;   - .NET 10 Desktop Runtime (about 57 MB): before anything is written, so a machine that
+;     cannot get it is left exactly as it was.
+;   - Windows App Runtime 2.7 (about 120 MB): after the files are in place.
+; A machine that already has them downloads neither, and the Hub's own updates never carry
+; them: an update only ever replaces the app, about 12 MB.
 
 ; The workflow sets APPSHUB_VERSION. Using the environment instead of /D keeps the
 ; version as a plain string, so a value like 0.1.12 cannot be read as a number.
@@ -66,6 +71,11 @@ Type: filesandordirs; Name: "{localappdata}\AppsHub"
 UninstalledAll=Apps Hub was removed.%n%nFolders that Apps Hub created for other apps were left in place.
 
 [Code]
+const
+  ; The 10.0 channel link Microsoft keeps current. It always points at the newest 10.0 patch,
+  ; so this setup does not have to be rebuilt every time .NET ships one.
+  DotNetUrl = 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe';
+
 function NeedRuntime(): Boolean;
 var
   ResultCode: Integer;
@@ -73,4 +83,95 @@ var
 begin
   Params := '-NoProfile -ExecutionPolicy Bypass -Command "exit [int](-not (Get-AppxPackage -Name ''Microsoft.WindowsAppRuntime.2.7*''))"';
   Result := not (Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0));
+end;
+
+{ True when this machine has no .NET 10 desktop runtime. Microsoft's installers keep one value
+  per installed version under this key, and the Hub cannot start without a 10.x one. }
+function NeedDotNet(): Boolean;
+var
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  Result := True;
+
+  if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Names) then
+  begin
+    for I := 0 to GetArrayLength(Names) - 1 do
+    begin
+      if Pos('10.', Names[I]) = 1 then
+      begin
+        Result := False;
+        exit;
+      end;
+    end;
+  end;
+end;
+
+{ Before anything is written to disk, so a machine that cannot get the runtime is left exactly
+  as it was, instead of ending up with a Hub that will not start. }
+procedure InstallDotNetIfNeeded();
+var
+  ResultCode: Integer;
+  Target: String;
+  Command: String;
+begin
+  if not NeedDotNet() then
+    exit;
+
+  Target := ExpandConstant('{tmp}\windowsdesktop-runtime-10-win-x64.exe');
+
+  WizardForm.StatusLabel.Caption := 'Downloading the .NET 10 Desktop Runtime (about 57 MB, one time)...';
+  WizardForm.Update;
+
+  Command := '-fsSL --retry 3 --retry-delay 2 -o "' + Target + '" "' + DotNetUrl + '"';
+  if (not Exec('curl.exe', Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
+     (ResultCode <> 0) or (not FileExists(Target)) then
+  begin
+    MsgBox('Apps Hub needs the .NET 10 Desktop Runtime, and it could not be downloaded.' + #13#10#13#10 +
+           'Check the connection and run this setup again, or install the runtime once from:' + #13#10 +
+           DotNetUrl + #13#10#13#10 +
+           'Nothing was installed.', mbError, MB_OK);
+    Abort;
+  end;
+
+  WizardForm.StatusLabel.Caption := 'Installing the .NET 10 Desktop Runtime...';
+  WizardForm.Update;
+
+  { 3010 and 1641 both mean the runtime went in and Windows wants a restart. Not a failure. }
+  if (not Exec(Target, '/install /quiet /norestart', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
+     ((ResultCode <> 0) and (ResultCode <> 3010) and (ResultCode <> 1641)) then
+  begin
+    MsgBox('The .NET 10 Desktop Runtime did not install (code ' + IntToStr(ResultCode) + ').' + #13#10#13#10 +
+           'Install it once from:' + #13#10 + DotNetUrl + #13#10#13#10 +
+           'Then run this setup again. Nothing was installed.', mbError, MB_OK);
+    Abort;
+  end;
+
+  if NeedDotNet() then
+  begin
+    MsgBox('The .NET 10 Desktop Runtime reported success, but Windows still does not list it.' + #13#10#13#10 +
+           'Restart Windows and run this setup again. Nothing was installed.', mbError, MB_OK);
+    Abort;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+  begin
+    InstallDotNetIfNeeded();
+  end;
+
+  { The Windows App Runtime is installed after the files, so the only thing left is to say so
+    plainly when it did not arrive: otherwise the Hub installs and then refuses to open. }
+  if CurStep = ssDone then
+  begin
+    if NeedRuntime() then
+    begin
+      MsgBox('Apps Hub was installed, but the Windows App Runtime is still missing, so it will not open yet.' + #13#10#13#10 +
+             'Install it once from:' + #13#10 +
+             'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' + #13#10#13#10 +
+             'Then open Apps Hub again.', mbError, MB_OK);
+    end;
+  end;
 end;
