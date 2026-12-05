@@ -69,6 +69,10 @@ public static class CaptureMode
                 () => window.CaptureOpenApp("project-archiver"));
             failed += await ShotAsync(window, folder, "04-builder", () => window.CaptureNavigate("builder"));
 
+            // The Updates page carries the catalog trust line: which catalog is in use, and how
+            // far it can be trusted. It is a page of its own, so it gets its own picture.
+            failed += await ShotAsync(window, folder, "08-updates", () => window.CaptureNavigate("updates"));
+
             window.CaptureSize(960, 820);
             await SettleAsync(1200);
 
