@@ -1,7 +1,19 @@
 'use strict';
 const { app, BrowserWindow, dialog, Menu } = require('electron');
 const path = require('path');
+const os = require('os');
 const { start } = require('./src/server');
+
+// Everything this app writes on a machine lives in one folder: the Chromium profile,
+// settings.json, the log and the auto-report queue. Nothing goes to Program Files,
+// the registry, a service or a scheduled task.
+const dataRoot = process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share');
+app.setPath('userData', path.join(dataRoot, 'ProjectArchiver'));
+
+// No background networking and no spellcheck: the only request this app makes on its
+// own is the log report in src/applog.js, to the Worker named there.
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
 const ar = () => true;
 async function pick(kind) {
   const win = BrowserWindow.getAllWindows()[0];
@@ -20,7 +32,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const { port } = await start({ pick });
-  const win = new BrowserWindow({ width: 1100, height: 760, minWidth: 820, minHeight: 600, backgroundColor: '#202020', title: 'أرشيف المشاريع', icon: path.join(__dirname, 'assets', 'app.png'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+  const win = new BrowserWindow({ width: 1100, height: 760, minWidth: 820, minHeight: 600, backgroundColor: '#202020', title: 'أرشيف المشاريع', icon: path.join(__dirname, 'assets', 'app.png'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false } });
   win.loadURL('http://127.0.0.1:' + port + '/');
 });
 app.on('window-all-closed', () => app.quit());
