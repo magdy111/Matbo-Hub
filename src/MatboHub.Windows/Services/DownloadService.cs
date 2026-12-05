@@ -238,7 +238,7 @@ public static class DownloadService
     {
         try
         {
-            File.WriteAllText(statePath, JsonSerializer.Serialize(state, StateOptions));
+            SafeFile.WriteAll(statePath, JsonSerializer.Serialize(state, StateOptions));
         }
         catch (Exception ex)
         {
@@ -400,7 +400,7 @@ public static class DownloadService
 
         var buffer = new byte[81920];
         int read;
-        while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+        while ((read = await IdleRead.ReadAsync(input, buffer.AsMemory(0, buffer.Length), IdleRead.DefaultIdle, token)) > 0)
         {
             await output.WriteAsync(buffer.AsMemory(0, read), token);
             counter.Add(read);
@@ -446,7 +446,7 @@ public static class DownloadService
             using (var output = File.Create(file))
             {
                 int read;
-                while ((read = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), token)) > 0)
+                while ((read = await IdleRead.ReadAsync(input, buffer.AsMemory(0, buffer.Length), IdleRead.DefaultIdle, token)) > 0)
                 {
                     await output.WriteAsync(buffer.AsMemory(0, read), token);
                     counter.Add(read);

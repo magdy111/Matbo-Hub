@@ -12,6 +12,7 @@ PanelDataLocatorTests.All();
 PanelThumbKeysTests.All();
 SafeFileTests.All();
 LibraryTextTests.All();
+IdleReadTests.All();
 VersionUtilTests.All();
 
 Console.WriteLine($"\n{T.Passed} passed, {T.Failures} failed");

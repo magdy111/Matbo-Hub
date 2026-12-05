@@ -61,7 +61,7 @@ public static class PendingMarker
                 PreviousVersion = previousVersion,
                 At = DateTimeOffset.Now
             };
-            File.WriteAllText(PathFor(id), JsonSerializer.Serialize(pending, Options));
+            SafeFile.WriteAll(PathFor(id), JsonSerializer.Serialize(pending, Options));
             Log.Info($"Health: waiting for {id} {version} to confirm it started (coming from {previousVersion})");
         }
         catch (Exception ex)

@@ -262,7 +262,7 @@ public static class InstallService
             var previousVersion = previous?.Version ?? "";
 
             Directory.CreateDirectory(PointerFolder);
-            File.WriteAllText(PointerFile(id), version);
+            SafeFile.WriteAll(PointerFile(id), version);
 
             all[id] = new InstalledApp
             {
@@ -332,7 +332,7 @@ public static class InstallService
             all.TryGetValue(id, out var previous);
 
             Directory.CreateDirectory(PointerFolder);
-            File.WriteAllText(PointerFile(id), version);
+            SafeFile.WriteAll(PointerFile(id), version);
 
             all[id] = new InstalledApp
             {
@@ -533,7 +533,7 @@ public static class InstallService
             if (string.IsNullOrEmpty(version)) return false;
 
             Directory.CreateDirectory(PointerFolder);
-            File.WriteAllText(PointerFile(id), version);
+            SafeFile.WriteAll(PointerFile(id), version);
 
             var all = InstalledStore.Load();
             if (all.TryGetValue(id, out var state))
@@ -689,7 +689,7 @@ public static class InstallService
 
             var currentVersion = state.Version;
             Directory.CreateDirectory(PointerFolder);
-            File.WriteAllText(PointerFile(id), state.PreviousVersion);
+            SafeFile.WriteAll(PointerFile(id), state.PreviousVersion);
 
             state.PreviousVersion = currentVersion;
             state.Version = CurrentVersion(id);
