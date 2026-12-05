@@ -482,33 +482,41 @@ public sealed partial class AppDetailPage : Page
         var result = await LogReport.SendAsync(_entry.Id, _entry.Name);
         SetBusy(false, "");
 
-        switch (result.Outcome)
+        // A dialog that cannot open (a window mid-close) must not take the whole Hub down: this is an async void handler.
+        try
         {
-            case LogReportOutcome.Sent:
-                await ShowReportDialog(
-                    Localization.T("detail.reportsent"),
-                    string.Format(Localization.T("detail.reportsent.body"), result.Message),
-                    Localization.T("detail.openissue"),
-                    result.IssueUrl);
-                break;
+            switch (result.Outcome)
+            {
+                case LogReportOutcome.Sent:
+                    await ShowReportDialog(
+                        Localization.T("detail.reportsent"),
+                        string.Format(Localization.T("detail.reportsent.body"), result.Message),
+                        Localization.T("detail.openissue"),
+                        result.IssueUrl);
+                    break;
 
-            case LogReportOutcome.BrowserOpened:
-                SetStatus(InfoBarSeverity.Success, Localization.T("detail.reportsent"),
-                    Localization.T("detail.reportbrowser"));
-                break;
+                case LogReportOutcome.BrowserOpened:
+                    SetStatus(InfoBarSeverity.Success, Localization.T("detail.reportsent"),
+                        Localization.T("detail.reportbrowser"));
+                    break;
 
-            case LogReportOutcome.ClipboardOnly:
-                CopyToClipboard(result.Text);
-                await ShowReportDialog(
-                    Localization.T("detail.reporttoolong"),
-                    string.Format(Localization.T("detail.reporttoolong.body"), result.Url),
-                    Localization.T("detail.openissue"),
-                    result.Url);
-                break;
+                case LogReportOutcome.ClipboardOnly:
+                    CopyToClipboard(result.Text);
+                    await ShowReportDialog(
+                        Localization.T("detail.reporttoolong"),
+                        string.Format(Localization.T("detail.reporttoolong.body"), result.Url),
+                        Localization.T("detail.openissue"),
+                        result.Url);
+                    break;
 
-            default:
-                SetStatus(InfoBarSeverity.Warning, Localization.T("detail.reportfailed"), result.Message);
-                break;
+                default:
+                    SetStatus(InfoBarSeverity.Warning, Localization.T("detail.reportfailed"), result.Message);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Report: the result could not be shown ({ex.GetType().Name}: {ex.Message})");
         }
     }
 
