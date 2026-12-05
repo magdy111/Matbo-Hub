@@ -42,6 +42,14 @@ public sealed class SceneEntry
 /// re-mounted and the notes still land on the right files. Schema is versioned: a later
 /// version adds fields, it does not change these.
 /// </summary>
+/// <summary>What he marked on a file, kept by its path in the project, so a scan that could
+/// not see the file - a folder renamed away, a drive asleep - does not lose the mark.</summary>
+public sealed class MediaMark
+{
+    public bool Favourite { get; set; }
+    public bool Used { get; set; }
+}
+
 public sealed class ProjectIndex
 {
     public int Schema { get; set; } = 1;
@@ -51,6 +59,21 @@ public sealed class ProjectIndex
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
     public List<MediaItem> Items { get; set; } = new();
     public List<SceneEntry> Scenes { get; set; } = new();
+
+    /// <summary>Marks by relative path. Entries are never removed, so a file that comes back
+    /// after its folder was renamed is still marked.</summary>
+    public Dictionary<string, MediaMark> Marks { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Remembers the marks of everything currently in the index.</summary>
+    public void RememberMarks()
+    {
+        foreach (var item in Items)
+        {
+            if (!Marks.TryGetValue(item.Relative, out var mark)) { mark = new MediaMark(); Marks[item.Relative] = mark; }
+            mark.Favourite = item.Favourite;
+            mark.Used = item.Used;
+        }
+    }
 
     public SceneEntry Scene(string key)
     {

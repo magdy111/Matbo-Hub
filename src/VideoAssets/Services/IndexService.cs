@@ -85,6 +85,7 @@ public static class IndexService
             try
             {
                 Directory.CreateDirectory(ProjectsDirectory);
+                index.RememberMarks();
                 index.UpdatedAt = DateTimeOffset.Now;
                 var json = JsonSerializer.Serialize(index, new JsonSerializerOptions { WriteIndented = true });
                 var file = FileFor(index.Id);
@@ -126,6 +127,7 @@ public static class IndexService
 
             var items = new List<MediaItem>();
             var scenes = new List<SceneEntry>();
+            var unreadable = new List<string>();
             var count = 0;
 
             void Take(string scene, string file)
@@ -138,6 +140,9 @@ public static class IndexService
 
                 var relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
                 known.TryGetValue(relative, out var before);
+                // A file that was out of sight for a scan - its folder renamed away, a drive
+                // asleep - comes back with the marks it had.
+                index.Marks.TryGetValue(relative, out var mark);
 
                 var item = new MediaItem
                 {
@@ -148,8 +153,8 @@ public static class IndexService
                     IsVideo = isVideo,
                     Bytes = SafeLength(file),
                     ShotKey = ShotKeyOf(file),
-                    Favourite = before?.Favourite ?? false,
-                    Used = before?.Used ?? false,
+                    Favourite = before?.Favourite ?? mark?.Favourite ?? false,
+                    Used = before?.Used ?? mark?.Used ?? false,
                     Duration = before?.Duration ?? 0
                 };
 
@@ -175,6 +180,7 @@ public static class IndexService
                 catch (Exception ex)
                 {
                     Log.Warn($"Index: {directory} could not be listed ({ex.Message})");
+                    unreadable.Add(directory);
                     return;
                 }
 
@@ -196,7 +202,8 @@ public static class IndexService
                 }
                 catch (Exception ex)
                 {
-                    Log.Warn($"Index: {directory} could not be listed ({ex.Message})");
+                    Log.Warn($"Index: {folder} could not be listed ({ex.Message})");
+                    unreadable.Add(folder);
                     return;
                 }
 
@@ -251,8 +258,28 @@ public static class IndexService
                 scenes.Add(notes.TryGetValue(key, out var kept) ? kept : new SceneEntry { Key = key });
             }
 
+            // A folder that could not be read is not a folder whose files were deleted: what
+            // the last scan found there stays in the index instead of disappearing.
+            if (unreadable.Count > 0)
+            {
+                var seen = items.Select(i => i.Relative).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var old in known.Values)
+                {
+                    if (seen.Contains(old.Relative)) continue;
+                    if (unreadable.Any(u => old.Path.StartsWith(u, StringComparison.OrdinalIgnoreCase))) items.Add(old);
+                }
+                items.Sort((a, b) =>
+                {
+                    var byScene = string.Compare(a.Scene, b.Scene, StringComparison.OrdinalIgnoreCase);
+                    if (byScene != 0) return byScene;
+                    var byShot = string.Compare(a.ShotKey, b.ShotKey, StringComparison.OrdinalIgnoreCase);
+                    return byShot != 0 ? byShot : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+                });
+            }
+
             index.Items = items;
             index.Scenes = scenes;
+            index.RememberMarks();
             index.RecomputeVariants();
             index.UpdatedAt = DateTimeOffset.Now;
 
