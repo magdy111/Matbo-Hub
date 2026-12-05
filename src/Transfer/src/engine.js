@@ -377,6 +377,16 @@ class Transfer {
         await new Promise(r => setTimeout(r, Math.min(prop.waitMs || 5000, 20000)));
         return;
       }
+      // A file that resumed from a half copy can fail its hash because the half copy was
+      // never complete: a preallocated file has its full length before its data is
+      // written, so a crash during that copy looks finished. Copy it again from zero once
+      // instead of asking him about a file that was never damaged.
+      if (cause === 'hash' && f.resumedFrom > 0 && !f.rehash) {
+        f.rehash = true; f.done = 0; f.resumedFrom = 0; f.state = 'pending';
+        this.log.info('a resumed file did not match, copying it again from the start');
+        this.save(true); this.push(true);
+        return;
+      }
       // One approved retry was the promise, and it did not work: skip the file instead of
       // opening the same card again.
       if (f.retryOnce === cause) {
