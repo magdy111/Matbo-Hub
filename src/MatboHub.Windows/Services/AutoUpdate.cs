@@ -71,7 +71,8 @@ public static class AutoUpdate
             InstallService.IsInstalling,
             AutoUpdateGate.HubUpdatePending(),
             BuildInProgress(),
-            Quiet);
+            Quiet,
+            updates.IsOffline);
         if (wait is not null)
         {
             Log.Info($"Auto: {wait}, waiting");
@@ -127,7 +128,9 @@ public static class AutoUpdate
         var download = await DownloadService.DownloadAndVerifyAsync(release, asset, temp, null, CancellationToken.None);
         if (!download.Ok || string.IsNullOrEmpty(download.FilePath))
         {
-            Log.Warn($"Auto: {row.Id} {release.Version} was not downloaded ({download.Message})");
+            // Not a reason to give up on this version: it is tried again after a pause.
+            ForgetAfterDownloadFailure(settings, row);
+            Log.Warn($"Auto: {row.Id} {release.Version} was not downloaded ({download.Message}), trying again in {AutoAttempts.DownloadPause.TotalMinutes:0} minutes");
             return;
         }
 
@@ -205,17 +208,26 @@ public static class AutoUpdate
         return string.IsNullOrEmpty(version) ? "" : System.IO.Path.Combine(InstallService.AppRoot(id), version);
     }
 
-    private static bool Attempted(HubSettings settings, AppRow row) =>
-        settings.AutoAttempted.Any(x => string.Equals(x, Key(row), StringComparison.OrdinalIgnoreCase));
+    // Pauses after a failed download live in memory for the length of the session. The saved
+    // list belongs to the settings object of this run, which is loaded afresh every time.
+    private static readonly System.Collections.Generic.Dictionary<string, DateTimeOffset> Pauses =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    private static string Key(AppRow row) => row.Id + "@" + row.AvailableVersion;
+    private static AutoAttempts Attempts(HubSettings settings) =>
+        new(settings.AutoAttempted, Pauses);
+
+    private static bool Attempted(HubSettings settings, AppRow row) =>
+        !Attempts(settings).MayTry(AutoAttempts.Key(row.Id, row.AvailableVersion), DateTimeOffset.Now);
 
     private static void Remember(HubSettings settings, AppRow row)
     {
-        var key = Key(row);
-        if (!Attempted(settings, row)) settings.AutoAttempted.Add(key);
+        Attempts(settings).Started(AutoAttempts.Key(row.Id, row.AvailableVersion));
+        SettingsStore.Save(settings);
+    }
 
-        while (settings.AutoAttempted.Count > 20) settings.AutoAttempted.RemoveAt(0);
+    private static void ForgetAfterDownloadFailure(HubSettings settings, AppRow row)
+    {
+        Attempts(settings).DownloadFailed(AutoAttempts.Key(row.Id, row.AvailableVersion), DateTimeOffset.Now);
         SettingsStore.Save(settings);
     }
 

@@ -15,8 +15,9 @@ public static class AutoUpdateGate
     public static bool HubUpdatePending() => PendingMarker.Read(PendingMarker.HubId) is not null;
 
     /// <summary>Why the updater has to wait now, or null when it may go ahead.</summary>
-    public static string? WaitReason(bool installing, bool hubUpdatePending, bool buildRunning, bool windowQuiet)
+    public static string? WaitReason(bool installing, bool hubUpdatePending, bool buildRunning, bool windowQuiet, bool offline = false)
     {
+        if (offline) return "there is no live answer from the network, only the saved catalog";
         if (installing) return "an install is running";
         if (hubUpdatePending) return "an update of the Hub is still waiting to confirm it started";
         if (buildRunning) return "a build is running";
