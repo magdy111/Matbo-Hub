@@ -258,60 +258,16 @@ public static class PanelInstall
         }
     }
 
-    private static string? _panelDataFolder;
-    private static bool _panelDataSearched;
+    private static readonly PanelDataLocator DataLocator = new();
 
     /// <summary>
     /// Where UXP put the panel's own data folder. Adobe documents getDataFolder() as surviving
     /// host upgrades but not where it lives, so this looks for it: the panel writes its outbox
-    /// there, and the Hub reads it back. When it is not found the panel still works, and only
-    /// the write-back waits for the next version.
+    /// there, and the Hub reads it back. A miss is searched for again on the next pass, because
+    /// the panel may simply not have been opened in Premiere yet.
     /// </summary>
-    private static string? FindPanelDataFolder()
-    {
-        if (_panelDataSearched) return _panelDataFolder;
-        _panelDataSearched = true;
-
-        foreach (var root in new[] { AppData, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) })
-        {
-            try
-            {
-                var start = Path.Combine(root, "Adobe");
-                if (!Directory.Exists(start)) continue;
-
-                var queue = new Queue<(string Path, int Depth)>();
-                queue.Enqueue((start, 0));
-                while (queue.Count > 0)
-                {
-                    var (current, depth) = queue.Dequeue();
-                    if (depth > 5) continue;
-
-                    string[] children;
-                    try { children = Directory.GetDirectories(current); }
-                    catch (Exception) { continue; }
-
-                    foreach (var child in children)
-                    {
-                        if (string.Equals(Path.GetFileName(child), PanelId, StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(Path.GetFileName(Path.GetDirectoryName(child) ?? ""), "data", StringComparison.OrdinalIgnoreCase))
-                        {
-                            _panelDataFolder = child;
-                            Log.Info($"Panel: the panel's data folder is {child}");
-                            return _panelDataFolder;
-                        }
-                        queue.Enqueue((child, depth + 1));
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"Panel: the panel's data folder could not be searched for ({ex.GetType().Name}: {ex.Message})");
-            }
-        }
-
-        Log.Info("Panel: the panel's data folder was not found; the panel's own favourites will start syncing after its first run in Premiere");
-        return null;
-    }
+    private static string? FindPanelDataFolder() =>
+        DataLocator.Find(new[] { AppData, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) }, PanelId);
 
     /// <summary>Read the lines the panel appended since the last pass, and only complete lines.</summary>
     private static List<PanelAction> ReadPanelActions(PanelState state)
