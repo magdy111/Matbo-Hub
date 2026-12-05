@@ -8,7 +8,11 @@
     mc:Ignorable="d"
     Title="MatboHub">
 
-    <Grid x:Name="RootGrid">
+    <!-- The Hub is dark on purpose and dark everywhere: the tokens are #202020 and #E8E6E3,
+         so the shell asks for the dark theme itself instead of borrowing whatever Windows is
+         set to. A Hub that turns light on a light desktop is a Hub whose own design stops
+         existing, and one whose headings and card names are invisible. -->
+    <Grid x:Name="RootGrid" RequestedTheme="Dark">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />

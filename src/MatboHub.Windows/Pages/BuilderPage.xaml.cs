@@ -667,6 +667,7 @@ public sealed partial class BuilderPage : Page
             PrimaryButtonText = "Show the file",
             CloseButtonText = "Close",
             DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ElementTheme.Dark,
             XamlRoot = XamlRoot
         };
 
@@ -700,7 +701,8 @@ public sealed partial class BuilderPage : Page
                 Title = title,
                 Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 CloseButtonText = "OK",
-                XamlRoot = XamlRoot
+                RequestedTheme = ElementTheme.Dark,
+            XamlRoot = XamlRoot
             };
 
             await dialog.ShowAsync();

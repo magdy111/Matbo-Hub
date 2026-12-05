@@ -217,39 +217,26 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// The page wears the Hub's own background, always, and the window is never translucent.
+    /// The design is one fixed dark page - #202020 behind #E8E6E3 text - so borrowing Windows'
+    /// theme or a Mica backdrop means the app changes colour on somebody else's desktop, and
+    /// means a window whose background is painted by the compositor instead of by the app. That
+    /// second one is why the build machine's pictures came out with nothing behind the text:
+    /// a render of a translucent window has no background in it at all.
+    /// </summary>
     private void TrySetBackdrop()
     {
         try
         {
-            if (MicaController.IsSupported())
-            {
-                SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
-                Log.Info("Backdrop: Mica");
-                return;
-            }
-            Log.Warn("Backdrop: Mica is not supported on this machine, using a solid background");
+            SystemBackdrop = null;
+            RootGrid.RequestedTheme = ElementTheme.Dark;
+            RootGrid.Background = new SolidColorBrush(Tokens.ColorBg);
+            Log.Info("Backdrop: the Hub's own dark page");
         }
         catch (Exception ex)
         {
-            Log.Warn($"Backdrop: Mica failed ({ex.Message}), using a solid background");
-        }
-
-        try
-        {
-            if (Application.Current.Resources.TryGetValue("ApplicationPageBackgroundThemeBrush", out var value)
-                && value is Brush brush)
-            {
-                RootGrid.Background = brush;
-            }
-            else
-            {
-                var dark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-                RootGrid.Background = new SolidColorBrush(dark ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Backdrop: solid background failed: {ex.Message}");
+            Log.Warn($"Backdrop: the page background failed: {ex.Message}");
         }
     }
 
@@ -259,6 +246,17 @@ public sealed partial class MainWindow : Window
         {
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
+
+            // The window is dark on every machine now, so the system's own caption buttons
+            // cannot be left to guess from the desktop's theme.
+            var bar = AppWindow.TitleBar;
+            bar.ButtonForegroundColor = Tokens.ColorText;
+            bar.ButtonHoverForegroundColor = Tokens.ColorText;
+            bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(255, 0x2A, 0x2A, 0x2A);
+            bar.ButtonPressedForegroundColor = Tokens.ColorText;
+            bar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(255, 0x33, 0x33, 0x33);
+            bar.ButtonInactiveForegroundColor = Tokens.ColorTextDim;
+
             Log.Info("Title bar: extended");
         }
         catch (Exception ex)

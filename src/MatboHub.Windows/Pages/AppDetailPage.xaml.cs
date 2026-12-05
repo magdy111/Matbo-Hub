@@ -750,6 +750,7 @@ public sealed partial class AppDetailPage : Page
             PrimaryButtonText = Localization.T("detail.busywarn.update"),
             CloseButtonText = Localization.T("detail.busywarn.wait"),
             DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ElementTheme.Dark,
             XamlRoot = XamlRoot
         };
 
@@ -769,6 +770,7 @@ public sealed partial class AppDetailPage : Page
             },
             CloseButtonText = Localization.T("detail.close"),
             DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ElementTheme.Dark,
             XamlRoot = XamlRoot
         };
 
@@ -842,6 +844,7 @@ public sealed partial class AppDetailPage : Page
             PrimaryButtonText = Localization.T("detail.remove"),
             CloseButtonText = Localization.T("detail.close"),
             DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ElementTheme.Dark,
             XamlRoot = XamlRoot
         };
 
