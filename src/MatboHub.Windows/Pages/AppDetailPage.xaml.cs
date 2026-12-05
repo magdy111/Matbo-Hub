@@ -45,6 +45,17 @@ public sealed partial class AppDetailPage : Page
             FillDiscover();
             SyncPrimary();
             Adapt();
+
+            // The blocks come in one after another when the page opens, with the same timings as
+            // everywhere else. Reduced motion leaves them all in place.
+            if (Motion.Enabled)
+            {
+                var index = 0;
+                foreach (var child in MainColumn.Children)
+                {
+                    if (child is FrameworkElement element) Motion.Reveal(element, index++);
+                }
+            }
         };
         SizeChanged += (_, _) => Adapt();
         ContentScroller.ViewChanged += (_, _) => UpdateTopBar();

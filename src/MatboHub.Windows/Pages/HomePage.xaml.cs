@@ -30,6 +30,9 @@ public sealed partial class HomePage : Page
     private readonly List<(string Id, FrameworkElement Card)> _rowCards = new();
     private double _loggedWidth = double.NaN;
 
+    /// <summary>What has already been brought in, so nothing animates twice.</summary>
+    private readonly HashSet<FrameworkElement> _revealed = new();
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         Localization.Apply(this);
@@ -45,6 +48,11 @@ public sealed partial class HomePage : Page
             if (!double.IsNaN(_loggedWidth) && Math.Abs(ActualWidth - _loggedWidth) < 40) return;
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogLayout);
         };
+
+        // Elements come in as they reach the screen, the way the Store does it. The check is
+        // cheap and runs only on scroll, and a block that has been shown is never shown again,
+        // so a fast scroll is not slowed by anything here.
+        HomeScroll.ViewChanged += (_, _) => RevealVisible();
 
         PointerEntered += (_, _) => _pointerInside = true;
         PointerExited += (_, _) =>
@@ -79,6 +87,7 @@ public sealed partial class HomePage : Page
     private void Build()
     {
         Body.Children.Clear();
+        _revealed.Clear();
         _rowCards.Clear();
         _hero = null;
         _loggedWidth = double.NaN;
@@ -141,6 +150,41 @@ public sealed partial class HomePage : Page
 
         // Once the layout has run, not before: at this point every ActualWidth is still zero.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogLayout);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, RevealVisible);
+    }
+
+    /// <summary>
+    /// Brings in the blocks that have just reached the screen, one after another, with the same
+    /// fade and rise the rest of the Hub uses. Reduced motion turns it off, and nothing is
+    /// animated that is already showing, so scrolling never waits on it.
+    /// </summary>
+    private void RevealVisible()
+    {
+        if (!Motion.Enabled) return;
+
+        var top = HomeScroll.VerticalOffset;
+        var bottom = top + HomeScroll.ViewportHeight;
+        var stagger = 0;
+
+        foreach (var child in Body.Children)
+        {
+            if (child is not FrameworkElement element) continue;
+            if (_revealed.Contains(element)) continue;
+
+            try
+            {
+                var y = element.TransformToVisual(Body).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+                if (y > bottom) continue;
+                if (y + element.ActualHeight < top) continue;
+            }
+            catch
+            {
+                continue;
+            }
+
+            Motion.Reveal(element, stagger++);
+            _revealed.Add(element);
+        }
     }
 
     /// <summary>
