@@ -260,7 +260,9 @@ public sealed class UpdateService
 
             if (release is null)
             {
-                row.Status = result?.Message ?? "Not checked";
+                row.Status = string.IsNullOrEmpty(result?.Message)
+                    ? Localization.T("state.notavailable")
+                    : result!.Message;
                 _rows.Add(row);
                 continue;
             }
@@ -271,10 +273,13 @@ public sealed class UpdateService
             var asset = release.AppAsset(entry.Id);
             if (asset is null)
             {
-                row.Status = "The latest release has no Windows build";
+                row.Status = Localization.T("state.notavailable");
                 _rows.Add(row);
                 continue;
             }
+
+            // From here on there is a real build for this app, so a button is allowed.
+            row.CanInstall = true;
 
             if (string.IsNullOrEmpty(installedVersion))
             {

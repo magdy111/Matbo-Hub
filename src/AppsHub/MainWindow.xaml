@@ -26,7 +26,7 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="92" />
+                <ColumnDefinition Width="100" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -39,7 +39,7 @@
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="3">
                                 <FontIcon x:Name="HomeIcon" Glyph="&#xE80F;" FontSize="17" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="HomeLabel" Tag="loc:nav.home" Text="Home" FontSize="10.5"
+                                <TextBlock x:Name="HomeLabel" Tag="loc:nav.home" Text="Home" FontSize="11.5"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -48,7 +48,7 @@
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="3">
                                 <FontIcon x:Name="AppsIcon" Glyph="&#xE71D;" FontSize="17" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="AppsLabel" Tag="loc:nav.apps" Text="Apps" FontSize="10.5"
+                                <TextBlock x:Name="AppsLabel" Tag="loc:nav.apps" Text="Apps" FontSize="11.5"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -57,7 +57,7 @@
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="3">
                                 <FontIcon x:Name="UpdatesIcon" Glyph="&#xE895;" FontSize="17" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="UpdatesLabel" Tag="loc:nav.updates" Text="Updates" FontSize="10.5"
+                                <TextBlock x:Name="UpdatesLabel" Tag="loc:nav.updates" Text="Updates" FontSize="11.5"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -66,7 +66,7 @@
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="3">
                                 <FontIcon x:Name="BuilderIcon" Glyph="&#xE7B8;" FontSize="17" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="BuilderLabel" Tag="loc:nav.builder" Text="Builder" FontSize="10.5"
+                                <TextBlock x:Name="BuilderLabel" Tag="loc:nav.builder" Text="Builder" FontSize="11.5"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -78,7 +78,7 @@
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="3">
                                 <FontIcon x:Name="SettingsIcon" Glyph="&#xE713;" FontSize="17" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="SettingsLabel" Tag="loc:nav.settings" Text="Settings" FontSize="10.5"
+                                <TextBlock x:Name="SettingsLabel" Tag="loc:nav.settings" Text="Settings" FontSize="11.5"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -107,7 +107,7 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBox x:Name="SearchBox" Tag="loc:shell.search" PlaceholderText="Search apps"
-                             Width="320" Height="32" TextChanged="SearchBox_TextChanged" />
+                             Width="400" Height="34" TextChanged="SearchBox_TextChanged" />
 
                     <TextBlock x:Name="CheckStateText" Grid.Column="2" VerticalAlignment="Center"
                                Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />

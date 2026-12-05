@@ -145,8 +145,8 @@ public sealed partial class AppDetailPage : Page
 
         if (asset is null)
         {
-            InstallButton.Content = Localization.T("action.install");
-            InstallButton.IsEnabled = false;
+            // Nothing to install: the button does not exist, rather than sitting there dead.
+            InstallButton.Visibility = Visibility.Collapsed;
             SetStatus(InfoBarSeverity.Warning, Localization.T("detail.nobuild"),
                 Localization.T("detail.nobuild.body"));
         }

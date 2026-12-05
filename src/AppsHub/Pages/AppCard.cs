@@ -45,38 +45,43 @@ internal static class AppCard
         text.Children.Add(new TextBlock
         {
             Text = row.Title,
-            FontSize = 13.5,
+            FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap
         });
         text.Children.Add(new TextBlock
         {
             Text = StateLine(row),
-            FontSize = 11.5,
+            FontSize = 13,
             Opacity = 0.72,
             TextWrapping = TextWrapping.Wrap
         });
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
-        var button = new Button
+        // A button only exists when there is something behind it: a build to install, or an
+        // app that is on the machine and can be opened. A placeholder entry gets no button.
+        if (row.CanInstall || !string.IsNullOrEmpty(row.InstalledVersion))
         {
-            Content = ActionLabel(row),
-            MinWidth = 86,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        if (row.HasUpdate || string.IsNullOrEmpty(row.InstalledVersion))
-        {
-            if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accent)
+            var button = new Button
             {
-                button.Style = accent;
-            }
-        }
+                Content = ActionLabel(row),
+                MinWidth = 96,
+                VerticalAlignment = VerticalAlignment.Center
+            };
 
-        button.Click += (_, _) => open(row);
-        Grid.SetColumn(button, 2);
-        grid.Children.Add(button);
+            if (row.HasUpdate || string.IsNullOrEmpty(row.InstalledVersion))
+            {
+                if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accent)
+                {
+                    button.Style = accent;
+                }
+            }
+
+            button.Click += (_, _) => open(row);
+            Grid.SetColumn(button, 2);
+            grid.Children.Add(button);
+        }
 
         border.Child = grid;
         border.PointerPressed += (_, _) => open(row);
@@ -117,7 +122,7 @@ internal static class AppCard
             return $"{Localization.T("state.notinstalled")} · {row.AvailableVersion}";
         }
 
-        return Localization.T("state.nobuild");
+        return Localization.T("state.notavailable");
     }
 
     private static FrameworkElement Icon(AppRow row)
@@ -126,15 +131,15 @@ internal static class AppCard
 
         return new Border
         {
-            Width = 42,
-            Height = 42,
+            Width = 46,
+            Height = 46,
             CornerRadius = new CornerRadius(10),
             Background = look.brush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FontIcon
             {
                 Glyph = look.glyph,
-                FontSize = 19,
+                FontSize = 21,
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
             }
         };

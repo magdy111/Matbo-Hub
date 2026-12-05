@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer Padding="28,20,28,20">
-        <StackPanel Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
+        <StackPanel Spacing="12" MaxWidth="1000" HorizontalAlignment="Left">
             <TextBlock Tag="loc:sent.title" Text="What was sent" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap"
                        Tag="loc:sent.line1" Text="Nothing is uploaded in this build. Logs stay on this machine until report uploading is built and you turn it on." />

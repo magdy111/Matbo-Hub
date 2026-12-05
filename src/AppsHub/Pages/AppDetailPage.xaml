@@ -5,13 +5,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer Padding="28,10,28,24" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="12" MaxWidth="1040" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="12" MaxWidth="1650" HorizontalAlignment="Stretch">
 
             <Button x:Name="BackButton" Click="Back_Click" Background="Transparent" BorderThickness="0"
                     Padding="2,4" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE76B;" FontSize="11" />
-                    <TextBlock Tag="loc:detail.back" Text="Apps" FontSize="11.5" Opacity="0.8" />
+                    <TextBlock Tag="loc:detail.back" Text="Apps" FontSize="13" Opacity="0.8" />
                 </StackPanel>
             </Button>
 
@@ -22,9 +22,9 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Border Width="76" Height="76" CornerRadius="18" VerticalAlignment="Top"
+                <Border Width="84" Height="84" CornerRadius="20" VerticalAlignment="Top"
                         Background="{ThemeResource AccentFillColorDefaultBrush}">
-                    <FontIcon Glyph="&#xE7B8;" FontSize="34" Foreground="White" />
+                    <FontIcon Glyph="&#xE7B8;" FontSize="38" Foreground="White" />
                 </Border>
 
                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
@@ -54,10 +54,10 @@
             <Grid ColumnSpacing="24" Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="266" />
+                    <ColumnDefinition Width="360" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Spacing="12">
+                <StackPanel Spacing="14" MaxWidth="1200" HorizontalAlignment="Left">
                     <TextBlock x:Name="DescText" TextWrapping="Wrap" Opacity="0.85"
                                Style="{StaticResource BodyTextBlockStyle}" />
 
@@ -78,20 +78,20 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Top">
                     <StackPanel Spacing="9">
                         <StackPanel Spacing="1">
-                            <TextBlock Tag="loc:detail.installedlabel" Text="Installed" FontSize="10.5" Opacity="0.65" />
-                            <TextBlock x:Name="InstalledText" Text="Not installed" FontSize="12" />
+                            <TextBlock Tag="loc:detail.installedlabel" Text="Installed" FontSize="12" Opacity="0.65" />
+                            <TextBlock x:Name="InstalledText" Text="Not installed" FontSize="13.5" />
                         </StackPanel>
                         <StackPanel Spacing="1">
-                            <TextBlock Tag="loc:detail.latest" Text="Latest" FontSize="10.5" Opacity="0.65" />
-                            <TextBlock x:Name="AvailableText" Text="-" FontSize="12" />
+                            <TextBlock Tag="loc:detail.latest" Text="Latest" FontSize="12" Opacity="0.65" />
+                            <TextBlock x:Name="AvailableText" Text="-" FontSize="13.5" />
                         </StackPanel>
                         <StackPanel Spacing="1">
-                            <TextBlock Tag="loc:detail.size" Text="Size" FontSize="10.5" Opacity="0.65" />
-                            <TextBlock x:Name="SizeText" Text="-" FontSize="12" />
+                            <TextBlock Tag="loc:detail.size" Text="Size" FontSize="12" Opacity="0.65" />
+                            <TextBlock x:Name="SizeText" Text="-" FontSize="13.5" />
                         </StackPanel>
                         <StackPanel Spacing="1">
-                            <TextBlock Tag="loc:detail.published" Text="Published" FontSize="10.5" Opacity="0.65" />
-                            <TextBlock x:Name="PublishedText" Text="-" FontSize="12" />
+                            <TextBlock Tag="loc:detail.published" Text="Published" FontSize="12" Opacity="0.65" />
+                            <TextBlock x:Name="PublishedText" Text="-" FontSize="13.5" />
                         </StackPanel>
                         <Button x:Name="ReportButton" Tag="loc:detail.sendreport" Content="Send a report"
                                 Click="Report_Click" HorizontalAlignment="Stretch" Margin="0,4,0,0" />

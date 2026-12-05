@@ -121,7 +121,7 @@ public sealed partial class HomePage : Page
         text.Children.Add(new TextBlock
         {
             Text = Localization.T("home.featured").ToUpperInvariant(),
-            FontSize = 10.5,
+            FontSize = 12,
             CharacterSpacing = 120,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
             Opacity = 0.85
@@ -129,7 +129,7 @@ public sealed partial class HomePage : Page
         text.Children.Add(new TextBlock
         {
             Text = row.Title,
-            FontSize = 25,
+            FontSize = 30,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
             TextWrapping = TextWrapping.Wrap
@@ -138,7 +138,7 @@ public sealed partial class HomePage : Page
         {
             Text = row.Description,
             FontSize = 12.5,
-            MaxWidth = 470,
+            MaxWidth = 620,
             TextWrapping = TextWrapping.Wrap,
             Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
             Opacity = 0.93
@@ -169,7 +169,7 @@ public sealed partial class HomePage : Page
             Child = new FontIcon
             {
                 Glyph = "\uE7B8",
-                FontSize = 40,
+                FontSize = 44,
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
             }
         };

@@ -207,6 +207,7 @@ public static class Localization
         ["state.uptodate"] = ("Up to date", "محدّث"),
         ["state.updateavailable"] = ("Update available", "يتوفر تحديث"),
         ["state.nobuild"] = ("No Windows build yet", "لا يوجد إصدار Windows بعد"),
+        ["state.notavailable"] = ("Not available yet", "غير متاح بعد"),
 
         // detail page
         ["detail.back"] = ("Apps", "التطبيقات"),
