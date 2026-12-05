@@ -37,7 +37,7 @@ public static class Log
     /// Something the app cannot recover from. Writes the log, writes a small
     /// report file that is easy to send, and shows a message box.
     /// </summary>
-    public static void Fatal(string context, Exception? ex, bool showBox = true)
+    public static void Fatal(string context, Exception? ex, bool showBox = true, string reportKind = "crash")
     {
         var detail = ex is null ? "" : Environment.NewLine + Describe(ex);
         Write("FATAL", context + detail);
@@ -58,7 +58,7 @@ public static class Log
         // The report goes by itself for this one. A process on its way out cannot wait for a
         // background task, so the queue entry is written first and the send gets a short
         // deadline; anything left over goes on the next start.
-        AutoReport.Failure("crash", "matbo-hub", context + detail, waitForSend: true);
+        AutoReport.Failure(reportKind, "matbo-hub", context + detail, waitForSend: true);
 
         if (showBox)
         {

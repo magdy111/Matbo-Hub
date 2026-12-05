@@ -180,7 +180,10 @@ public static class LogReport
             };
             request.Headers.TryAddWithoutValidation("x-report-key", ReportKey);
             request.Headers.TryAddWithoutValidation("user-agent", "MatboHub-Windows");
-            if (BuildInfo.IsPublic)
+            // A start that failed is always sent as a private report, whatever the machine check says:
+            // a Hub that cannot open is the machine we most need to hear from. The text goes through
+            // the same cleaner as every other report.
+            if (BuildInfo.IsPublic && !string.Equals(kind, "startup", StringComparison.OrdinalIgnoreCase))
             {
                 // The public build is stored by the Worker, not turned into a GitHub issue. The
                 // device id is a random number made on this machine: it names nobody.

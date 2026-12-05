@@ -51,9 +51,9 @@ const x = [];
 x.push('<!-- generated from tokens.json v' + T.version + ' - do not edit -->');
 x.push('<ResourceDictionary');
 x.push('    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"');
-x.push('    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"');
-x.push('    xmlns:sys="using:System">');
-const dbl = (k, v) => x.push('    <sys:Double x:Key="' + k + '">' + v + '</sys:Double>');
+x.push('    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">');
+// x:Double, not a CLR System.Double through using:System: the native XAML parser reads x:Double itself.
+const dbl = (k, v) => x.push('    <x:Double x:Key="' + k + '">' + v + '</x:Double>');
 for (const [k, v] of Object.entries(T.type)) {
   dbl('Type' + cap(k) + 'Size', v.size);
   dbl('Type' + cap(k) + 'LineHeight', v.line);
