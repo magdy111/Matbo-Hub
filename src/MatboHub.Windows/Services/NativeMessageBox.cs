@@ -14,13 +14,18 @@ public static class NativeMessageBox
     private const uint MB_ICONINFORMATION = 0x00000040;
     private const uint MB_SETFOREGROUND = 0x00010000;
     private const uint MB_YESNO = 0x00000004;
+    private const uint MB_RIGHT = 0x00080000;
+    private const uint MB_RTLREADING = 0x00100000;
     private const int IdYes = 6;
+
+    /// <summary>Right-aligned, right-to-left text when the Hub is in Arabic.</summary>
+    private static uint Direction => Localization.IsArabic ? MB_RIGHT | MB_RTLREADING : 0;
 
     public static void ShowError(string text, string caption = "MatboHub")
     {
         try
         {
-            MessageBoxW(IntPtr.Zero, text, caption, MB_ICONERROR | MB_SETFOREGROUND);
+            MessageBoxW(IntPtr.Zero, text, caption, MB_ICONERROR | MB_SETFOREGROUND | Direction);
         }
         catch
         {
@@ -36,7 +41,7 @@ public static class NativeMessageBox
     {
         try
         {
-            return MessageBoxW(IntPtr.Zero, text, caption, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IdYes;
+            return MessageBoxW(IntPtr.Zero, text, caption, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | Direction) == IdYes;
         }
         catch
         {
@@ -48,7 +53,7 @@ public static class NativeMessageBox
     {
         try
         {
-            MessageBoxW(IntPtr.Zero, text, caption, MB_ICONINFORMATION | MB_SETFOREGROUND);
+            MessageBoxW(IntPtr.Zero, text, caption, MB_ICONINFORMATION | MB_SETFOREGROUND | Direction);
         }
         catch
         {

@@ -172,8 +172,9 @@ public static class UpdateLauncher
 
         // The copy that was restored may predate the notice file, so the line is also shown
         // here: which version he is on now, and nothing to do about it.
+        Localization.Load();
         NativeMessageBox.ShowError(
-            $"{newVersion} did not start, so you are still on {previousVersion}.",
+            string.Format(Localization.T("native.rollback"), newVersion, previousVersion),
             "MatboHub");
     }
 }

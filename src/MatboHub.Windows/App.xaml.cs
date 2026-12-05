@@ -103,6 +103,11 @@ public partial class App : Application
             }
 
             InstallService.AdoptIfInstallerCopy("matbo-hub");
+            // Files are per machine, the installed list per user: record what another user installed.
+            foreach (var known in Models.AppRegistry.All)
+            {
+                if (!string.Equals(known.Id, "matbo-hub", StringComparison.OrdinalIgnoreCase)) InstallService.AdoptFromDisk(known.Id);
+            }
 
             // Repaired on every start, not only after an install, so a shortcut that was
             // deleted or left pointing at an old version fixes itself with nobody asked.
@@ -441,6 +446,8 @@ public partial class App : Application
         var index = Array.FindIndex(args, a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase));
         if (index < 0) return false;
 
+        Localization.Load();
+
         if (args.Length < index + 2)
         {
             Log.Error("Elevated uninstall: no app id was given");
@@ -487,7 +494,7 @@ public partial class App : Application
 
         if (args.Length < index + 2)
         {
-            NativeMessageBox.ShowError("No app was named to remove.");
+            NativeMessageBox.ShowError(Localization.T("native.remove.noname"));
             Environment.Exit(2);
             return true;
         }
@@ -498,8 +505,8 @@ public partial class App : Application
         Log.Info($"Remove: asked to remove {id}");
 
         if (!NativeMessageBox.Confirm(
-                $"Remove {name} from this PC?\n\nIts files, its Start menu entry and its entry in Settings > Apps go.\n\n{name}'s own data stays.",
-                "Remove " + name))
+                string.Format(Localization.T("native.remove.confirm"), name),
+                string.Format(Localization.T("native.remove.title"), name)))
         {
             Log.Info($"Remove: {id} was not confirmed");
             Environment.Exit(0);
@@ -517,8 +524,8 @@ public partial class App : Application
             result = new InstallResult { Message = ex.Message };
         }
 
-        if (result.Ok) NativeMessageBox.ShowInfo($"{name} was removed.");
-        else if (!result.Cancelled) NativeMessageBox.ShowError($"Could not remove {name}.\n\n{result.Message}");
+        if (result.Ok) NativeMessageBox.ShowInfo(string.Format(Localization.T("native.remove.done"), name));
+        else if (!result.Cancelled) NativeMessageBox.ShowError(string.Format(Localization.T("native.remove.failed"), name, result.Message));
 
         Environment.Exit(result.Ok ? 0 : 1);
         return true;

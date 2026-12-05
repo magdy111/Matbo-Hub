@@ -259,7 +259,9 @@ public static class InstallService
 
             var all = InstalledStore.Load();
             all.TryGetValue(id, out var previous);
-            var previousVersion = previous?.Version ?? "";
+            // A second update before the first one has proved it started must not make the unproven
+            // version the rollback target: the last version that did start stays the one to go back to.
+            var previousVersion = PendingMarker.RollbackBase(previous?.Version ?? "", PendingMarker.Read(id));
 
             Directory.CreateDirectory(PointerFolder);
             SafeFile.WriteAll(PointerFile(id), version);
@@ -350,6 +352,46 @@ public static class InstallService
         catch (Exception ex)
         {
             Log.Warn($"Install: the installed copy could not be recorded: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Another Windows user may have installed this app already: the files are per machine, this
+    /// Hub's list is per user. When this user's list has no record, record the newest version that
+    /// is really on disk, so the app shows as installed and a later install treats it as the
+    /// version to keep as rollback. Known limit: a newer install by one user still removes older
+    /// folders that another user's list names, apart from the one kept as the rollback target.
+    /// </summary>
+    public static bool AdoptFromDisk(string id)
+    {
+        try
+        {
+            var all = InstalledStore.Load();
+            if (all.ContainsKey(id)) return false;
+
+            var root = AppRoot(id);
+            if (!Directory.Exists(root)) return false;
+
+            var names = new List<string>();
+            foreach (var folder in Directory.GetDirectories(root)) names.Add(Path.GetFileName(folder));
+
+            var version = DiskVersions.Newest(names);
+            if (string.IsNullOrEmpty(version)) return false;
+
+            var exe = ExePathFor(id, version);
+            if (string.IsNullOrEmpty(exe)) return false;
+
+            Directory.CreateDirectory(PointerFolder);
+            SafeFile.WriteAll(PointerFile(id), version);
+            all[id] = new InstalledApp { Version = version, Path = exe, Sha256 = "", PreviousVersion = "", InstalledAt = DateTimeOffset.Now };
+            InstalledStore.Save(all);
+            Log.Info($"Install: {id} {version} was already on this PC, recorded for this user");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Install: the copy on disk for {id} could not be recorded: {ex.Message}");
             return false;
         }
     }
@@ -582,18 +624,7 @@ public static class InstallService
         return child.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Only names this app produced, like 0.1.13, are ever deleted.</summary>
-    private static bool IsVersionName(string name)
-    {
-        if (string.IsNullOrEmpty(name)) return false;
-        var digit = false;
-        foreach (var c in name)
-        {
-            if (char.IsDigit(c)) { digit = true; continue; }
-            if (c != '.') return false;
-        }
-        return digit;
-    }
+    private static bool IsVersionName(string name) => DiskVersions.IsVersionName(name);
 
     /// <summary>True only when the earlier version is really on disk, so the button tells the truth.</summary>
     public static bool CanRollback(string id)

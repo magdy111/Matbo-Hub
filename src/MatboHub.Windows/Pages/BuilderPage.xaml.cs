@@ -659,6 +659,7 @@ public sealed partial class BuilderPage : Page
 
         var dialog = new ContentDialog
         {
+            FlowDirection = Localization.Direction,
             Title = "Build log",
             Content = scroll,
             PrimaryButtonText = "Show the file",
@@ -694,6 +695,7 @@ public sealed partial class BuilderPage : Page
         {
             var dialog = new ContentDialog
             {
+                FlowDirection = Localization.Direction,
                 Title = title,
                 Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
                 CloseButtonText = "OK",

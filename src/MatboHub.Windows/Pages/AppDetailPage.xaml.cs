@@ -87,10 +87,10 @@ public sealed partial class AppDetailPage : Page
             AvailableText.Text = known.Version + (known.Prerelease ? " (beta)" : "");
 
             var knownAsset = known.AppAsset(_entry.Id);
-            SizeText.Text = knownAsset is null ? "no Windows build in this release" : FormatSize(knownAsset.Size);
+            SizeText.Text = knownAsset is null ? Localization.T("detail.nobuild.short") : FormatSize(knownAsset.Size);
             PublishedText.Text = known.PublishedAt is null
                 ? "-"
-                : known.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+                : known.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
             var knownNotes = Localization.Pick(known.Notes, known.NotesAr);
             NotesText.Text = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
@@ -275,8 +275,8 @@ public sealed partial class AppDetailPage : Page
         AvailableText.Text = _release.Version + (_release.Prerelease ? " (beta)" : "");
 
         var asset = _release.AppAsset(_entry.Id);
-        SizeText.Text = asset is null ? "no Windows build in this release" : FormatSize(asset.Size);
-        PublishedText.Text = _release.PublishedAt is null ? "-" : _release.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
+        SizeText.Text = asset is null ? Localization.T("detail.nobuild.short") : FormatSize(asset.Size);
+        PublishedText.Text = _release.PublishedAt is null ? "-" : _release.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
         // The changelog is a pair in the catalog, and the panel shows the one the switch is on.
         var notes = Localization.Pick(_release.Notes, _release.NotesAr);
@@ -525,6 +525,7 @@ public sealed partial class AppDetailPage : Page
     {
         var dialog = new ContentDialog
         {
+            FlowDirection = Localization.Direction,
             Title = string.Format(Localization.T("detail.busywarn.title"), appName),
             Content = new TextBlock
             {
@@ -544,6 +545,7 @@ public sealed partial class AppDetailPage : Page
     {
         var dialog = new ContentDialog
         {
+            FlowDirection = Localization.Direction,
             Title = title,
             Content = new TextBlock
             {
@@ -621,6 +623,7 @@ public sealed partial class AppDetailPage : Page
 
         var dialog = new ContentDialog
         {
+            FlowDirection = Localization.Direction,
             Title = Localization.T("detail.remove"),
             Content = body,
             PrimaryButtonText = Localization.T("detail.remove"),
@@ -747,7 +750,7 @@ public sealed partial class AppDetailPage : Page
             value /= 1024;
             unit++;
         }
-        return $"{value:0.#} {units[unit]}";
+        return value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " " + units[unit];
     }
 
     /// <summary>

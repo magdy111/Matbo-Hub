@@ -20,7 +20,7 @@ public sealed partial class SettingsPage : Page
             LanguageBox.SelectedIndex = Localization.IsArabic ? 1 : 0;
         };
         Load();
-        VersionText.Text = "MatboHub " + (typeof(SettingsPage).Assembly.GetName().Version?.ToString() ?? "unknown") +
+        VersionText.Text = "MatboHub " + (typeof(SettingsPage).Assembly.GetName().Version?.ToString() ?? Localization.T("settings.version.unknown")) +
                            " · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }

@@ -13,6 +13,7 @@ PanelThumbKeysTests.All();
 SafeFileTests.All();
 LibraryTextTests.All();
 IdleReadTests.All();
+JourneyTests.All();
 VersionUtilTests.All();
 
 Console.WriteLine($"\n{T.Passed} passed, {T.Failures} failed");

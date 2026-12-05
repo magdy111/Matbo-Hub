@@ -146,6 +146,9 @@ public static class UninstallService
 
         TryDeleteFile(Path.Combine(Log.DataDirectory, "pointers", id + ".txt"));
 
+        // An update marker left behind would be checked against a folder that is now gone.
+        PendingMarker.Clear(id);
+
         try
         {
             var downloads = Path.Combine(Log.DataDirectory, "downloads");

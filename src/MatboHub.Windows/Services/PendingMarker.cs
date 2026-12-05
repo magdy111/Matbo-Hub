@@ -123,6 +123,22 @@ public static class PendingMarker
         return true;
     }
 
+    /// <summary>
+    /// The version a new install should name as the one to go back to. Normally the version being
+    /// replaced. But if that version is itself still unconfirmed, it has not proved it starts, so its
+    /// own previous version (the last one that did start) stays the rollback target.
+    /// </summary>
+    public static string RollbackBase(string installedVersion, Pending? pending)
+    {
+        if (pending is not null &&
+            !string.IsNullOrEmpty(pending.PreviousVersion) &&
+            string.Equals(pending.Version, installedVersion, StringComparison.OrdinalIgnoreCase))
+        {
+            return pending.PreviousVersion;
+        }
+        return installedVersion;
+    }
+
     public static string PreviousVersionFor(string id) => Read(id)?.PreviousVersion ?? "";
 
     /// <summary>
