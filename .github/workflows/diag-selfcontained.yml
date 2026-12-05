@@ -1,0 +1,99 @@
+name: diag-selfcontained
+
+# A one-off diagnostic build of the Hub that carries its own Windows App SDK and .NET runtime,
+# so a machine with a broken or missing Windows App Runtime can still start it. It is published
+# as a pre-release under a tag the catalog does not read (diag-selfcontained-<version>), so the
+# Hub's update list and the framework-dependent release workflow are not touched.
+
+on:
+  push:
+    tags:
+      - 'diag-selfcontained-*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Work out the version
+        id: v
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}' -replace '^diag-selfcontained-', ''
+          if ([string]::IsNullOrWhiteSpace($version)) { Write-Error 'No version'; exit 1 }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        shell: pwsh
+        run: dotnet restore src/MatboHub.Windows/MatboHub.Windows.csproj
+
+      - name: Publish (win-x64, self-contained .NET and Windows App SDK)
+        shell: pwsh
+        run: dotnet publish src/MatboHub.Windows/MatboHub.Windows.csproj -c Release -p:Version=${{ steps.v.outputs.version }} -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -p:WindowsAppSdkBootstrapInitialize=false -o publish 2>&1 | Tee-Object -FilePath build.log
+
+      - name: Check the output
+        shell: pwsh
+        run: |
+          $needed = @('MatboHub.exe', 'MatboHub.dll', 'resources.pri', 'Microsoft.WindowsAppRuntime.dll', 'Microsoft.ui.xaml.dll', 'hostfxr.dll', 'coreclr.dll')
+          $missing = $needed | Where-Object { -not (Test-Path "publish/$_") }
+          if (Get-ChildItem publish -Filter 'Microsoft.WindowsAppRuntime.Bootstrap*') { Write-Host 'note: a Bootstrap dll is in the output' }
+          if ($missing) {
+            Write-Host '--- missing from publish ---'
+            $missing | ForEach-Object { Write-Host $_ }
+            Get-Content build.log -Tail 60
+            Write-Error 'The self-contained output is incomplete'
+            exit 1
+          }
+          Get-ChildItem publish -Recurse -File | Sort-Object Length -Descending | Select-Object -First 25 |
+            ForEach-Object { Write-Host ("{0,12:N0}  {1}" -f $_.Length, $_.Name) }
+          $raw = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum)
+          Write-Host ("publish: {0} files, {1:N0} bytes unpacked" -f $raw.Count, $raw.Sum)
+
+      - name: Zip
+        id: zip
+        shell: pwsh
+        run: |
+          $name = "matbohub-win-x64-selfcontained-${{ steps.v.outputs.version }}.zip"
+          Compress-Archive -Path publish/* -DestinationPath $name -Force
+          $size = (Get-Item $name).Length
+          Write-Host ("{0}: {1:N0} bytes ({2:N1} MB)" -f $name, $size, ($size / 1MB))
+          $hash = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLower()
+          "$hash  $name" | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "size=$size" >> $env:GITHUB_OUTPUT
+
+      - name: Size without the Windows AI files (information only, not shipped)
+        shell: pwsh
+        run: |
+          Copy-Item publish publish-lean -Recurse
+          foreach ($n in @('onnxruntime.dll', 'DirectML.dll', 'Microsoft.Windows.AI.MachineLearning.dll')) {
+            Remove-Item (Join-Path 'publish-lean' $n) -Force -ErrorAction SilentlyContinue
+          }
+          Compress-Archive -Path publish-lean/* -DestinationPath lean.zip -Force
+          Write-Host ("lean variant would be {0:N0} bytes" -f (Get-Item lean.zip).Length)
+
+      - name: Create the pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $notes = "Diagnostic build of MatboHub that carries its own Windows App SDK and .NET runtime. It needs no Windows App Runtime on the machine. Unzip the folder anywhere and run MatboHub.exe. If it still fails to start, startup-error.txt in %LOCALAPPDATA%\MatboHub lists the exception chain, the HRESULT, the loaded WinUI files and the folder contents."
+          gh release create '${{ github.ref_name }}' '${{ steps.zip.outputs.name }}' SHA256SUMS.txt --prerelease --title "MatboHub self-contained diagnostic ${{ steps.v.outputs.version }}" --notes $notes
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: warn
