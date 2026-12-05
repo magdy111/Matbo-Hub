@@ -37,27 +37,25 @@ public sealed partial class SettingsPage : Page
 
         if (state.Registered && state.Running)
         {
-            HelperText.Text = "Registered and running. Updates install without a permission prompt.";
+            HelperText.Text = Localization.T("settings.helper.ready");
         }
         else if (state.Registered)
         {
-            HelperText.Text = "Registered, but not running right now. It starts with Windows; an update " +
-                              "in this session may still ask for permission once.";
+            HelperText.Text = Localization.T("settings.helper.notrunning");
         }
         else
         {
-            HelperText.Text = "Not registered. Every update asks Windows for permission once. " +
-                              "Put it back and it stops asking.";
+            HelperText.Text = Localization.T("settings.helper.notregistered");
         }
 
         if (!string.IsNullOrEmpty(state.TaskExe))
         {
-            HelperText.Text += "\nTask runs: " + state.TaskExe;
+            HelperText.Text += "\n" + string.Format(Localization.T("settings.helper.task"), state.TaskExe);
         }
 
         if (!state.KeyPresent)
         {
-            HelperText.Text += "\nNo key file yet; one is made the first time the Hub asks the helper for something.";
+            HelperText.Text += "\n" + Localization.T("settings.helper.nokey");
         }
     }
 
@@ -65,8 +63,8 @@ public sealed partial class SettingsPage : Page
     {
         HelperBar.IsOpen = true;
         HelperBar.Severity = InfoBarSeverity.Informational;
-        HelperBar.Title = "Setting up the helper";
-        HelperBar.Message = "Answering the Windows permission prompt if it appears...";
+        HelperBar.Title = Localization.T("settings.helper.settingup");
+        HelperBar.Message = Localization.T("settings.helper.settingup.body");
 
         var worked = await Task.Run(() =>
         {
@@ -75,7 +73,7 @@ public sealed partial class SettingsPage : Page
         });
 
         HelperBar.Severity = worked.Ok ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
-        HelperBar.Title = worked.Ok ? "Helper registered" : "The helper was not registered";
+        HelperBar.Title = worked.Ok ? Localization.T("settings.helper.ok") : Localization.T("settings.helper.failed");
         HelperBar.Message = worked.Message;
         LoadHelperState();
     }
@@ -128,6 +126,8 @@ public sealed partial class SettingsPage : Page
         settings.CheckIntervalMinutes = minutes;
         SettingsStore.Save(settings);
         App.Updates.Restart();
+        SavedBar.Title = Localization.T("settings.saved");
+        SavedBar.Message = Localization.T("settings.saved.body");
         SavedBar.IsOpen = true;
     }
 
@@ -145,6 +145,8 @@ public sealed partial class SettingsPage : Page
 
         SettingsStore.Save(settings);
         App.Updates.Restart();
+        SavedBar.Title = Localization.T("settings.saved");
+        SavedBar.Message = Localization.T("settings.saved.body");
         SavedBar.IsOpen = true;
     }
 

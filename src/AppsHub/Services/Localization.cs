@@ -338,6 +338,42 @@ public static class Localization
             "Only when an app fails to install, or the Hub stops, or a new build does not start. One report per problem, three a day at most, and the same log the button sends: no file names, nothing about your work.",
             "يُرسَل فقط عند فشل تثبيت تطبيق، أو توقف التطبيق الرئيسي، أو عدم تشغيل نسخة جديدة. تقرير واحد لكل مشكلة، وثلاثة تقارير في اليوم كحد أقصى، وهو السجل نفسه الذي يرسله الزر: بلا أسماء ملفات وبلا أي شيء عن عملك."),
 
+        // builder lines that were built in code and never switched
+        ["builder.building"] = ("Building", "جارٍ البناء"),
+        ["builder.stopping"] = ("Stopping...", "جارٍ الإيقاف..."),
+        ["builder.built"] = ("Built", "تم البناء"),
+        ["builder.stopped"] = ("Stopped", "توقف"),
+        ["builder.cancelled"] = ("Cancelled", "أُلغي"),
+        ["builder.close"] = ("Close", "إغلاق"),
+        ["builder.elapsed"] = ("{0} elapsed", "مضى {0}"),
+        ["builder.logview"] = ("View log", "عرض السجل"),
+        ["builder.toolchain"] = ("This PC: reading the toolchain...", "هذا الجهاز: جارٍ قراءة أدوات البناء..."),
+        ["builder.thispc"] = ("This PC: {0}", "هذا الجهاز: {0}"),
+        ["builder.installroot"] = ("Apps install under {0}", "التطبيقات تُثبَّت في {0}"),
+        ["builder.stoppedafter"] = ("Stopped after {0}", "توقف بعد {0}"),
+        ["builder.took"] = ("Took {0}", "استغرق {0}"),
+        ["builder.neverbuilt"] = ("Never built", "لم يُبنَ مطلقًا"),
+        ["builder.versionfrom"] = ("Version {0} from project", "النسخة {0} من المشروع"),
+
+        // settings: the helper lines, which were English in both languages
+        ["settings.helper.ready"] = ("Registered and running. Updates install without a permission prompt.", "مسجّل ويعمل. تُثبَّت التحديثات دون طلب إذن."),
+        ["settings.helper.notrunning"] = ("Registered, but not running right now. It starts with Windows; an update in this session may still ask for permission once.", "مسجّل لكنه لا يعمل الآن. يبدأ مع Windows، وقد يطلب تحديث في هذه الجلسة الإذن مرة واحدة."),
+        ["settings.helper.notregistered"] = ("Not registered. Every update asks Windows for permission once. Put it back and it stops asking.", "غير مسجّل. كل تحديث يطلب إذن Windows مرة واحدة. استعده فيتوقف الطلب."),
+        ["settings.helper.task"] = ("Task runs: {0}", "يعمل من: {0}"),
+        ["settings.helper.nokey"] = ("No key file yet; one is made the first time the Hub asks the helper for something.", "لا يوجد ملف مفتاح بعد؛ يُنشأ أول مرة يطلب فيها Hub شيئًا من المساعد."),
+        ["settings.helper.settingup"] = ("Setting up the helper", "جارٍ إعداد المساعد"),
+        ["settings.helper.settingup.body"] = ("Answering the Windows permission prompt if it appears...", "جارٍ الرد على طلب إذن Windows إن ظهر..."),
+        ["settings.helper.ok"] = ("Helper registered", "تم تسجيل المساعد"),
+        ["settings.helper.failed"] = ("The helper was not registered", "لم يُسجَّل المساعد"),
+
+        // updates page lines that were English in both languages
+        ["updates.cached.body"] = ("Everything here comes from the last check that worked. The Hub tries again by itself.", "كل ما هنا من آخر فحص ناجح، ويحاول Hub مرة أخرى بنفسه."),
+        ["updates.nothing"] = ("Nothing to check yet", "لا يوجد ما يُفحص بعد"),
+        ["updates.nothing.body"] = ("No app in the list has a repository configured yet.", "لا يوجد تطبيق في القائمة له مستودع بعد."),
+
+        // a notice left for the next launch: stored as a key, worded when it is shown
+        ["health.still"] = ("{0} did not start, so you are still on {1}.", "{0} لم تبدأ، فأنت لا تزال على {1}."),
+
         // language switch entry
         ["lang.row"] = ("Interface language", "لغة الواجهة"),
         ["lang.english"] = ("English", "الإنجليزية"),

@@ -81,15 +81,15 @@ public sealed partial class UpdatesPage : Page
             OfflineBar.Title = good is null
                 ? "Offline"
                 : $"Offline, showing what was checked at {good.Value:HH:mm}";
-            OfflineBar.Message = "Everything here comes from the last check that worked. The Hub tries again by itself.";
+            OfflineBar.Message = Localization.T("updates.cached.body");
         }
         else if (state == Services.CheckState.NoSource)
         {
             CheckBar.IsOpen = false;
             SourceBar.IsOpen = true;
             SourceBar.Severity = InfoBarSeverity.Warning;
-            SourceBar.Title = "Nothing to check yet";
-            SourceBar.Message = "No app in the list has a repository configured yet.";
+            SourceBar.Title = Localization.T("updates.nothing");
+            SourceBar.Message = Localization.T("updates.nothing.body");
             SourceAction.Visibility = Visibility.Collapsed;
         }
         else if (state == Services.CheckState.Failed)

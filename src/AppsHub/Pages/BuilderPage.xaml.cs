@@ -100,7 +100,8 @@ public sealed partial class BuilderPage : Page
         var sdk = await Task.Run(FindSdkVersion);
         var sdkText = string.IsNullOrEmpty(sdk) ? "no .NET SDK found" : $".NET SDK {sdk} found";
 
-        ThisPcText.Text = $"This PC: {os} \u00B7 {arch} \u00B7 {sdkText} \u00B7 Apps install under {InstallService.InstallRoot}";
+        ThisPcText.Text = string.Format(Localization.T("builder.thispc"), $"{os} \u00B7 {arch} \u00B7 {sdkText}") + " \u00B7 " +
+                          string.Format(Localization.T("builder.installroot"), InstallService.InstallRoot);
         FooterText.Text = $"Source: Local projects \u00B7 Logs: {Path.Combine(Log.DataDirectory, "builds")}";
     }
 
@@ -149,7 +150,9 @@ public sealed partial class BuilderPage : Page
                 Detail = DetailFor(project),
                 IconGlyph = GlyphFor(project.Id),
                 IconBackground = TintFor(project.Id),
-                ButtonsEnabled = !_running
+                ButtonsEnabled = !_running,
+                RebuildText = Localization.T("builder.rebuild"),
+                BuildText = Localization.T("builder.build")
             };
 
             var local = built.FirstOrDefault(a => string.Equals(a.Id, project.Id, StringComparison.OrdinalIgnoreCase));
@@ -162,8 +165,8 @@ public sealed partial class BuilderPage : Page
                 row.StatusGlyphVisibility = Visibility.Visible;
                 row.StatusBrush = Critical;
                 row.TimeText = FriendlyTime(failure.At);
-                row.SubText = string.IsNullOrEmpty(failure.Duration) ? "" : $"Stopped after {failure.Duration}";
-                row.LogButtonText = "Open the log";
+                row.SubText = string.IsNullOrEmpty(failure.Duration) ? "" : string.Format(Localization.T("builder.stoppedafter"), failure.Duration);
+                row.LogButtonText = Localization.T("builder.openlog");
                 row.RebuildVisibility = Visibility.Visible;
             }
             else if (local is not null)
@@ -173,8 +176,8 @@ public sealed partial class BuilderPage : Page
                 row.StatusGlyphVisibility = Visibility.Visible;
                 row.StatusBrush = Success;
                 row.TimeText = FriendlyTime(local.BuiltAt);
-                row.SubText = string.IsNullOrEmpty(local.Duration) ? "" : $"Took {local.Duration}";
-                row.LogButtonText = "View log";
+                row.SubText = string.IsNullOrEmpty(local.Duration) ? "" : string.Format(Localization.T("builder.took"), local.Duration);
+                row.LogButtonText = Localization.T("builder.logview");
                 row.RebuildVisibility = Visibility.Visible;
             }
             else
@@ -182,8 +185,8 @@ public sealed partial class BuilderPage : Page
                 row.StatusText = Localization.T("builder.notbuilt");
                 row.StatusGlyphVisibility = Visibility.Collapsed;
                 row.StatusBrush = Muted;
-                row.TimeText = "Never built";
-                row.SubText = string.IsNullOrEmpty(project.Version) ? "" : $"Version {project.Version} from project";
+                row.TimeText = Localization.T("builder.neverbuilt");
+                row.SubText = string.IsNullOrEmpty(project.Version) ? "" : string.Format(Localization.T("builder.versionfrom"), project.Version);
                 row.LogButtonVisibility = Visibility.Collapsed;
                 row.BuildVisibility = Visibility.Visible;
                 row.RebuildVisibility = Visibility.Collapsed;
@@ -387,7 +390,7 @@ public sealed partial class BuilderPage : Page
         if (_running)
         {
             CancelButton.IsEnabled = false;
-            CancelButton.Content = "Stopping...";
+            CancelButton.Content = Localization.T("builder.stopping");
             _cts?.Cancel();
             return;
         }
@@ -408,18 +411,18 @@ public sealed partial class BuilderPage : Page
         _runningId = project.Id;
         _log.Clear();
         RenderLog();
-        CountsText.Text = "0 warnings, 0 errors so far";
+        CountsText.Text = Localization.T("builder.counters");
 
         ActiveCard.Visibility = Visibility.Visible;
         ActiveName.Text = project.Name;
         ActiveDetail.Text = DetailFor(project);
         ActiveIcon.Glyph = GlyphFor(project.Id);
-        ActiveState.Text = "Building";
+        ActiveState.Text = Localization.T("builder.building");
         ActiveState.Foreground = Accent;
         ActiveRing.IsActive = true;
         ActiveRing.Visibility = Visibility.Visible;
-        ActiveElapsed.Text = "00:00 elapsed";
-        CancelButton.Content = "Cancel";
+        ActiveElapsed.Text = string.Format(Localization.T("builder.elapsed"), "00:00");
+        CancelButton.Content = Localization.T("builder.cancel");
         CancelButton.IsEnabled = true;
 
         RenderSteps();
@@ -453,19 +456,19 @@ public sealed partial class BuilderPage : Page
 
         ActiveRing.IsActive = false;
         ActiveRing.Visibility = Visibility.Collapsed;
-        CancelButton.Content = "Close";
+        CancelButton.Content = Localization.T("builder.close");
         CancelButton.IsEnabled = true;
         _activeLogPath = result.LogPath;
 
         if (result.Ok)
         {
-            ActiveState.Text = "Built";
+            ActiveState.Text = Localization.T("builder.built");
             ActiveState.Foreground = Success;
             AppendLine(DateTimeOffset.Now.ToString("HH:mm:ss"), $"{project.Name} {result.Version} is installed");
         }
         else
         {
-            ActiveState.Text = result.Cancelled ? "Cancelled" : "Stopped";
+            ActiveState.Text = result.Cancelled ? Localization.T("builder.cancelled") : Localization.T("builder.stopped");
             ActiveState.Foreground = result.Cancelled ? Muted : Critical;
         }
 

@@ -128,7 +128,7 @@ public static class UpdateLauncher
         HealthWatch.Clear();
         InstallService.SetPointer(id, previousVersion);
         ShortcutService.PointAt(previousExe);
-        HealthWatch.WriteNotice($"{newVersion} did not start, so you are still on {previousVersion}.");
+        HealthWatch.WriteNotice("health.still", newVersion, previousVersion);
 
         try
         {

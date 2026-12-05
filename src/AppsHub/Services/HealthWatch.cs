@@ -99,13 +99,24 @@ public static class HealthWatch
     /// One line left for the next start to show, used when an update had to be put back.
     /// A plain file, so the copy that writes it needs no window and no elevation.
     /// </summary>
-    public static void WriteNotice(string message)
+    /// <summary>
+    /// A notice kept for the next launch. It is stored as the key and its arguments, never as a
+    /// finished sentence, so it comes out in whatever language the app is in when it is read
+    /// rather than the one it happened to be in when it was written.
+    /// </summary>
+    public sealed class Notice
+    {
+        public string Key { get; set; } = "";
+        public string[] Args { get; set; } = Array.Empty<string>();
+    }
+
+    public static void WriteNotice(string key, params string[] args)
     {
         try
         {
             Directory.CreateDirectory(Log.DataDirectory);
-            File.WriteAllText(NoticeFile, message);
-            Log.Info($"Health: notice written: {message}");
+            File.WriteAllText(NoticeFile, JsonSerializer.Serialize(new Notice { Key = key, Args = args }, Options));
+            Log.Info($"Health: notice written: {key} ({string.Join(", ", args)})");
         }
         catch (Exception ex)
         {
@@ -117,7 +128,25 @@ public static class HealthWatch
     {
         try
         {
-            return File.Exists(NoticeFile) ? File.ReadAllText(NoticeFile).Trim() : "";
+            if (!File.Exists(NoticeFile)) return "";
+
+            var raw = File.ReadAllText(NoticeFile).Trim();
+            if (raw.Length == 0) return "";
+
+            Notice? notice = null;
+            try
+            {
+                notice = JsonSerializer.Deserialize<Notice>(raw, Options);
+            }
+            catch (JsonException)
+            {
+                // A file from an older build held the finished sentence; show it as it is.
+            }
+
+            if (notice is null || string.IsNullOrEmpty(notice.Key)) return raw;
+
+            var text = Localization.T(notice.Key);
+            return notice.Args.Length == 0 ? text : string.Format(text, notice.Args);
         }
         catch (Exception)
         {

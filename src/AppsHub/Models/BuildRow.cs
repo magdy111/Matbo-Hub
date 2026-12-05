@@ -25,6 +25,8 @@ public sealed class BuildRow
     public string SubText { get; set; } = "";
 
     public string LogButtonText { get; set; } = "View log";
+    public string RebuildText { get; set; } = "Rebuild";
+    public string BuildText { get; set; } = "Build";
     public Visibility LogButtonVisibility { get; set; } = Visibility.Visible;
     public Visibility RebuildVisibility { get; set; } = Visibility.Visible;
     public Visibility BuildVisibility { get; set; } = Visibility.Collapsed;
