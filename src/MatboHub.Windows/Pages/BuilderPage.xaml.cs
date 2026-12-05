@@ -139,6 +139,7 @@ public sealed partial class BuilderPage : Page
         var projects = BuildStore.Projects();
         var failure = BuildStore.LastFailure();
         var built = LocalCatalog.All();
+        var busy = _running || BuildLock.IsBusy;
 
         foreach (var project in projects)
         {
@@ -151,7 +152,7 @@ public sealed partial class BuilderPage : Page
                 Detail = DetailFor(project),
                 IconGlyph = GlyphFor(project.Id),
                 IconBackground = TintFor(project.Id),
-                ButtonsEnabled = !_running,
+                ButtonsEnabled = !busy,
                 RebuildText = Localization.T("builder.rebuild"),
                 BuildText = Localization.T("builder.build")
             };
@@ -193,7 +194,7 @@ public sealed partial class BuilderPage : Page
                 row.RebuildVisibility = Visibility.Collapsed;
             }
 
-            if (_running) row.SubText = "One build runs at a time";
+            if (busy) row.SubText = "One build runs at a time";
 
             _rows.Add(row);
         }
@@ -288,6 +289,12 @@ public sealed partial class BuilderPage : Page
 
     private async Task AddZipAsync(string zipPath)
     {
+        if (BuildLock.IsBusy)
+        {
+            await ShowMessageAsync("A build is running", "A zip is unpacked into the Builder's own folder. Add it when the build has finished.");
+            return;
+        }
+
         var name = Path.GetFileNameWithoutExtension(zipPath);
         var target = Path.Combine(Log.DataDirectory, "builds", "_staging", name);
 
@@ -407,6 +414,13 @@ public sealed partial class BuilderPage : Page
     private async void StartBuild(BuildProject project)
     {
         if (_running) return;
+
+        // Another page, or an earlier visit to this one, may still be building.
+        if (BuildLock.IsBusy)
+        {
+            await ShowMessageAsync("A build is already running", "One build runs at a time. Wait for it to finish, or stop it first.");
+            return;
+        }
 
         _running = true;
         _runningId = project.Id;
@@ -557,6 +571,10 @@ public sealed partial class BuilderPage : Page
         var icon = _stepIcons[index];
         var number = _stepNumbers[index];
         var label = _stepLabels[index];
+
+        // From the install on there is nothing safe to stop: the permission prompt and the copy
+        // run in another process and finish either way.
+        if (index == 4 && state == BuildStepState.Running) CancelButton.IsEnabled = false;
 
         icon.Visibility = Visibility.Collapsed;
         icon.Glyph = "\uE73E";

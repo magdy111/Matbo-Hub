@@ -31,19 +31,12 @@ public static class BuildStore
     public static string LogPathFor(string id, string version) =>
         Path.Combine(StagingFolder(id, version), "build.log");
 
-    public static List<BuildProject> Projects()
+    public static List<BuildProject> Projects() => ReadProjects(out _);
+
+    private static List<BuildProject> ReadProjects(out bool ok)
     {
-        try
-        {
-            if (!File.Exists(ProjectsFile)) return new List<BuildProject>();
-            var json = File.ReadAllText(ProjectsFile);
-            return JsonSerializer.Deserialize<List<BuildProject>>(json, Options) ?? new List<BuildProject>();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Builder: the project list could not be read ({ex.Message})");
-            return new List<BuildProject>();
-        }
+        ok = StateFile.TryReadList<BuildProject>(ProjectsFile, Options, "the project list", out var list);
+        return list;
     }
 
     public static void SaveProjects(IEnumerable<BuildProject> projects)
@@ -52,7 +45,7 @@ public static class BuildStore
         {
             Directory.CreateDirectory(Root);
             var list = projects.ToList();
-            File.WriteAllText(ProjectsFile, JsonSerializer.Serialize(list, Options));
+            SafeFile.WriteAll(ProjectsFile, JsonSerializer.Serialize(list, Options));
         }
         catch (Exception ex)
         {
@@ -63,7 +56,9 @@ public static class BuildStore
     /// <summary>Adds a project, or replaces the one with the same id.</summary>
     public static void AddOrUpdate(BuildProject project)
     {
-        var all = Projects();
+        var all = ReadProjects(out var ok);
+        if (!ok) return;
+
         var index = all.FindIndex(p => string.Equals(p.Id, project.Id, StringComparison.OrdinalIgnoreCase));
         if (index >= 0)
         {
@@ -79,9 +74,49 @@ public static class BuildStore
 
     public static void Remove(string id)
     {
-        var all = Projects();
+        var all = ReadProjects(out var ok);
+        if (!ok) return;
+
         all.RemoveAll(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
         SaveProjects(all);
+    }
+
+    /// <summary>
+    /// After a good build: older builds of the same app lose their zip and log (the newest three
+    /// stay), and unpacked dropped projects that no project in the list uses are removed.
+    /// </summary>
+    public static void Prune(string id, string currentVersion)
+    {
+        try
+        {
+            var appFolder = Path.Combine(Root, id);
+            if (Directory.Exists(appFolder))
+            {
+                var names = Directory.GetDirectories(appFolder).Select(d => Path.GetFileName(d)).Where(n => n is not null).Select(n => n!).ToList();
+                foreach (var name in BuilderRules.VersionsToPrune(names, new[] { currentVersion }, 3))
+                {
+                    try { Directory.Delete(Path.Combine(appFolder, name), true); }
+                    catch (Exception ex) { Log.Warn($"Builder: could not remove the old build {id} {name} ({ex.Message})"); }
+                }
+            }
+
+            var staging = Path.Combine(Root, "_staging");
+            if (Directory.Exists(staging))
+            {
+                var ok = StateFile.TryReadList<BuildProject>(ProjectsFile, Options, "the project list", out var projects);
+                if (!ok) return;
+
+                foreach (var folder in BuilderRules.StagingToPrune(Directory.GetDirectories(staging), projects.Select(p => p.Folder)))
+                {
+                    try { Directory.Delete(folder, true); }
+                    catch (Exception ex) { Log.Warn($"Builder: could not remove {folder} ({ex.Message})"); }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Builder: the old builds could not be tidied ({ex.Message})");
+        }
     }
 
     public static BuildFailure? LastFailure()
@@ -103,7 +138,7 @@ public static class BuildStore
         try
         {
             Directory.CreateDirectory(Root);
-            File.WriteAllText(FailureFile, JsonSerializer.Serialize(failure, Options));
+            SafeFile.WriteAll(FailureFile, JsonSerializer.Serialize(failure, Options));
         }
         catch (Exception ex)
         {

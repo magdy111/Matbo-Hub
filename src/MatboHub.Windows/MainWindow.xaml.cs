@@ -152,6 +152,9 @@ public sealed partial class MainWindow : Window
     {
         SaveWindowSize();
         Log.Info("MainWindow: closed");
+        // A build that is still running is stopped with its whole process tree, so it does not
+        // go on writing into the project after the Hub is gone.
+        BuildLock.RequestStop();
         App.Shutdown();
     }
 

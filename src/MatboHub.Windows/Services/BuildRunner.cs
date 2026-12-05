@@ -67,7 +67,33 @@ public sealed class BuildRunner
 
     public BuildResult Last { get; private set; } = new();
 
+    /// <summary>The longest a single build step may run before it is stopped.</summary>
+    private static readonly TimeSpan StepLimit = TimeSpan.FromMinutes(60);
+
+    /// <summary>
+    /// One build at a time for the whole Hub: a second page, a second click or a second window
+    /// gets a plain answer, and never shares a log, a staging folder or an install with the first.
+    /// </summary>
     public async Task<BuildResult> RunAsync(CancellationToken token)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
+        if (!BuildLock.TryAcquire(_original.Id, linked))
+        {
+            Last = new BuildResult { Ok = false, Message = "Another build is already running. One build runs at a time" };
+            return Last;
+        }
+
+        try
+        {
+            return await RunCoreAsync(linked.Token);
+        }
+        finally
+        {
+            BuildLock.Release();
+        }
+    }
+
+    private async Task<BuildResult> RunCoreAsync(CancellationToken token)
     {
         var started = DateTimeOffset.Now;
         var version = string.IsNullOrWhiteSpace(_project.Version) ? "0.0.0" : _project.Version.Trim();
@@ -94,8 +120,19 @@ public sealed class BuildRunner
             return Fail(0, error, started, token);
         }
 
+        // Projects saved before these checks existed are read again here, so a saved id that
+        // belongs to a shipped app, or a bad version, stops before anything is built.
+        var refusedId = BuilderRules.CheckBuildableId(fresh.Id);
+        if (refusedId is not null) return Fail(0, refusedId, started, token);
+
         _project = fresh;
         version = string.IsNullOrWhiteSpace(_project.Version) ? "0.0.0" : _project.Version.Trim();
+        if (!string.Equals(version, "exe", StringComparison.OrdinalIgnoreCase))
+        {
+            var badVersion = BuilderRules.CheckVersion(version);
+            if (badVersion is not null) return Fail(0, "The version is not usable. " + badVersion, started, token);
+        }
+
         _logPath = BuildStore.LogPathFor(_project.Id, version);
         Write($"Read {BuildManifest.FileName}  id={_project.Id}  version={version}");
         if (_project.UsedDotNetDefault) Write("No hubbuild.json, using the .NET default");
@@ -127,6 +164,7 @@ public sealed class BuildRunner
 
         // 3. Build
         Set(2, BuildStepState.Running);
+        PrepareOutput();
         Write($"Running: {_project.BuildCommand}");
         var build = await RunCommandLineAsync(_project.BuildCommand, _project.WorkingDirectory, token);
         if (build.Cancelled) return Cancel(started);
@@ -165,6 +203,26 @@ public sealed class BuildRunner
             Write($"Version from the built exe: {version}");
         }
 
+        var unusable = BuilderRules.CheckVersion(version);
+        if (unusable is not null)
+        {
+            return Fail(3, $"The version \"{version}\" cannot be used as a folder name. {unusable}. Set \"version\" in {BuildManifest.FileName}", started, token);
+        }
+
+        // The log says what the install is about to replace.
+        try
+        {
+            if (InstalledStore.Load().TryGetValue(_project.Id, out var installedNow) && !string.IsNullOrEmpty(installedNow.Version))
+            {
+                var order = VersionUtil.Compare(version, installedNow.Version);
+                if (order < 0) Write($"Note: {installedNow.Version} is installed and this build is older ({version}), the older one becomes the current one");
+                else if (order == 0) Write($"Note: {version} is already installed and will be replaced. It has to be closed for that");
+            }
+        }
+        catch (Exception)
+        {
+        }
+
         var staging = BuildStore.StagingFolder(_project.Id, version);
         Directory.CreateDirectory(staging);
         var zipPath = Path.Combine(staging, $"{_project.Id}-win-x64-{version}.zip");
@@ -187,9 +245,23 @@ public sealed class BuildRunner
 
         if (token.IsCancellationRequested) return Cancel(started);
 
-        // 5. Register: the app appears in the Hub's list, then installs the way a downloaded
-        // release does, and starts if the project asked for it.
+        // 5. Register: the app installs the way a downloaded release does, then appears in the
+        // Hub's list, and starts if the project asked for it.
         Set(4, BuildStepState.Running);
+        Write("Installing under Program Files...");
+        var install = await InstallService.RequestInstallAsync(_project.Id, version, zipPath, sha);
+        if (install.Cancelled)
+        {
+            return Fail(4, "Install cancelled at the Windows permission prompt", started, token);
+        }
+
+        if (!install.Ok)
+        {
+            return Fail(4, $"Install failed: {install.Message}", started, token);
+        }
+
+        // Listed only now, so a cancelled or failed install never leaves an app in the Hub's list
+        // at a version that is not on the disk.
         LocalCatalog.Upsert(new LocalApp
         {
             Id = _project.Id,
@@ -203,29 +275,18 @@ public sealed class BuildRunner
         });
         Write($"{_project.Name} {version} added to the Hub's app list");
 
-        Write("Installing under Program Files...");
-        var install = await InstallService.RequestInstallAsync(_project.Id, version, zipPath, sha);
-        if (install.Cancelled)
-        {
-            return Fail(4, "Install cancelled at the Windows permission prompt", started, token);
-        }
-
-        if (!install.Ok)
-        {
-            return Fail(4, $"Install failed: {install.Message}", started, token);
-        }
-
         Write($"Installed in {install.Folder}");
-        ShortcutService.EnsureApp(_project.Name, install.ExePath);
+        var exePath = UseNamedExe(install.Folder, install.ExePath);
+        ShortcutService.EnsureApp(_project.Name, exePath);
         InstalledAppsService.Sync();
         Set(4, BuildStepState.Done);
 
-        if (_project.LaunchAfterInstall && !string.IsNullOrEmpty(install.ExePath))
+        if (_project.LaunchAfterInstall && !string.IsNullOrEmpty(exePath))
         {
             try
             {
-                Process.Start(new ProcessStartInfo { FileName = install.ExePath, UseShellExecute = true, WorkingDirectory = install.Folder });
-                Write($"Launched {Path.GetFileName(install.ExePath)}");
+                Process.Start(new ProcessStartInfo { FileName = exePath, UseShellExecute = true, WorkingDirectory = install.Folder });
+                Write($"Launched {Path.GetFileName(exePath)}");
             }
             catch (Exception ex)
             {
@@ -237,6 +298,7 @@ public sealed class BuildRunner
         Write($"Done in {FormatDuration(elapsed)}");
 
         BuildStore.ClearFailure();
+        TidyAfterBuild(version);
         Last = new BuildResult
         {
             Ok = true,
@@ -245,7 +307,7 @@ public sealed class BuildRunner
             ZipPath = zipPath,
             Sha256 = sha,
             ZipSize = zipSize,
-            ExePath = install.ExePath,
+            ExePath = exePath,
             LogPath = _logPath,
             Warnings = _warnings,
             Errors = _errors,
@@ -254,6 +316,88 @@ public sealed class BuildRunner
 
         Log.Info($"Builder: {_project.Id} {version} built in {FormatDuration(elapsed)}");
         return Last;
+    }
+
+    /// <summary>
+    /// Empties the old output where that is safe, so a file removed from the project since the
+    /// last build does not ship again. The Builder's own .hubbuild folder is also kept out of git.
+    /// </summary>
+    private void PrepareOutput()
+    {
+        try
+        {
+            if (_project.UsedDotNetDefault)
+            {
+                var hidden = Path.Combine(_project.Folder, ".hubbuild");
+                Directory.CreateDirectory(hidden);
+                var ignore = Path.Combine(hidden, ".gitignore");
+                if (!File.Exists(ignore)) File.WriteAllText(ignore, "*" + Environment.NewLine);
+            }
+
+            if (!Directory.Exists(_project.OutputDirectory)) return;
+
+            var why = BuilderRules.WhyNotClearOutput(_project.Folder, _project.WorkingDirectory, _project.OutputDirectory, _project.UsedDotNetDefault);
+            if (why is not null)
+            {
+                Write($"The old output is kept: {why}");
+                return;
+            }
+
+            Directory.Delete(_project.OutputDirectory, true);
+            Write("Cleared the old output");
+        }
+        catch (Exception ex)
+        {
+            Write($"The old output could not be cleared: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The manifest names the exe; the installer picks one by its own rule. When they differ the
+    /// named one wins for the shortcut, the launch and the Hub's own record of the app.
+    /// </summary>
+    private string UseNamedExe(string folder, string installed)
+    {
+        if (string.IsNullOrWhiteSpace(_project.ExeName) || string.IsNullOrEmpty(folder)) return installed;
+
+        try
+        {
+            var named = Directory.EnumerateFiles(folder, _project.ExeName, SearchOption.AllDirectories).FirstOrDefault();
+            if (named is null || string.Equals(named, installed, StringComparison.OrdinalIgnoreCase)) return installed;
+
+            var all = InstalledStore.Load();
+            if (all.TryGetValue(_project.Id, out var record))
+            {
+                record.Path = named;
+                InstalledStore.Save(all);
+            }
+
+            Write($"Using {Path.GetFileName(named)}, the exe the project names");
+            return named;
+        }
+        catch (Exception)
+        {
+            return installed;
+        }
+    }
+
+    /// <summary>After a good build: the Builder's hidden folder in the project goes, and old builds are pruned.</summary>
+    private void TidyAfterBuild(string version)
+    {
+        try
+        {
+            if (_project.UsedDotNetDefault)
+            {
+                var hidden = Path.Combine(_project.Folder, ".hubbuild");
+                if (Directory.Exists(hidden)) Directory.Delete(hidden, true);
+            }
+        }
+        catch (Exception ex)
+        {
+            Write($"The .hubbuild folder could not be removed: {ex.Message}");
+        }
+
+        BuildStore.Prune(_project.Id, version);
     }
 
     private BuildResult Fail(int step, string message, DateTimeOffset started, CancellationToken token)
@@ -357,7 +501,7 @@ public sealed class BuildRunner
 
     private async Task<(int ExitCode, bool Cancelled)> RunCommandLineAsync(string command, string workingDirectory, CancellationToken token)
     {
-        var result = await RunProcessAsync("cmd.exe", "/d /c " + command, workingDirectory, token, Write);
+        var result = await RunProcessAsync("cmd.exe", "/d /s /c \"" + command + "\"", workingDirectory, token, Write);
         return (result.ExitCode, result.Cancelled);
     }
 
@@ -376,7 +520,9 @@ public sealed class BuildRunner
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = true,
+            // A build that stops to ask a question gets an empty answer instead of waiting for ever.
+            RedirectStandardInput = true
         };
 
         info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
@@ -401,17 +547,31 @@ public sealed class BuildRunner
             return (-1, false);
         }
 
+        try { process.StandardInput.Close(); } catch (Exception) { /* nothing to answer */ }
+
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
+        // Closing the Hub stops the whole tree at once, because nothing is left to wait for it.
+        BuildLock.SetKiller(() => { try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (Exception) { } });
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limit.CancelAfter(StepLimit);
         try
         {
-            await process.WaitForExitAsync(token);
+            await process.WaitForExitAsync(limit.Token);
         }
         catch (OperationCanceledException)
         {
             Stop(process);
-            return (-1, true);
+            if (token.IsCancellationRequested) return (-1, true);
+
+            Write($"This step ran for more than {(int)StepLimit.TotalMinutes} minutes and was stopped");
+            return (-1, false);
+        }
+        finally
+        {
+            BuildLock.SetKiller(null);
         }
 
         return (process.ExitCode, false);

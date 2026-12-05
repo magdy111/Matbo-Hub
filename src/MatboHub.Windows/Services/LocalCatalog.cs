@@ -37,24 +37,19 @@ public static class LocalCatalog
 
     private static string File_ => Path.Combine(Log.DataDirectory, "local-catalog.json");
 
-    public static List<LocalApp> All()
+    public static List<LocalApp> All() => Read(out _);
+
+    private static List<LocalApp> Read(out bool ok)
     {
-        try
-        {
-            if (!System.IO.File.Exists(File_)) return new List<LocalApp>();
-            var json = System.IO.File.ReadAllText(File_);
-            return JsonSerializer.Deserialize<List<LocalApp>>(json, Options) ?? new List<LocalApp>();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Builder: the local catalog could not be read ({ex.Message})");
-            return new List<LocalApp>();
-        }
+        ok = StateFile.TryReadList<LocalApp>(File_, Options, "the local catalog", out var list);
+        return list;
     }
 
     public static void Upsert(LocalApp app)
     {
-        var all = All();
+        var all = Read(out var ok);
+        if (!ok) return;
+
         var index = all.FindIndex(a => string.Equals(a.Id, app.Id, StringComparison.OrdinalIgnoreCase));
         if (index >= 0)
         {
@@ -70,7 +65,9 @@ public static class LocalCatalog
 
     public static void Remove(string id)
     {
-        var all = All();
+        var all = Read(out var ok);
+        if (!ok) return;
+
         all.RemoveAll(a => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase));
         Save(all);
     }
@@ -80,7 +77,7 @@ public static class LocalCatalog
         try
         {
             Directory.CreateDirectory(Log.DataDirectory);
-            System.IO.File.WriteAllText(File_, JsonSerializer.Serialize(apps.ToList(), Options));
+            SafeFile.WriteAll(File_, JsonSerializer.Serialize(apps.ToList(), Options));
         }
         catch (Exception ex)
         {

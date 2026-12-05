@@ -15,6 +15,7 @@ LibraryTextTests.All();
 IdleReadTests.All();
 JourneyTests.All();
 VersionUtilTests.All();
+BuilderTests.All();
 
 Console.WriteLine($"\n{T.Passed} passed, {T.Failures} failed");
 return T.Failures == 0 ? 0 : 1;

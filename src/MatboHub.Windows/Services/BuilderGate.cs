@@ -19,13 +19,6 @@ namespace MatboHub.Services;
 /// </summary>
 public static class BuilderGate
 {
-    /// <summary>
-    /// The version that introduced this gate. Only evidence from BEFORE it counts, so a
-    /// machine whose first Hub is this version or a later one never enrolls, however many
-    /// updates it takes later.
-    /// </summary>
-    private static readonly Version Baseline = new(0, 1, 18, 1);
-
     private static bool? _unlocked;
 
     public static string GrantFile => Path.Combine(Log.DataDirectory, "builder.grant");
@@ -73,64 +66,33 @@ public static class BuilderGate
 
         try
         {
-            var fingerprint = MachineFingerprint();
-            if (fingerprint.Length == 0)
-            {
-                Log.Info("Builder: no machine identity could be read, so the Builder stays hidden");
-                return false;
-            }
-
+            string[]? grant = null;
             if (File.Exists(GrantFile))
             {
-                var lines = File.ReadAllText(GrantFile).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-                var current = Parts();
-
-                // The marker the earlier versions wrote: one line, the whole fingerprint.
-                if (lines.Length == 1)
-                {
-                    var same = string.Equals(lines[0], fingerprint, StringComparison.OrdinalIgnoreCase);
-                    if (same) TryEnroll();
-                    else Log.Info("Builder: this is not the enrolled machine, so the Builder stays hidden");
-                    return same;
-                }
-
-                if (lines.Length == 4 && lines[0] == "v2")
-                {
-                    var matches = 0;
-                    for (var i = 0; i < 3; i++)
-                    {
-                        if (current[i].Length > 0 && string.Equals(lines[i + 1], current[i], StringComparison.OrdinalIgnoreCase)) matches++;
-                    }
-
-                    if (matches >= 2)
-                    {
-                        if (matches < 3) TryEnroll();
-                        return true;
-                    }
-
-                    Log.Info("Builder: this is not the enrolled machine, so the Builder stays hidden");
-                    return false;
-                }
-
-                Log.Info("Builder: the marker could not be read, so the Builder stays hidden");
-                return false;
+                grant = File.ReadAllText(GrantFile).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             }
 
-            if (!HasHistoryFromAnEarlierVersion())
-            {
-                Log.Info("Builder: first run on this machine, so the Builder stays hidden");
-                return false;
-            }
+            var verdict = GateRules.Decide(false, MachineFingerprint(), grant, Parts(), HasHistoryFromAnEarlierVersion);
 
-            TryEnroll();
-            Log.Info("Builder: enrolled this machine once, the Builder is available from here on");
-            return true;
+            if (verdict.Reason.Length > 0) Log.Info("Builder: " + verdict.Reason);
+
+            if (verdict.Action == GateAction.Enroll) TryEnroll();
+            else if (verdict.Action == GateAction.Revoke) TryRevoke();
+
+            return verdict.Open;
         }
         catch (Exception ex)
         {
             Log.Warn($"Builder: the gate could not be read ({ex.Message}), so the Builder stays hidden");
             return false;
         }
+    }
+
+    /// <summary>Withdraws an enrollment that the history does not support. The unlock file is untouched.</summary>
+    private static void TryRevoke()
+    {
+        try { if (File.Exists(GrantFile)) File.Delete(GrantFile); }
+        catch (Exception ex) { Log.Warn($"Builder: the marker could not be removed ({ex.Message})"); }
     }
 
     private static bool UnlockFileExists()
@@ -162,7 +124,7 @@ public static class BuilderGate
         var p = Parts();
         Directory.CreateDirectory(Log.DataDirectory);
         // A dash stands in for a part that could not be read, so the marker always has four lines.
-        File.WriteAllText(GrantFile, "v2\n" + Dash(p[0]) + "\n" + Dash(p[1]) + "\n" + Dash(p[2]) + "\n");
+        SafeFile.WriteAll(GrantFile, "v3\n" + Dash(p[0]) + "\n" + Dash(p[1]) + "\n" + Dash(p[2]) + "\n");
     }
 
     private static string Dash(string part) => part.Length == 0 ? "-" : part;
@@ -181,69 +143,50 @@ public static class BuilderGate
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("buildergate:" + label + ":" + value))).ToLowerInvariant();
     }
 
-    /// <summary>
-    /// Any one of these means the Hub ran on this machine before this version existed.
-    /// A fresh install has none of them.
-    /// </summary>
+    /// <summary>Reads what is on this machine and asks the rules whether the Hub ran here before the gate existed.</summary>
     private static bool HasHistoryFromAnEarlierVersion()
     {
+        var others = new System.Collections.Generic.List<DateTimeOffset?>();
         try
         {
             // The Hub records itself in installed.json on every launch, so its own entry
-            // proves nothing. Only another app installed by an earlier Hub counts.
-            foreach (var id in InstalledStore.Load().Keys)
+            // proves nothing. Only another app counts, and only when it was installed before the gate.
+            foreach (var pair in InstalledStore.Load())
             {
-                if (!string.Equals(id, "matbo-hub", StringComparison.OrdinalIgnoreCase)) return true;
+                if (!string.Equals(pair.Key, "matbo-hub", StringComparison.OrdinalIgnoreCase)) others.Add(pair.Value.InstalledAt);
             }
         }
         catch
         {
         }
 
+        string? first = null;
         try
         {
             if (File.Exists(Log.LogFile))
             {
-                string? first;
-                using (var reader = new StreamReader(Log.LogFile))
-                {
-                    first = reader.ReadLine();
-                }
-
-                if (!string.IsNullOrEmpty(first))
-                {
-                    // A line reads like "2026-12-04 22:00:00 INFO MatboHub 0.1.17 starting".
-                    var marker = first.IndexOf("MatboHub ", StringComparison.Ordinal);
-                    if (marker >= 0)
-                    {
-                        var rest = first.Substring(marker + "MatboHub ".Length).Trim();
-                        var space = rest.IndexOf(' ');
-                        var version = space > 0 ? rest.Substring(0, space) : rest;
-                        if (Version.TryParse(version, out var older) && older < Baseline) return true;
-                    }
-                }
+                using var reader = new StreamReader(Log.LogFile);
+                first = reader.ReadLine();
             }
         }
         catch
         {
         }
 
+        var folders = new System.Collections.Generic.List<string>();
         try
         {
             var apps = Path.Combine(InstallService.InstallRoot, "apps", "matbo-hub");
             if (Directory.Exists(apps))
             {
-                foreach (var folder in Directory.GetDirectories(apps))
-                {
-                    if (Version.TryParse(Path.GetFileName(folder), out var older) && older < Baseline) return true;
-                }
+                foreach (var folder in Directory.GetDirectories(apps)) folders.Add(Path.GetFileName(folder));
             }
         }
         catch
         {
         }
 
-        return false;
+        return GateRules.HasEarlierHistory(others, first, folders);
     }
 
     private static string MachineGuid()

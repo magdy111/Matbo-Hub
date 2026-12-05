@@ -30,5 +30,8 @@
     <Compile Include="..\..\src\MatboHub.Windows\Services\LibraryText.cs" Link="Hub\LibraryText.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\IdleRead.cs" Link="Hub\IdleRead.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\DiskVersions.cs" Link="Hub\DiskVersions.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\BuilderRules.cs" Link="Hub\BuilderRules.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\BuildManifest.cs" Link="Hub\BuildManifest.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Models\BuildProject.cs" Link="Hub\BuildProject.cs" />
   </ItemGroup>
 </Project>

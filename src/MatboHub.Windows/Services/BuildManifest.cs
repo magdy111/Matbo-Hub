@@ -73,6 +73,16 @@ public static class BuildManifest
             return (null, "The id in hubbuild.json must be lowercase letters, digits and dashes, up to 41 characters");
         }
 
+        var refused = BuilderRules.CheckBuildableId(id);
+        if (refused is not null) return (null, refused);
+
+        var versionText = (dto.Version ?? "").Trim();
+        if (versionText.Length > 0 && !string.Equals(versionText, "exe", StringComparison.OrdinalIgnoreCase))
+        {
+            var badVersion = BuilderRules.CheckVersion(versionText);
+            if (badVersion is not null) return (null, "The version in hubbuild.json is not usable. " + badVersion);
+        }
+
         var build = (dto.Build ?? "").Trim();
         if (build.Length == 0) return (null, "hubbuild.json does not say how to build the project (\"build\")");
 
@@ -133,15 +143,28 @@ public static class BuildManifest
         var csproj = candidates[0];
         var projectRoot = Path.GetDirectoryName(csproj) ?? root;
         var stem = Path.GetFileNameWithoutExtension(csproj);
+        var slug = Slug(stem);
+        var refusedId = BuilderRules.CheckBuildableId(slug);
+        if (refusedId is not null)
+        {
+            return (null, refusedId.Replace($"in {FileName}", $"in a {FileName} next to the project"));
+        }
+
+        var projectVersion = ReadVersionFromProject(csproj);
+        var badProjectVersion = BuilderRules.CheckVersion(projectVersion);
+        if (badProjectVersion is not null)
+        {
+            return (null, $"The version in {Path.GetFileName(csproj)} is not usable. " + badProjectVersion);
+        }
         var output = Path.Combine(projectRoot, ".hubbuild", "publish");
 
         var project = new BuildProject
         {
             Folder = projectRoot,
-            Id = Slug(stem),
+            Id = slug,
             Name = stem,
             Description = "",
-            Version = ReadVersionFromProject(csproj),
+            Version = projectVersion,
             BuildCommand = $"dotnet publish \"{csproj}\" -c Release -o \"{output}\"",
             WorkingDirectory = projectRoot,
             OutputDirectory = output,

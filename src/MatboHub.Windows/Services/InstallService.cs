@@ -200,6 +200,16 @@ public static class InstallService
     /// </summary>
     public static InstallResult ExecuteCore(string id, string version, string zipPath, string expectedSha)
     {
+        // Before anything touches the disk: the id and the version are plain names, and the
+        // folder they make is directly inside this app's own folder. Nothing a caller passes can
+        // reach a delete anywhere else.
+        var refused = BuilderRules.CheckInstallTarget(Path.Combine(InstallRoot, "apps"), id, version);
+        if (refused is not null)
+        {
+            Log.Warn($"Install: refused {id} {version} ({refused})");
+            return new InstallResult { Message = refused };
+        }
+
         try
         {
             if (!File.Exists(zipPath))

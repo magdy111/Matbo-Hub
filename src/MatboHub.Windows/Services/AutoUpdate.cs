@@ -231,29 +231,9 @@ public static class AutoUpdate
         SettingsStore.Save(settings);
     }
 
-    private static bool BuildInProgress()
-    {
-        foreach (var process in Process.GetProcesses())
-        {
-            try
-            {
-                var name = process.ProcessName;
-                if (name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals("MSBuild", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            catch (Exception)
-            {
-                // a process that vanished while the list was walked
-            }
-            finally
-            {
-                process.Dispose();
-            }
-        }
-
-        return false;
-    }
+    /// <summary>
+    /// A build the Builder is running. Another program's dotnet or MSBuild process is none of the
+    /// Hub's business, and it must not hold updates back for as long as an editor is open.
+    /// </summary>
+    private static bool BuildInProgress() => BuildLock.IsBusy;
 }
