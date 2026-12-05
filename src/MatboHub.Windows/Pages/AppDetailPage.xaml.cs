@@ -1400,16 +1400,28 @@ public sealed partial class AppDetailPage : Page
             // The frame takes its height from the window it holds, so a panel is never a crop of
             // somebody's UI with a row sliced off the bottom. The width is fixed and generous
             // enough that the app's own text is readable without opening the picture.
+            // The height is set the moment the picture says how tall it is, so the frame never
+            // measures as an empty strip before the image arrives.
+            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
+            {
+                UriSource = new Uri(url),
+                DecodePixelWidth = 1120
+            };
+
             var image = new Image
             {
                 Width = 560,
                 Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
-                Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
+                Source = bitmap
+            };
+
+            bitmap.ImageOpened += (sender, _) =>
+            {
+                if (sender is Microsoft.UI.Xaml.Media.Imaging.BitmapImage opened && opened.PixelWidth > 0)
                 {
-                    UriSource = new Uri(url),
-                    DecodePixelWidth = 1120
+                    image.Height = 560.0 * opened.PixelHeight / opened.PixelWidth;
                 }
             };
 
