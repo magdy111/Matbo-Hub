@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="AppsHub.Pages.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,16,28,24" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="5" MaxWidth="1040" HorizontalAlignment="Stretch">
+            <TextBlock Tag="loc:home.title" Text="Home" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Tag="loc:home.sub" Text="Everything you build or install on this PC, in one place."
+                       Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextWrapping="Wrap" />
+            <StackPanel x:Name="Body" Spacing="0" Margin="0,14,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

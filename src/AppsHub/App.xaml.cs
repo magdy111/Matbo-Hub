@@ -15,6 +15,9 @@ public partial class App : Application
     private static Mutex? _instanceMutex;
 
     public static MainWindow? Main { get; private set; }
+
+    /// <summary>The app whose page is open, so a language switch keeps you on it.</summary>
+    public static string? LastDetailId { get; set; }
     public static TrayIcon? Tray { get; private set; }
     public static UpdateService Updates { get; } = new();
 
@@ -58,6 +61,8 @@ public partial class App : Application
             {
                 return;
             }
+
+            Localization.Load();
 
             LogStartupInfo();
 
@@ -345,7 +350,7 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.18.1 starting");
+        Log.Info($"AppsHub 0.1.19 starting");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");

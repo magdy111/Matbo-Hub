@@ -21,16 +21,16 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock Text="Updates" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <TextBlock Tag="loc:updates.title" Text="Updates" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
 
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <TextBlock x:Name="StatusText" Text="Not checked yet" HorizontalAlignment="Right"
+                <TextBlock x:Name="StatusText" Tag="loc:shell.never" Text="Not checked yet" HorizontalAlignment="Right"
                            Style="{StaticResource BodyTextBlockStyle}" />
-                <TextBlock x:Name="LastCheckedText" Text="Never checked" HorizontalAlignment="Right"
+                <TextBlock x:Name="LastCheckedText" Tag="loc:updates.never" Text="Never checked" HorizontalAlignment="Right"
                            Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
             </StackPanel>
 
-            <Button x:Name="CheckButton" Grid.Column="2" Content="Check now" Click="CheckButton_Click"
+            <Button x:Name="CheckButton" Grid.Column="2" Tag="loc:action.checknow" Content="Check now" Click="CheckButton_Click"
                     VerticalAlignment="Center" />
         </Grid>
 
@@ -40,14 +40,14 @@
                  Severity="Warning" Title="No update source set yet"
                  Message="Paste the catalog URL in Settings to turn checking on.">
             <InfoBar.ActionButton>
-                <Button x:Name="SourceAction" Content="Open Settings" Click="OpenSettings_Click" />
+                <Button x:Name="SourceAction" Tag="loc:updates.opensettings" Content="Open Settings" Click="OpenSettings_Click" />
             </InfoBar.ActionButton>
         </InfoBar>
 
         <InfoBar x:Name="CheckBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="0,16,0,0"
                  Severity="Warning" Title="Could not check for updates" Message="">
             <InfoBar.ActionButton>
-                <Button x:Name="ReleaseAction" Content="Open the release page" Click="OpenReleasePage_Click" />
+                <Button x:Name="ReleaseAction" Tag="loc:updates.openrelease" Content="Open the release page" Click="OpenReleasePage_Click" />
             </InfoBar.ActionButton>
         </InfoBar>
 
@@ -57,7 +57,7 @@
 
         <TextBlock Grid.Row="3" Margin="0,16,0,8" TextWrapping="Wrap" Opacity="0.7"
                    Style="{StaticResource CaptionTextBlockStyle}"
-                   Text="Updates come straight from the repository's own releases. Nothing is sent anywhere." />
+                   Tag="loc:updates.line" Text="Updates come straight from the repository's own releases. Nothing is sent anywhere." />
 
         <ListView x:Name="UpdatesList" Grid.Row="4" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="UpdatesList_ItemClick">
@@ -86,6 +86,6 @@
         <TextBlock x:Name="EmptyText" Grid.Row="4" Visibility="Collapsed" Margin="0,10,0,0"
                    VerticalAlignment="Top" TextWrapping="Wrap" Opacity="0.7"
                    Style="{StaticResource BodyTextBlockStyle}"
-                   Text="Nothing to list yet. Once a source is set, the apps from the catalog show up here." />
+                   Tag="loc:updates.empty" Text="Nothing to list yet. Once a source is set, the apps from the catalog show up here." />
     </Grid>
 </Page>

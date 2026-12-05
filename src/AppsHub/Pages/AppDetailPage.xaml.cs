@@ -22,14 +22,27 @@ public sealed partial class AppDetailPage : Page
     public AppDetailPage()
     {
         InitializeComponent();
+        Loaded += (_, _) => Localization.Apply(this);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
         _id = e.Parameter as string ?? AppRegistry.All.FirstOrDefault()?.Id ?? "";
+        App.LastDetailId = _id;
         _entry = AppRegistry.All.FirstOrDefault(x => x.Id == _id);
         _ = LoadAsync();
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (Frame.CanGoBack)
+        {
+            Frame.GoBack();
+            return;
+        }
+
+        App.Main?.ShowApps();
     }
 
     private async Task LoadAsync()
@@ -65,7 +78,7 @@ public sealed partial class AppDetailPage : Page
         var installed = InstalledStore.Load();
         installed.TryGetValue(_id, out var state);
 
-        InstalledText.Text = state is null || string.IsNullOrEmpty(state.Version) ? "Not installed" : state.Version;
+        InstalledText.Text = state is null || string.IsNullOrEmpty(state.Version) ? Localization.T("state.notinstalled") : state.Version;
 
         var canOpen = state is not null && !string.IsNullOrEmpty(state.Path) && File.Exists(state.Path);
         OpenButton.IsEnabled = canOpen && !_busy;
@@ -104,7 +117,7 @@ public sealed partial class AppDetailPage : Page
         SizeText.Text = asset is null ? "no Windows build in this release" : FormatSize(asset.Size);
         PublishedText.Text = _release.PublishedAt is null ? "-" : _release.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
 
-        NotesText.Text = string.IsNullOrWhiteSpace(_release.Notes) ? "No notes for this release." : _release.Notes.Trim();
+        NotesText.Text = string.IsNullOrWhiteSpace(_release.Notes) ? Localization.T("detail.nonotes") : _release.Notes.Trim();
         NotesPanel.Visibility = Visibility.Visible;
 
         var installed = InstalledStore.Load();
@@ -113,27 +126,27 @@ public sealed partial class AppDetailPage : Page
 
         if (asset is null)
         {
-            InstallButton.Content = "Install";
+            InstallButton.Content = Localization.T("action.install");
             InstallButton.IsEnabled = false;
             SetStatus(InfoBarSeverity.Warning, "No Windows build in this release",
                 "The release exists but has no .zip for this app yet.");
         }
         else if (string.IsNullOrEmpty(installedVersion))
         {
-            InstallButton.Content = "Install " + _release.Version;
+            InstallButton.Content = Localization.T("action.install") + " " + _release.Version;
             InstallButton.IsEnabled = !_busy;
             SetStatus(InfoBarSeverity.Informational, $"{_release.Version} is ready to install",
                 $"{FormatSize(asset.Size)} will be downloaded and checked before it runs.");
         }
         else if (VersionUtil.Compare(_release.Version, installedVersion) > 0)
         {
-            InstallButton.Content = "Update to " + _release.Version;
+            InstallButton.Content = Localization.T("action.update") + " " + _release.Version;
             InstallButton.IsEnabled = !_busy;
             SetStatus(InfoBarSeverity.Informational, $"Update available: {installedVersion} to {_release.Version}", "");
         }
         else
         {
-            InstallButton.Content = "Reinstall " + _release.Version;
+            InstallButton.Content = Localization.T("action.install") + " " + _release.Version;
             InstallButton.IsEnabled = !_busy;
             SetStatus(InfoBarSeverity.Success, "Up to date", $"Installed version {installedVersion}.");
         }
@@ -272,15 +285,15 @@ public sealed partial class AppDetailPage : Page
 
         var dialog = new ContentDialog
         {
-            Title = "Report saved",
+            Title = Localization.T("detail.reportsaved"),
             Content = new TextBlock
             {
-                Text = $"Saved to:\n{result.Path}\n\nNothing was sent anywhere.",
+                Text = string.Format(Localization.T("detail.reportsaved.body"), result.Path),
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true
             },
-            PrimaryButtonText = "Show the file",
-            CloseButtonText = "Close",
+            PrimaryButtonText = Localization.T("detail.showfile"),
+            CloseButtonText = Localization.T("detail.close"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
         };

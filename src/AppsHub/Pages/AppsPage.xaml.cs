@@ -1,27 +1,38 @@
-using System.Collections.ObjectModel;
+using System;
+using System.Collections.Generic;
 using AppsHub.Models;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI.Text;
 
 namespace AppsHub.Pages;
 
 public sealed partial class AppsPage : Page
 {
-    private readonly ObservableCollection<AppRow> _rows = new();
+    private enum Filter
+    {
+        All,
+        Installed,
+        Updates
+    }
+
+    private Filter _filter = Filter.All;
 
     public AppsPage()
     {
         InitializeComponent();
-        AppsList.ItemsSource = _rows;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        Localization.Apply(this);
+
         App.Updates.StateChanged += OnStateChanged;
-        Refresh();
+        ShellState.Changed += OnStateChanged;
 
         // One line, shown once, when an update had to be put back: which version he is on now.
         var notice = HealthWatch.ReadNotice();
@@ -33,38 +44,210 @@ public sealed partial class AppsPage : Page
             StatusBar.IsOpen = true;
             HealthWatch.ClearNotice();
         }
+
+        Build();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         App.Updates.StateChanged -= OnStateChanged;
+        ShellState.Changed -= OnStateChanged;
     }
 
-    private void AppsList_ItemClick(object sender, ItemClickEventArgs e)
+    private void OnStateChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(Build);
+
+    private void Chip_Click(object sender, RoutedEventArgs e)
     {
-        if (e.ClickedItem is AppRow row && !string.IsNullOrEmpty(row.Id))
+        _filter = ReferenceEquals(sender, InstalledChip)
+            ? Filter.Installed
+            : ReferenceEquals(sender, UpdatesChip)
+                ? Filter.Updates
+                : Filter.All;
+
+        AllChip.IsChecked = _filter == Filter.All;
+        InstalledChip.IsChecked = _filter == Filter.Installed;
+        UpdatesChip.IsChecked = _filter == Filter.Updates;
+
+        Build();
+    }
+
+    private void Build()
+    {
+        Body.Children.Clear();
+
+        var shown = new List<AppRow>();
+        foreach (var row in App.Updates.Rows)
         {
-            Frame.Navigate(typeof(AppDetailPage), row.Id);
+            if (!ShellState.Matches(row.Title, row.Description)) continue;
+
+            var keep = _filter switch
+            {
+                Filter.Installed => !string.IsNullOrEmpty(row.InstalledVersion),
+                Filter.Updates => row.HasUpdate,
+                _ => true
+            };
+
+            if (keep) shown.Add(row);
         }
-    }
 
-    private void OnStateChanged(object? sender, System.EventArgs e)
-    {
-        DispatcherQueue.TryEnqueue(Refresh);
-    }
-
-    private void Refresh()
-    {
-        _rows.Clear();
-        foreach (var row in App.Updates.Rows) _rows.Add(row);
-
-        StatusBar.Title = App.Updates.StatusText;
-        StatusBar.Severity = App.Updates.State switch
+        if (shown.Count == 0)
         {
-            Services.CheckState.Failed => InfoBarSeverity.Error,
-            Services.CheckState.NoSource => InfoBarSeverity.Warning,
-            Services.CheckState.Checking => InfoBarSeverity.Informational,
-            _ => InfoBarSeverity.Success
+            Body.Children.Add(new TextBlock
+            {
+                Text = Localization.T("apps.nothing"),
+                Opacity = 0.7,
+                FontSize = 12.5,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+        }
+        else
+        {
+            Body.Children.Add(CardsGrid(shown));
+        }
+
+        if (BuilderGate.IsUnlocked())
+        {
+            Body.Children.Add(SectionHead(Localization.T("apps.built"), Localization.T("home.openbuilder"),
+                () => App.Main?.ShowBuilder()));
+            Body.Children.Add(BuiltEmpty());
+        }
+
+        Body.Children.Add(Strip());
+    }
+
+    private void OpenApp(AppRow row)
+    {
+        if (!string.IsNullOrEmpty(row.Id)) Frame.Navigate(typeof(AppDetailPage), row.Id);
+    }
+
+    private FrameworkElement CardsGrid(List<AppRow> rows)
+    {
+        var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 14, RowSpacing = 14 };
+
+        const int columns = 3;
+        var rowCount = (rows.Count + columns - 1) / columns;
+
+        for (var c = 0; c < Math.Min(columns, rows.Count); c++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        for (var r = 0; r < rowCount; r++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var card = AppCard.Build(rows[i], OpenApp);
+            Microsoft.UI.Xaml.Controls.Grid.SetColumn(card, i % columns);
+            Microsoft.UI.Xaml.Controls.Grid.SetRow(card, i / columns);
+            grid.Children.Add(card);
+        }
+
+        return grid;
+    }
+
+    private FrameworkElement SectionHead(string title, string link, Action onClick)
+    {
+        var grid = new Microsoft.UI.Xaml.Controls.Grid { Margin = new Thickness(0, 22, 0, 10) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var heading = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold };
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(heading, 0);
+        grid.Children.Add(heading);
+
+        var button = new HyperlinkButton { Content = link, Padding = new Thickness(0) };
+        button.Click += (_, _) => onClick();
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(button, 1);
+        grid.Children.Add(button);
+
+        return grid;
+    }
+
+    private FrameworkElement BuiltEmpty()
+    {
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(18, 16, 18, 16),
+            Background = AppCard.Background(),
+            BorderBrush = AppCard.Stroke()
         };
+
+        var text = new StackPanel { Spacing = 3 };
+        text.Children.Add(new TextBlock
+        {
+            Text = Localization.T("apps.builtempty"),
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = Localization.T("apps.builtempty.sub"),
+            FontSize = 11.5,
+            Opacity = 0.72,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        border.Child = text;
+        return border;
+    }
+
+    private FrameworkElement Strip()
+    {
+        var border = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(16, 12, 16, 12),
+            Margin = new Thickness(0, 20, 0, 0),
+            Background = AppCard.Background(),
+            BorderBrush = AppCard.Stroke()
+        };
+
+        var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var tick = new FontIcon
+        {
+            Glyph = App.Updates.UpdateCount > 0 ? "\uE895" : "\uE73E",
+            FontSize = 15,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(tick, 0);
+        grid.Children.Add(tick);
+
+        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = App.Updates.UpdateCount > 0
+                ? $"{Localization.T("nav.updates")} · {App.Updates.UpdateCount}"
+                : Localization.T("home.uptodate"),
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold
+        });
+        text.Children.Add(new TextBlock
+        {
+            Text = App.Updates.LastGoodCheck is { } when
+                ? string.Format(Localization.T("shell.checked"), when.ToString("HH:mm"))
+                : Localization.T("updates.never"),
+            FontSize = 11,
+            Opacity = 0.7
+        });
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var check = new Button { Content = Localization.T("action.checknow"), VerticalAlignment = VerticalAlignment.Center };
+        check.Click += async (_, _) => await App.Updates.CheckAsync(force: true);
+        Microsoft.UI.Xaml.Controls.Grid.SetColumn(check, 2);
+        grid.Children.Add(check);
+
+        border.Child = grid;
+        return border;
     }
 }

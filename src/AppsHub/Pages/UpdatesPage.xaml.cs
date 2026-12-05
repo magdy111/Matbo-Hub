@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using AppsHub.Models;
+using AppsHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -20,6 +21,14 @@ public sealed partial class UpdatesPage : Page
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        Localization.Apply(this);
+
+        SourceBar.Title = Localization.T("updates.nosource");
+        SourceBar.Message = Localization.T("updates.nosource.body");
+        CheckBar.Title = Localization.T("updates.failed");
+        OfflineBar.Title = Localization.T("updates.offline");
+        OfflineBar.Message = Localization.T("updates.offline.body");
+
         App.Updates.StateChanged += OnStateChanged;
         Refresh();
     }
@@ -40,12 +49,23 @@ public sealed partial class UpdatesPage : Page
         foreach (var row in App.Updates.Rows) _rows.Add(row);
 
         var state = App.Updates.State;
-        StatusText.Text = state == Services.CheckState.Checking ? "Checking..." : App.Updates.StatusText;
+        StatusText.Text = state == Services.CheckState.Checking
+            ? Localization.T("updates.checking")
+            : Localization.IsArabic
+                ? App.Updates.UpdateCount > 0
+                    ? string.Format(Localization.T("updates.count"), App.Updates.UpdateCount)
+                    : state switch
+                    {
+                        Services.CheckState.Failed => Localization.T("updates.failedline"),
+                        Services.CheckState.NoSource => Localization.T("updates.nosourceline"),
+                        _ => Localization.T("updates.noupdates")
+                    }
+                : App.Updates.StatusText;
 
         var last = App.Updates.LastChecked;
         LastCheckedText.Text = last is null
-            ? "Never checked"
-            : $"Last checked {last.Value:HH:mm:ss}";
+            ? Localization.T("updates.never")
+            : string.Format(Localization.T("updates.lastchecked"), last.Value.ToString("HH:mm:ss"));
 
         // Offline is not an error and never worded as one: it is the last good check, shown
         // with the time it happened, and it clears itself when a live answer comes back.

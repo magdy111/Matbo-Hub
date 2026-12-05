@@ -11,6 +11,9 @@ public sealed class HubSettings
     public string Channel { get; set; } = "stable";
     public int CheckIntervalHours { get; set; } = 6;
 
+    /// <summary>"en" or "ar". The interface switches in place and remembers the choice.</summary>
+    public string Language { get; set; } = "en";
+
     /// <summary>The window comes back the size it was left, on the screen it opens on.</summary>
     public int WindowWidth { get; set; } = 1120;
     public int WindowHeight { get; set; } = 740;

@@ -6,14 +6,14 @@
 
     <ScrollViewer Padding="28,20,28,20">
         <StackPanel Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-            <TextBlock Text="What was sent" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Tag="loc:sent.title" Text="What was sent" Style="{StaticResource TitleTextBlockStyle}" />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap"
-                       Text="Nothing is uploaded in this build. Logs stay on this machine until report uploading is built and you turn it on." />
+                       Tag="loc:sent.line1" Text="Nothing is uploaded in this build. Logs stay on this machine until report uploading is built and you turn it on." />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap"
-                       Text="When it ships, each report will go to a private GitHub repo that only you can read: the full log file, one issue per report, and the log cleaned of anything personal before it leaves the machine." />
+                       Tag="loc:sent.line2" Text="When it ships, each report will go to a private GitHub repo that only you can read: the full log file, one issue per report, and the log cleaned of anything personal before it leaves the machine." />
             <TextBlock x:Name="LogPathText" Style="{StaticResource CaptionTextBlockStyle}"
                        Opacity="0.75" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-            <Button Content="Open the logs folder" Click="OpenLogs_Click" />
+            <Button Tag="loc:sent.openfolder" Content="Open the logs folder" Click="OpenLogs_Click" />
         </StackPanel>
     </ScrollViewer>
 </Page>

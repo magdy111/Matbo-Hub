@@ -10,7 +10,7 @@
 
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -24,42 +24,97 @@
             </StackPanel>
         </Grid>
 
-        <NavigationView
-            x:Name="Nav"
-            Grid.Row="1"
-            PaneDisplayMode="Left"
-            IsBackButtonVisible="Auto"
-            IsSettingsVisible="True"
-            OpenPaneLength="240"
-            SelectionChanged="Nav_SelectionChanged">
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="92" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Updates" Tag="updates">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE895;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="What was sent" Tag="sent">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE724;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
+            <Border x:Name="Rail" BorderThickness="0,0,1,0"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                <Grid>
+                    <StackPanel x:Name="RailTop" Spacing="2" Margin="6,6,6,0" VerticalAlignment="Top">
+                        <Button x:Name="HomeNav" Tag="home" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="3">
+                                <FontIcon x:Name="HomeIcon" Glyph="&#xE80F;" FontSize="17" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="HomeLabel" Tag="loc:nav.home" Text="Home" FontSize="10.5"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="AppsNav" Tag="apps" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="3">
+                                <FontIcon x:Name="AppsIcon" Glyph="&#xE71D;" FontSize="17" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="AppsLabel" Tag="loc:nav.apps" Text="Apps" FontSize="10.5"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="UpdatesNav" Tag="updates" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="3">
+                                <FontIcon x:Name="UpdatesIcon" Glyph="&#xE895;" FontSize="17" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="UpdatesLabel" Tag="loc:nav.updates" Text="Updates" FontSize="10.5"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BuilderNav" Tag="builder" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="3">
+                                <FontIcon x:Name="BuilderIcon" Glyph="&#xE7B8;" FontSize="17" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="BuilderLabel" Tag="loc:nav.builder" Text="Builder" FontSize="10.5"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
 
-                <NavigationViewItemHeader Content="Library" />
+                    <StackPanel x:Name="RailBottom" Spacing="4" Margin="6,0,6,10" VerticalAlignment="Bottom">
+                        <Button x:Name="SettingsNav" Tag="settings" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="3">
+                                <FontIcon x:Name="SettingsIcon" Glyph="&#xE713;" FontSize="17" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="SettingsLabel" Tag="loc:nav.settings" Text="Settings" FontSize="10.5"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="LangButton" Click="Lang_Click" Background="Transparent" BorderThickness="0"
+                                Padding="0" Height="30" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE774;" FontSize="12" />
+                                <TextBlock x:Name="LangLabel" Text="العربية" FontSize="11" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
-                <NavigationViewItem x:Name="AppsItem" Content="Apps" Tag="apps">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE71D;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem x:Name="BuilderItem" Content="Builder" Tag="builder">
-                    <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE72E;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.MenuItems>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-            <Frame x:Name="ContentFrame" />
-        </NavigationView>
+                <Grid Margin="28,16,28,0" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="SearchBox" Tag="loc:shell.search" PlaceholderText="Search apps"
+                             Width="320" Height="32" TextChanged="SearchBox_TextChanged" />
+
+                    <TextBlock x:Name="CheckStateText" Grid.Column="2" VerticalAlignment="Center"
+                               Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                </Grid>
+
+                <Frame x:Name="ContentFrame" Grid.Row="1" />
+            </Grid>
+        </Grid>
     </Grid>
 </Window>

@@ -14,8 +14,13 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        Loaded += (_, _) =>
+        {
+            Localization.Apply(this);
+            LanguageBox.SelectedIndex = Localization.IsArabic ? 1 : 0;
+        };
         Load();
-        VersionText.Text = "AppsHub 0.1.18.1 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub 0.1.19 (M1 preview) · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }
 
@@ -108,6 +113,17 @@ public sealed partial class SettingsPage : Page
     }
 
     /// <summary>
+    /// Switching here is the same switch as the one at the bottom of the rail: the whole
+    /// interface changes at once and nothing restarts.
+    /// </summary>
+    private void Language_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (LanguageBox.SelectedIndex < 0) return;
+
+        Localization.Set(LanguageBox.SelectedIndex == 1 ? HubLanguage.Arabic : HubLanguage.English);
+    }
+
+    /// <summary>
     /// A plain-text summary on the clipboard, so he can paste it when asking about anything
     /// instead of being asked to go and find the values himself.
     /// </summary>
@@ -141,15 +157,15 @@ public sealed partial class SettingsPage : Page
             Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
             Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
 
-            SavedBar.Title = "Copied";
-            SavedBar.Message = "A summary of the settings is on the clipboard, ready to paste.";
+            SavedBar.Title = Localization.T("settings.copied");
+            SavedBar.Message = Localization.T("settings.copied.body");
             SavedBar.Severity = InfoBarSeverity.Success;
             SavedBar.IsOpen = true;
         }
         catch (Exception ex)
         {
             Log.Error("Settings: the summary could not be copied", ex);
-            SavedBar.Title = "Could not copy";
+            SavedBar.Title = Localization.T("settings.copyfailed");
             SavedBar.Message = ex.Message;
             SavedBar.Severity = InfoBarSeverity.Warning;
             SavedBar.IsOpen = true;

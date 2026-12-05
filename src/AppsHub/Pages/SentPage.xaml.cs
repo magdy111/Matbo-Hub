@@ -12,6 +12,7 @@ public sealed partial class SentPage : Page
     public SentPage()
     {
         InitializeComponent();
+        Loaded += (_, _) => Localization.Apply(this);
         LogPathText.Text = $"Log file: {Path.Combine(Log.LogDirectory, "hub.log")}";
     }
 

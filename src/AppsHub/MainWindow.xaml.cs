@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
+using Windows.UI.Text;
 
 namespace AppsHub;
 
@@ -31,13 +32,12 @@ public sealed partial class MainWindow : Window
 
         // The Builder is his own tool. On a machine that never carried Hub history before
         // this version the row is absent rather than greyed out. See Services/BuilderGate.cs.
-        if (!BuilderGate.IsUnlocked())
-        {
-            BuilderItem.Visibility = Visibility.Collapsed;
-        }
+        BuilderNav.Visibility = BuilderGate.IsUnlocked() ? Visibility.Visible : Visibility.Collapsed;
 
-        Nav.BackRequested += OnBackRequested;
-        ContentFrame.Navigated += (_, _) => Nav.IsBackEnabled = ContentFrame.CanGoBack;
+        ContentFrame.Navigated += (_, _) => UpdateRail();
+        Localization.Changed += (_, _) => OnLanguageChanged();
+        App.Updates.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateCheckState);
+        ApplyLanguage();
         Log.Info("MainWindow: ready");
     }
 
@@ -49,7 +49,7 @@ public sealed partial class MainWindow : Window
         try
         {
             Log.Info("MainWindow: activated, showing the first page");
-            Nav.SelectedItem = AppsItem;
+            Navigate("home");
             if (ContentFrame.CurrentSourcePageType is null)
             {
                 ContentFrame.Navigate(typeof(AppsPage));
@@ -62,18 +62,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    public void ShowSettings()
-    {
-        Nav.SelectedItem = Nav.SettingsItem;
-    }
-
-    private void OnBackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args)
-    {
-        if (ContentFrame.CanGoBack)
-        {
-            ContentFrame.GoBack();
-        }
-    }
+    public void ShowSettings() => Navigate("settings");
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
@@ -266,20 +255,26 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        if (args.IsSettingsSelected)
-        {
-            ContentFrame.Navigate(typeof(SettingsPage));
-            return;
-        }
+    private string _current = "home";
 
-        var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element && element.Tag is string tag)
+        {
+            Navigate(tag);
+        }
+    }
+
+    private void Navigate(string tag)
+    {
+        _current = tag;
+
         var page = tag switch
         {
+            "home" => typeof(HomePage),
             "updates" => typeof(UpdatesPage),
-            "sent" => typeof(SentPage),
-            "builder" when BuilderGate.IsUnlocked() => typeof(BuilderPage),
+            "settings" => typeof(SettingsPage),
+            "builder" => BuilderGate.IsUnlocked() ? typeof(BuilderPage) : typeof(AppsPage),
             _ => typeof(AppsPage)
         };
 
@@ -289,6 +284,109 @@ public sealed partial class MainWindow : Window
         }
 
         ContentFrame.BackStack.Clear();
-        Nav.IsBackEnabled = ContentFrame.CanGoBack;
+        UpdateRail();
+    }
+
+    private void UpdateRail()
+    {
+        Paint(HomeNav, HomeIcon, HomeLabel, _current == "home");
+        Paint(AppsNav, AppsIcon, AppsLabel, _current == "apps");
+        Paint(UpdatesNav, UpdatesIcon, UpdatesLabel, _current == "updates");
+        Paint(BuilderNav, BuilderIcon, BuilderLabel, _current == "builder");
+        Paint(SettingsNav, SettingsIcon, SettingsLabel, _current == "settings");
+    }
+
+    private static void Paint(Button button, FontIcon icon, TextBlock label, bool active)
+    {
+        var brush = active
+            ? Resource("AccentTextFillColorPrimaryBrush", "TextFillColorPrimaryBrush")
+            : Resource("TextFillColorSecondaryBrush", "TextFillColorPrimaryBrush");
+
+        icon.Foreground = brush;
+        label.Foreground = brush;
+        label.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+        button.Background = active
+            ? Resource("SubtleFillColorSecondaryBrush", "TextFillColorPrimaryBrush")
+            : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+    }
+
+    private static Brush Resource(string key, string fallbackKey)
+    {
+        if (Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush) return brush;
+        if (Application.Current.Resources.TryGetValue(fallbackKey, out var other) && other is Brush fallback) return fallback;
+        return new SolidColorBrush(Microsoft.UI.Colors.Gray);
+    }
+
+    private void Lang_Click(object sender, RoutedEventArgs e) => Localization.Toggle();
+
+    /// <summary>
+    /// The language changes in place: the shell mirrors, every page is rebuilt with the
+    /// other words, and the window never closes. Nothing here needs a restart.
+    /// </summary>
+    private void OnLanguageChanged()
+    {
+        ApplyLanguage();
+
+        if (ContentFrame.CurrentSourcePageType == typeof(AppDetailPage) && !string.IsNullOrEmpty(App.LastDetailId))
+        {
+            ContentFrame.Navigate(typeof(AppDetailPage), App.LastDetailId);
+            return;
+        }
+
+        var current = ContentFrame.CurrentSourcePageType;
+        if (current is not null)
+        {
+            ContentFrame.Navigate(current);
+        }
+    }
+
+    private void ApplyLanguage()
+    {
+        try
+        {
+            RootGrid.FlowDirection = Localization.Direction;
+
+            // The caption buttons stay on the right in Arabic, so the title steps aside
+            // rather than the buttons moving.
+            AppTitleBar.Padding = Localization.IsArabic
+                ? new Thickness(0, 0, 150, 0)
+                : new Thickness(16, 0, 0, 0);
+
+            Localization.Apply(RootGrid);
+            LangLabel.Text = Localization.T("lang.switch");
+            UpdateCheckState();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Language: the shell could not be updated ({ex.Message})");
+        }
+    }
+
+    private void UpdateCheckState()
+    {
+        try
+        {
+            CheckStateText.Text = App.Updates.IsOffline
+                ? Localization.T("updates.offline")
+                : App.Updates.LastGoodCheck is { } when
+                    ? string.Format(Localization.T("shell.checked"), when.ToString("HH:mm"))
+                    : Localization.T("shell.never");
+        }
+        catch
+        {
+            CheckStateText.Text = "";
+        }
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ShellState.Query = SearchBox.Text ?? "";
+
+        if (_current != "apps" && !string.IsNullOrEmpty(ShellState.Query))
+        {
+            Navigate("apps");
+        }
+
+        ShellState.RaiseChanged();
     }
 }

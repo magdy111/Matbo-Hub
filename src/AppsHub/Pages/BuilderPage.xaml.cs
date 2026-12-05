@@ -54,6 +54,7 @@ public sealed partial class BuilderPage : Page
     public BuilderPage()
     {
         InitializeComponent();
+        Loaded += (_, _) => Localization.Apply(this);
         ProjectsList.ItemsSource = _rows;
 
         _elapsedTimer.Tick += (_, _) =>

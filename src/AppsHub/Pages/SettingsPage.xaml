@@ -6,17 +6,17 @@
 
     <ScrollViewer Padding="28,20,28,20">
         <StackPanel Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
-            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Tag="loc:settings.title" Text="Settings" Style="{StaticResource TitleTextBlockStyle}" />
 
             <StackPanel Spacing="6">
-                <TextBlock Text="Update source (catalog JSON)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Tag="loc:settings.source" Text="Update source (catalog JSON)" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBox x:Name="PrimaryBox" PlaceholderText="https://raw.githubusercontent.com/owner/repo/main/catalog.json" />
-                <TextBlock Text="Fallback source, used when the first one fails" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
+                <TextBlock Tag="loc:settings.fallback" Text="Fallback source, used when the first one fails" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" />
                 <TextBox x:Name="FallbackBox" PlaceholderText="https://example.com/catalog.json" />
             </StackPanel>
 
             <StackPanel Spacing="6">
-                <TextBlock Text="Channel" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Tag="loc:settings.channel" Text="Channel" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <ComboBox x:Name="ChannelBox" MinWidth="180">
                     <ComboBoxItem Content="stable" />
                     <ComboBoxItem Content="beta" />
@@ -24,26 +24,36 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
-                <TextBlock Text="Check for updates every (hours)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Tag="loc:lang.row" Text="Interface language" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ComboBox x:Name="LanguageBox" MinWidth="220" SelectionChanged="Language_Changed">
+                    <ComboBoxItem Content="English" />
+                    <ComboBoxItem Content="العربية" />
+                </ComboBox>
+                <TextBlock Tag="loc:lang.hint" Text="The whole app changes the moment you pick one. Nothing to restart."
+                           Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Tag="loc:settings.interval" Text="Check for updates every (hours)" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <NumberBox x:Name="IntervalBox" Minimum="1" Maximum="24" SpinButtonPlacementMode="Compact" MinWidth="160" />
             </StackPanel>
 
             <StackPanel Spacing="6">
-                <TextBlock Text="Elevated helper" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Tag="loc:settings.helper" Text="Elevated helper" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock x:Name="HelperText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
                            TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Button Content="Put it back" Click="RepairHelper_Click" />
-                    <Button Content="Check again" Click="RefreshHelper_Click" />
+                    <Button Tag="loc:helper.repair" Content="Put it back" Click="RepairHelper_Click" />
+                    <Button Tag="loc:action.check" Content="Check again" Click="RefreshHelper_Click" />
                 </StackPanel>
                 <InfoBar x:Name="HelperBar" IsOpen="False" IsClosable="True" Severity="Informational" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
-                <Button Content="Check now" Click="Check_Click" />
-                <Button Content="Open the data folder" Click="OpenData_Click" />
-                <Button Content="Copy settings" Click="CopySettings_Click" />
+                <Button Tag="loc:settings.save" Content="Save" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
+                <Button Tag="loc:action.checknow" Content="Check now" Click="Check_Click" />
+                <Button Tag="loc:settings.opendata" Content="Open the data folder" Click="OpenData_Click" />
+                <Button Tag="loc:settings.copy" Content="Copy settings" Click="CopySettings_Click" />
             </StackPanel>
 
             <InfoBar x:Name="SavedBar" IsOpen="False" IsClosable="True" Severity="Success"
