@@ -17,6 +17,8 @@ const uid = () => crypto.randomBytes(6).toString('hex');
 const nowIso = () => new Date().toISOString();
 
 class Transfer {
+  // The per-file problem text follows the language the window is showing, not a fixed one.
+  lang() { try { return this.log && this.log.settings && this.log.settings().lang === 'en' ? 'en' : 'ar'; } catch { return 'ar'; } }
   constructor(o = {}) {
     this.dataDir = o.dataDir || path.join(os.tmpdir(), 'transfer');
     this.log = o.log || { info() {}, warn() {}, error() {} };
@@ -311,7 +313,7 @@ class Transfer {
     } catch (e) {
       if (e.code === 'PAUSED') { f.state = 'pending'; this.save(true); return; }
       const cause = C.causeOf(e);
-      const prop = C.proposal(e, 'ar');
+      const prop = C.proposal(e, this.lang());
       f.tries = (f.tries || 0) + 1;
       f.cause = cause;
       this.log.error(`file failed: ${C.summaryOf(e)} at try ${f.tries}`);
@@ -449,7 +451,7 @@ class Transfer {
       counts: this.counts(), speed, eta, doneBytes, totalBytes, active,
       problems: j.problems.filter(p => !p.closed).map(p => {
         const f = j.files.find(x => x.id === p.fileId) || {};
-        return Object.assign({ id: p.id, file: path.basename(f.rel || ''), size: f.size || 0, tries: p.tries }, C.proposal({ cause: p.cause }, 'ar'), { cause: p.cause, action: p.action });
+        return Object.assign({ id: p.id, file: path.basename(f.rel || ''), size: f.size || 0, tries: p.tries }, C.proposal({ cause: p.cause }, this.lang()), { cause: p.cause, action: p.action });
       }),
       list: j.files.map(f => ({ name: path.basename(f.rel), rel: f.rel, size: f.size, done: f.done || 0, state: f.state, cause: f.cause }))
     };

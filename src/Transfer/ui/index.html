@@ -233,6 +233,8 @@ function apply() {
   $('bLang').textContent = L === 'ar' ? 'EN' : 'ع';
   renderPasteState();
   render();
+  // Keep the engine in the same language as the window, so per-file problem text matches it.
+  try { fetch('/api/settings', { method: 'POST', body: JSON.stringify({ set: { lang: L } }) }); } catch {}
 }
 $('bLang').onclick = () => { L = L === 'ar' ? 'en' : 'ar'; localStorage.trLang = L; apply(); post('/api/settings', { set: { lang: L } }); };
 const post = (u, b) => fetch(u, { method: 'POST', body: JSON.stringify(b || {}) }).then(r => r.json());

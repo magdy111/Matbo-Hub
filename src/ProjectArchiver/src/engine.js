@@ -44,18 +44,20 @@ async function freeBytes(dir) { try { const s = await fsp.statfs(dir); return s.
 
 async function archive(projectFile, outZip, opts = {}) {
   const progress = opts.progress || (() => {});
+  // 0 stores the media as it is; 6 and 9 deflate it. The project file itself is always stored.
+  const level = Number.isFinite(opts.level) ? Math.max(0, Math.min(9, Math.trunc(opts.level))) : 0;
   const tr = opts.trace; const sc = await scan(projectFile, { trace: tr });
   T(tr, { stage: 'space-check', op: 'archive' });
   const free = await freeBytes(path.dirname(path.resolve(outZip)));
   if (free < sc.bytes + 1e6) throw Object.assign(new Error('NO_SPACE'), { code: 'NO_SPACE', need: sc.bytes + 1e6, free });
-  T(tr, { stage: 'copy', rewrite: 'untouched (stored byte for byte)', verify: opts.verify === false ? 'off' : 'pending' });
+  T(tr, { stage: 'copy', rewrite: 'untouched (stored byte for byte)', compress: level === 0 ? 'media stored, level 0' : 'media deflated, level ' + level, verify: opts.verify === false ? 'off' : 'pending' });
   const orig = await fsp.readFile(projectFile);
   const tmp = outZip + '.part', zip = new yazl.ZipFile(), out = fs.createWriteStream(tmp);
   const done = new Promise((res, rej) => { out.on('close', res); out.on('error', rej); zip.outputStream.on('error', rej); });
   done.catch(() => {});   // a failed output stream must surface as an error of this run, not crash the process
   zip.outputStream.pipe(out);
   const projName = path.basename(projectFile);
-  const manifest = { format: FORMAT, kind: sc.kind, app: sc.app, relink: sc.relink, project: projName, created: new Date().toISOString(), media: [], missing: [], notFollowed: sc.unsupported.map(u => u.path) };
+  const manifest = { format: FORMAT, kind: sc.kind, app: sc.app, relink: sc.relink, project: projName, created: new Date().toISOString(), compression: level, media: [], missing: [], notFollowed: sc.unsupported.map(u => u.path) };
   const ok = sc.files.filter(f => !f.missing);
   for (const f of sc.files.filter(f => f.missing)) manifest.missing.push(f.path);
   let n = 0, bytes = 0;
@@ -65,19 +67,19 @@ async function archive(projectFile, outZip, opts = {}) {
     if (out.destroyed) break;
     const sha = await hashFile(f.path);
     manifest.media.push({ original: f.path, entry, size: f.size, sha256: sha });
-    zip.addFile(f.path, entry, { compress: false, forceZip64Format: f.size > 0xf0000000 });
+    zip.addFile(f.path, entry, { compressionLevel: level, forceZip64Format: f.size > 0xf0000000 });
     bytes += f.size;
     progress({ phase: 'archive', index: n, total: ok.length, name: f.name, bytes, totalBytes: sc.bytes });
   }
   T(tr, { stage: 'store-project', counts: Object.assign({}, tr && tr.counts, { copied: ok.length }) });
   manifest.projectSha256 = crypto.createHash('sha256').update(orig).digest('hex');
-  zip.addBuffer(orig, 'project/' + projName, { compress: false });   // the original file, byte for byte
+  zip.addBuffer(orig, 'project/' + projName, { compressionLevel: 0 });   // the original file, always byte for byte
   zip.addBuffer(Buffer.from(JSON.stringify(manifest, null, 1)), 'manifest.json');
   zip.addBuffer(Buffer.from(reportText(manifest)), 'report.txt');
   zip.end(); await done; await fsp.rename(tmp, outZip);
   T(tr, { stage: 'verify' }); const verified = opts.verify === false ? null : await verify(outZip, progress);
   T(tr, { stage: 'done', verify: verified ? (verified.ok ? 'clean' : 'FAILED ' + verified.bad.length) : 'off' });
-  return { zip: outZip, kind: sc.kind, app: sc.app, files: ok.length, missing: manifest.missing, notFollowed: manifest.notFollowed, bytes: (await fsp.stat(outZip)).size, verified };
+  return { zip: outZip, level, kind: sc.kind, app: sc.app, files: ok.length, missing: manifest.missing, notFollowed: manifest.notFollowed, bytes: (await fsp.stat(outZip)).size, verified };
 }
 function reportText(m) {
   return `App: ${m.app}\nProject: ${m.project}\nFiles: ${m.media.length}\nMissing: ${m.missing.length}\n` + m.missing.map(p => '  ' + p).join('\n') +
