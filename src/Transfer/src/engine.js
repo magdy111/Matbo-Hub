@@ -459,17 +459,21 @@ class Transfer {
     p.action = action || p.action;
     this.log.info(`problem approved: ${p.cause} -> ${p.action} (${targets.length} file(s))`);
     for (const f of targets) {
-      if (p.action === 'skip') { f.state = 'skipped'; f.done = 0; }
+      const oldPart = path.join(j.dest, f.rel) + PART;
+      if (p.action === 'skip') { f.state = 'skipped'; f.done = 0; await this.dropPart(j, oldPart); }
       else if (p.action === 'keep-both') {
         let n = 2; let rel = Transfer.bothName(f.rel, n);
         while (await exists(path.join(j.dest, rel))) rel = Transfer.bothName(f.rel, ++n);
+        await this.movePart(j, oldPart, path.join(j.dest, rel) + PART);
         f.rel = rel; f.state = 'pending';
       } else if (p.action === 'replace') {
         await fsp.unlink(path.join(j.dest, f.rel)).catch(() => {});
         f.state = 'pending';
       } else if (p.action === 'shorten') {
         const d = path.dirname(f.rel), e = path.extname(f.rel), b = path.basename(f.rel, e).slice(0, 200 - e.length);
-        f.rel = path.join(d, b + e); f.state = 'pending';
+        const rel = path.join(d, b + e);
+        await this.movePart(j, oldPart, path.join(j.dest, rel) + PART);
+        f.rel = rel; f.state = 'pending';
       } else { // retry
         f.state = 'pending'; f.tries = 0; f.resumedFrom = 0;
       }
@@ -478,6 +482,23 @@ class Transfer {
     if (j.state === 'waiting') { j.state = 'running'; this.stopped = false; }
     this.push(true);
     this.pump();
+  }
+
+  // The copy already made follows the file to its new name, so nothing is copied twice
+  // and nothing is left behind under the old name.
+  async movePart(j, from, to) {
+    if (from === to) return;
+    try { await fsp.rename(from, to); } catch { return; }
+    if (Array.isArray(j.parts)) {
+      j.parts = j.parts.filter(x => x !== from);
+      if (!j.parts.includes(to)) j.parts.push(to);
+    }
+  }
+
+  // A file the user skipped is not wanted at the destination, so its half-copied file goes.
+  async dropPart(j, p) {
+    try { await fsp.unlink(p); } catch (e) { if (e.code !== 'ENOENT') this.log.warn('half-copied file not removed: ' + e.code); }
+    if (Array.isArray(j.parts)) j.parts = j.parts.filter(x => x !== p);
   }
 
   retryFailed() {
