@@ -134,6 +134,27 @@ class Transfer {
     }
   }
 
+  // What is too long is the whole path, not the file name on its own: a long folder chain
+  // fails just as hard as a long name. Trim the longest piece at a time, folders included,
+  // and keep the extension and every folder level (never empty a piece).
+  static shortenRel(rel, budget) {
+    const sep = rel.includes('\\') ? '\\' : '/';
+    const parts = rel.split(/[\\/]/);
+    const last = parts[parts.length - 1];
+    const ext = path.extname(last);
+    parts[parts.length - 1] = path.basename(last, ext);
+    let total = parts.join(sep).length + ext.length;
+    while (total > budget) {
+      let idx = -1, longest = 7;
+      for (let i = 0; i < parts.length; i++) if (parts[i].length > longest) { longest = parts[i].length; idx = i; }
+      if (idx < 0) break;
+      parts[idx] = parts[idx].slice(0, -1);
+      total--;
+    }
+    parts[parts.length - 1] += ext;
+    return parts.join(sep);
+  }
+
   static bothName(rel, n) {
     const d = path.dirname(rel), e = path.extname(rel), b = path.basename(rel, e);
     return path.join(d, `${b} (${n})${e}`);
@@ -572,8 +593,7 @@ class Transfer {
         await fsp.unlink(path.join(j.dest, f.rel)).catch(() => {});
         f.state = 'pending';
       } else if (p.action === 'shorten') {
-        const d = path.dirname(f.rel), e = path.extname(f.rel), b = path.basename(f.rel, e).slice(0, 200 - e.length);
-        const rel = path.join(d, b + e);
+        const rel = Transfer.shortenRel(f.rel, 259 - path.resolve(j.dest).length);
         await this.movePart(j, oldPart, path.join(j.dest, rel) + PART);
         f.rel = rel; f.state = 'pending';
       } else { // retry

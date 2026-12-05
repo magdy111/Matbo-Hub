@@ -27,10 +27,10 @@ const CAUSES = {
   },
   'name-length': {
     transient: false, action: 'shorten',
-    ar: { cause: 'الاسم أطول من المسموح', what: 'سأقصّر اسم الملف إلى مئتي حرف وأكمل. الاسم في المصدر لا يتغير.', approve: 'موافق، قصّر الاسم',
-          many: { cause: 'الأسماء أطول من المسموح', what: 'سأقصّر كل اسم إلى مئتي حرف وأكمل. الأسماء في المصدر لا تتغير.' } },
-    en: { cause: 'Name is too long', what: 'I will shorten the name to 200 characters and carry on. The name at the source is not touched.', approve: 'Shorten and carry on',
-          many: { cause: 'Names are too long', what: 'I will shorten each name to 200 characters and carry on. The names at the source are not touched.' } }
+    ar: { cause: 'الاسم أطول من المسموح', what: 'سأقصّر أسماء الملفات والمجلدات حتى يصير المسار كله في حدود المسموح وأكمل. الأسماء في المصدر لا تتغير.', approve: 'موافق، قصّر الاسم',
+          many: { cause: 'الأسماء أطول من المسموح', what: 'سأقصّر أسماء الملفات والمجلدات حتى تصير المسارات كلها في حدود المسموح وأكمل. الأسماء في المصدر لا تتغير.' } },
+    en: { cause: 'Name is too long', what: 'I will shorten the file and folder names until the whole path fits, and carry on. The names at the source are not touched.', approve: 'Shorten and carry on',
+          many: { cause: 'Names are too long', what: 'I will shorten the file and folder names until every path fits, and carry on. The names at the source are not touched.' } }
   },
   'source-gone': {
     transient: false, action: 'retry', thenSkip: true,
