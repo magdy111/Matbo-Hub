@@ -335,6 +335,20 @@ class Transfer {
       if (have > 0) { f.resumedFrom = have; this.log.info(`resuming a file from byte ${have}`); }
       f.done = have;
       let srcHash = null;
+      // A part that is already the file's full length was not finished by this job: either it
+      // is a preallocated file with nothing written into it, or the flag that says so was lost
+      // when the app died before its next save. Its length proves nothing, so it is read
+      // against the source before it is allowed to take the real name.
+      if (have === f.size && f.size > 0) {
+        const a0 = await sha256File(f.src, () => this.stopped);
+        const b0 = await sha256File(part, () => this.stopped);
+        if (a0 === b0) srcHash = a0;
+        else {
+          await fsp.unlink(part).catch(() => {});
+          have = 0; f.done = 0; f.resumedFrom = 0;
+          this.log.warn('a part file was the full length but not the file: copying it again');
+        }
+      }
       if (have < f.size) {
         // Preallocate the small files so the drive lays them out in one run.
         if (have === 0 && f.size >= PREALLOC_MIN && f.size <= PREALLOC_MAX) {
