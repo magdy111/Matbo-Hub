@@ -431,6 +431,14 @@ jobs:
           Write-Host "catalog.json now lists $($apps.Count) app(s)"
           Get-Content catalog.json
 
+          # The same check every app's release runs: a missing icon, a missing screenshot, a
+          # URL pointing at another release, or a picture that was never attached fails here
+          # instead of showing up as a broken card in the Hub.
+          gh release view $tag --json assets --jq '.assets[].name' | Set-Content assets.txt
+          node tools/catalog/check-entry.mjs --self-test
+          node tools/catalog/check-entry.mjs --catalog catalog.json --id $appId --tag $tag --assets assets.txt
+          if ($LASTEXITCODE -ne 0) { Write-Error 'the catalog entry for this release is incomplete'; exit 1 }
+
           git add catalog.json
           if (git diff --cached --quiet) {
             Write-Host 'catalog.json was already up to date'
