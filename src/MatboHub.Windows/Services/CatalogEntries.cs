@@ -33,6 +33,14 @@ public static class CatalogEntries
             {
                 if (string.IsNullOrWhiteSpace(app.Id) || known.Contains(app.Id)) continue;
 
+                // A name is the least an app needs. A catalog entry without one is a half-written
+                // entry, and a nameless row on the page is worse than not showing it at all.
+                if (string.IsNullOrWhiteSpace(app.Name))
+                {
+                    Log.Warn($"Catalog: {app.Id} has no name in the catalog, so it is not listed");
+                    continue;
+                }
+
                 // An app the Hub has never heard of, described entirely by the catalog: its name,
                 // its one line, its category and its features, in both languages.
                 list.Add(new RegistryEntry

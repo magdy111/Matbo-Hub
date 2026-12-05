@@ -84,12 +84,13 @@ internal static class UpdateRow
             MinWidth = 96,
             VerticalAlignment = VerticalAlignment.Center
         };
+        // The same primary treatment as the hero and the tiles: white on the dark shell with
+        // dark ink on it, so the one action that matters looks the same on every surface.
         if (row.HasUpdate || (row.CanInstall && string.IsNullOrEmpty(row.InstalledVersion)))
         {
-            if (Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style accent)
-            {
-                action.Style = accent;
-            }
+            action.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
+            action.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x1B, 0x1B, 0x1B));
+            action.BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
         }
 
         var captured = row;
