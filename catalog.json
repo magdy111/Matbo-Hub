@@ -1,23 +1,23 @@
 {
-  "generated": "2026-12-05T07:17:57.9001843Z",
+  "generated": "2026-12-05T07:38:04.0558701Z",
   "apps": [
     {
-      "id": "video-assets",
-      "version": "0.1.0",
-      "tag": "video-assets-v0.1.0",
-      "asset": "videoassets-win-x64-0.1.0.zip",
-      "size": 11659056,
-      "sha256": "577840c9d04e7bbe945a6d83bf14ffae6bf0ce34f8c241258782481b105bc66c",
-      "prerelease": false,
-      "published": "2026-12-05T04:41:12.1417227Z",
-      "notes": "# Video Assets 0.1.0\r\n\r\n\n- **It opens the project folder and reads it.** Each scene is its own subfolder, and files sitting loose in the folder go into \"Unsorted\" instead of getting lost.\r\n- **A grid per scene:** images and clips together, the file name and time on the clip, a star on the favourite, and a green box on what you marked as used. You can open an image large and zoom it, and the clip plays in place.\r\n- **The script and the note beside the frames:** you read the line and see its shots on the same screen, and the note saves itself.\r\n- **Favourites and Used:** each gathers what you marked across all scenes, split by scene, with a plain-text list you can export.\r\n- **Your files stay as they are:** no renaming, no moving, no deleting. The index, notes and favourites are kept in AppData on your machine, and nothing is uploaded.",
-      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-icon-256.png",
+      "id": "appshub",
+      "version": "0.1.29",
+      "tag": "v0.1.29",
+      "asset": "appshub-win-x64-0.1.29.zip",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-icon-256.png",
       "screenshots": [
-        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.26/video-assets-1-scene.png",
-        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.26/video-assets-2-empty.png",
-        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.26/video-assets-3-notes.png"
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-1-home.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-2-apps.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-3-detail.png"
       ],
-      "notesAr": "- **بتفتح مجلد المشروع وتقراه.** كل سين ساب فولدر لوحده، والملفات اللي في المجلد نفسه بتتجمع في \"Unsorted\" بدل ما تضيع.\r\n- **شبكة لكل سين:** الصور والكليبات مع بعض، اسم الملف والتوقيت على الكليب، نجمة على المفضّل، ومربع أخضر على اللي علّمته إنك استخدمته. تقدر تفتح الصورة كبيرة وتكبّرها، والكليب يتشغّل في نفس المكان.\r\n- **السكربت والملاحظة جانب الصور:** بتقرا السطر وتشوف صوره في نفس الشاشة، والملاحظة بتتحفظ لوحدها.\r\n- **المفضلة والـ Used:** كل واحدة بتجمع اللي علّمته من كل السينات، مقسّمة بالسين، وفيه تصدير قائمة نصية.\r\n- **ملفاتك زي ما هي:** مفيش تسمية ولا نقل ولا مسح. الفهرس والملاحظات والمفضلة بيتحفظوا في AppData عندك، ومفيش أي حاجة بتترفع على النت."
+      "size": 12201820,
+      "sha256": "6d1a67ee0663655265d9d6fb8aa445441cfc99617ddb3a810182d34e01f9b774",
+      "prerelease": false,
+      "published": "2026-12-05T07:17:57.8795817Z",
+      "notes": "# 0.1.29\r\n\r\n\n- A report sent from the Hub can no longer carry your Windows account name. The Hub no longer writes it to its log, and every report is cleaned of the account name, the PC name and any e-mail address before it leaves the PC, and again on the receiving server.\r\n- A test now fails the build if a report could carry an account name or a PC name, so this cannot come back by accident.",
+      "notesAr": "- التقرير الذي يرسله الهاب لم يعد يحمل اسم حسابك في ويندوز. لم يعد الهاب يكتبه في سجله، وكل تقرير يُنظَّف من اسم الحساب واسم الجهاز وأي عنوان بريد قبل أن يغادر جهازك، ثم مرة ثانية على الخادم المستقبِل.\r\n- صار هناك اختبار يُفشل البناء إذا أمكن أن يحمل تقرير اسم حساب أو اسم جهاز، فلا يعود هذا الخلل بالخطأ."
     },
     {
       "id": "project-archiver",
@@ -39,22 +39,34 @@
       "notesAr": ""
     },
     {
-      "id": "appshub",
-      "version": "0.1.29",
-      "tag": "v0.1.29",
-      "asset": "appshub-win-x64-0.1.29.zip",
-      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-icon-256.png",
-      "screenshots": [
-        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-1-home.png",
-        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-2-apps.png",
-        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.29/appshub-3-detail.png"
-      ],
-      "size": 12201820,
-      "sha256": "6d1a67ee0663655265d9d6fb8aa445441cfc99617ddb3a810182d34e01f9b774",
+      "id": "transfer",
+      "version": "1.0.0",
+      "tag": "transfer-v1.0.0",
+      "asset": "transfer-win-x64-1.0.0.zip",
+      "icon": "transfer-icon-256.png",
+      "size": 120472934,
+      "sha256": "17eb4ba81f05bb41366dda3909587d6d1337b1ef95f2004360b991eab8e1344e",
       "prerelease": false,
-      "published": "2026-12-05T07:17:57.8795817Z",
-      "notes": "# 0.1.29\r\n\r\n\n- A report sent from the Hub can no longer carry your Windows account name. The Hub no longer writes it to its log, and every report is cleaned of the account name, the PC name and any e-mail address before it leaves the PC, and again on the receiving server.\r\n- A test now fails the build if a report could carry an account name or a PC name, so this cannot come back by accident.",
-      "notesAr": "- التقرير الذي يرسله الهاب لم يعد يحمل اسم حسابك في ويندوز. لم يعد الهاب يكتبه في سجله، وكل تقرير يُنظَّف من اسم الحساب واسم الجهاز وأي عنوان بريد قبل أن يغادر جهازك، ثم مرة ثانية على الخادم المستقبِل.\r\n- صار هناك اختبار يُفشل البناء إذا أمكن أن يحمل تقرير اسم حساب أو اسم جهاز، فلا يعود هذا الخلل بالخطأ."
+      "published": "2026-12-05T07:38:04.0452738Z",
+      "notes": "# نقل 1.0.0 / Transfer 1.0.0\r\n\r\n**هذه أول نسخة. اقرأ آخر قسم قبل ما تجربها: فيه حاجات لم تُجرَّب على ويندوز بعد.**\r\n\r\n## ما تفعله هذه النسخة\r\n\r\n- **نافذة صغيرة على قد المحتوى.** 420×420 مطوية، وتكبر بس لما تفتح قائمة الملفات أو تظهر بطاقات القرار. بتتذكر مقاسها ومكانها.\r\n- **طابور نقل واحد:** أضف ملفات أو مجلدات، اختر مكان الوصول، ابدأ. إيقاف مؤقت، استئناف، إلغاء، ومهمة جديدة.\r\n- **الاستئناف من آخر بايت.** لو قفلت التطبيق أو انقطعت الكهرباء أو فصلت الهارد، المهمة ترجع متوقفة وتكمل من آخر بايت لكل ملف، مش من أوله.\r\n- **تحقق SHA-256 لكل ملف** بعد نسخه، والمصدر يُفتح للقراءة فقط ولا يُعدَّل ولا يُحذف.\r\n- **الأعطال مصنفة ومعها اقتراح.** كل عطل يظهر بسببه وبجملة «ما سيفعله» وزر موافقة. لا شيء يُنفَّذ بدون ضغطتك.\r\n- **تقارير خاصة بالتطبيق:** سجل على جهازك، وتقرير عطل وسجل نجاح مختصر إلى نفس الـ Worker الخاص بالهب، بمعرّف التطبيق، وبلا أسماء ملفات ولا مسارات ولا محتوى.\r\n- **عربي فصحى وإنجليزي** بمفتاح واحد، واتجاه RTL/LTR كامل.\r\n- **شكل الهب:** نفس شبكة المسافات (8 بكسل) والهامش (24) والمقياس الطباعي المشترك من `assets/design/tokens.json` في مستودع الهب. لا نسخة خاصة داخل التطبيق.\r\n- **قائمة الزر الأيمن** (اختيارية، من الإعدادات): «النقل بـ» على الملفات والمجلدات، لكل مستخدم، بلا حقن في المستكشف.\r\n- **Ctrl+V داخل المستكشف** (اختياري، مفعّل افتراضيًا): راجع القسم الأخير.\r\n\r\n## الأرقام المقاسة\r\n\r\n- سرعة المحرك: لا فرق مقاس على هذا الجهاز. 2000 ملف × 32 كيلوبايت: 6.36 ثانية قبل، 6.39 بعده. ملف واحد 800 ميجابايت: 2.05 ثانية قبل، 2.05 بعده. التغيير (قراءة المصدر مرة واحدة، والتوازي التكيفي) لا يزيد السرعة في الحالتين؛ الفرق يظهر لو المصدر بطيء أو على الشبكة. لم نقس ذلك هنا.\r\n- حجم النافذة المطوية: 420×420 (كانت 380 قبل شبكة المسافات؛ المحتوى يحتاج 324 بكسل + 44 للعنوان + 52 للتذييل).\r\n\r\n## ما جُرِّب فعلًا (على لينكس، بمحرك حقيقي وملفات حقيقية)\r\n\r\n- النسخ والتحقق، وعدم لمس المصدر (بصمة ووقت تعديل المصدر لم يتغيرا).\r\n- الاستئناف من بايت جزئي، والاستئناف بعد إعادة تشغيل المحرك.\r\n- تعارض الأسماء ← «احفظ النسختين»، وفشل ملف لا يوقف الطابور، والموافقة على التخطي.\r\n- تصنيف عشرة أسباب للفشل.\r\n- تنقية السجل من المسارات، وسقف التقارير (3 أعطال و3 نجاحات يوميًا، 40 مشكلة مختلفة، 3 معلّقة، وصمت عند 429).\r\n- منطق Ctrl+V كاملًا بمحاكاة: 8 حالات، منها: نقل ناجح، فشل المحرك ← إعادة لصق، مجلد بلا مسار ← إعادة لصق، ثلاث محاولات فاشلة ← إيقاف المفتاح وإشعار واحد، نجاح بينهما يصفّر العد، المفتاح مغلق لا يثبّت شيئًا، ولا helper ← «غير متاح».\r\n- كل الشاشات مرسومة من الواجهة الحقيقية: الرئيسية، الأعطال، الاستئناف، الإعدادات، الإنجليزية، الشريط الصغير، ونسخ بشبكة المسافات.\r\n\r\n## ما لم يُجرَّب على ويندوز (ولا يمكن تجربته هنا)\r\n\r\n1. **غلاف Electron:** النافذة بلا إطار، الأزرار، الشريط الصغير، التراى وقائمته، تذكّر المقعد، والتثبيت والتحديث.\r\n2. **Ctrl+V بالكامل:** خطاف لوحة المفاتيح، قراءة مسار مجلد المستكشف، خطف المفتاح، وإعادة اللصق بـ SendInput. الـ helper مكتوب ويُبنى في الـ workflow، لكنه لم يعمل ولا مرة على ويندوز.\r\n3. **قائمة الزر الأيمن** في الريجستري.\r\n4. **الأيقونة والتراى** على شاشة ويندوز الحقيقية.\r\n5. **التوقيع والتحديث التلقائي:** غير موجودين في هذه النسخة.\r\n\r\n## فحص الستين ثانية (شغّله على جهازك وأبلغني بالنتيجة)\r\n\r\n1. نزّل الـ zip، فك الضغط، شغّل `Transfer.exe`. لو ظهر تحذير ويندوز: «مزيد من المعلومات» ← «شغّل على أي حال» (النسخة غير موقعة).\r\n2. انسخ أي ملف كبير أو مجلد فيه صور (Ctrl+C) من أي مكان.\r\n3. افتح مستكشف ويندوز، وادخل فولدر فاضي، واضغط **Ctrl+V**.\r\n4. **المتوقع:** نافذة «نقل» تظهر وفيها اسم الملف والنسبة، والملفات تظهر في الفولدر.\r\n5. لو لصق ويندوز زي العادي: افتح الإعدادات وقل لي سطر «Ctrl+V» بيقول إيه (يعمل / غير متاح)، وهل ظهرت رسالة.\r\n6. جرّب مرة في **مجلد على سطح المكتب** ومرة في **مجلد داخل قرص D** لو موجود. وقل لي لو الملفات لصقت مرتين.\r\n\r\n## حدود معروفة\r\n\r\n- النوافذ التي تعمل **كمسؤول** لا يمكن اعتراضها؛ اللصق فيها يعمل عادي.\r\n- إذا كان المؤشر في **شريط العنوان أو مربع البحث أو إعادة التسمية**، اللصق يبقى لويندوز.\r\n- العناصر التي لا مسار حقيقي لها (داخل أرشيف، من هاتف، عناصر افتراضية) تبقى للصق ويندوز.\r\n- Ctrl+Shift+V وCtrl+X والسحب والإفلات وقائمة الزر الأيمن لا تُلمس.\r\n- بعد ثلاث محاولات فاشلة متتالية، التطبيق يوقف المفتاح بنفسه ويقول لك مرة واحدة.\r\n\r\n---\r\n\r\n# Transfer 1.0.0 (English)\r\n\r\nFirst build. Read the last section before running it: some parts have never run on Windows.\r\n\r\nWhat it does: a compact 420×420 window that grows only for the file list or decision cards; one transfer queue with pause, resume, cancel; resume from the last byte of each file after a close, a power cut or an unplugged drive; SHA-256 verification per file; the source opened read-only and never modified or deleted; every failure classified with a written proposal and an approve button that never runs without you; an own log plus capped, switchable failure and success reports to the Hub's private logs Worker under its own app id, with no file names, paths or content; Arabic (فصحى) and English with full RTL; the Hub look from the shared tokens in the Hub repo; an optional per-user right-click entry; and an optional Ctrl+V takeover inside Explorer, on by default.\r\n\r\nMeasured: the engine change made no measurable difference on this machine (2000×32 KB: 6.36 s before, 6.39 s after; one 800 MB file: 2.05 s both). The gain would show on a slow or network source, which was not measured here.\r\n\r\nProved (Linux, real engine, real files): copy and verify; source untouched; resume from a partial byte and after an engine restart; keep-both on a name conflict; a failed file does not stop the queue; approve-skip; ten classified causes; log path scrubbing and report caps; the whole Ctrl+V decision chain against fakes (8 cases); every screen rendered from the real UI.\r\n\r\nNever run on Windows: the Electron shell (frameless window, tray, mini window, remembered bounds), the entire Ctrl+V path (keyboard hook, Explorer folder resolution, key suppression, SendInput reinjection), the right-click registration, the icon and tray on a real desktop, signing and auto-update (not in this build).\r\n\r\nKnown limits: windows running as administrator cannot be intercepted; pastes into the address bar, search box or rename field stay native; items with no real path (inside an archive, from a phone) stay native; Ctrl+Shift+V, Ctrl+X, drag and drop and the context menu are untouched; after three consecutive failures the app turns the hook off itself and says so once.\r\n"
+    },
+    {
+      "id": "video-assets",
+      "version": "0.1.0",
+      "tag": "video-assets-v0.1.0",
+      "asset": "videoassets-win-x64-0.1.0.zip",
+      "size": 11659056,
+      "sha256": "577840c9d04e7bbe945a6d83bf14ffae6bf0ce34f8c241258782481b105bc66c",
+      "prerelease": false,
+      "published": "2026-12-05T04:41:12.1417227Z",
+      "notes": "# Video Assets 0.1.0\r\n\r\n\n- **It opens the project folder and reads it.** Each scene is its own subfolder, and files sitting loose in the folder go into \"Unsorted\" instead of getting lost.\r\n- **A grid per scene:** images and clips together, the file name and time on the clip, a star on the favourite, and a green box on what you marked as used. You can open an image large and zoom it, and the clip plays in place.\r\n- **The script and the note beside the frames:** you read the line and see its shots on the same screen, and the note saves itself.\r\n- **Favourites and Used:** each gathers what you marked across all scenes, split by scene, with a plain-text list you can export.\r\n- **Your files stay as they are:** no renaming, no moving, no deleting. The index, notes and favourites are kept in AppData on your machine, and nothing is uploaded.",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-icon-256.png",
+      "screenshots": [
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.26/video-assets-1-scene.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.26/video-assets-2-empty.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.26/video-assets-3-notes.png"
+      ],
+      "notesAr": "- **بتفتح مجلد المشروع وتقراه.** كل سين ساب فولدر لوحده، والملفات اللي في المجلد نفسه بتتجمع في \"Unsorted\" بدل ما تضيع.\r\n- **شبكة لكل سين:** الصور والكليبات مع بعض، اسم الملف والتوقيت على الكليب، نجمة على المفضّل، ومربع أخضر على اللي علّمته إنك استخدمته. تقدر تفتح الصورة كبيرة وتكبّرها، والكليب يتشغّل في نفس المكان.\r\n- **السكربت والملاحظة جانب الصور:** بتقرا السطر وتشوف صوره في نفس الشاشة، والملاحظة بتتحفظ لوحدها.\r\n- **المفضلة والـ Used:** كل واحدة بتجمع اللي علّمته من كل السينات، مقسّمة بالسين، وفيه تصدير قائمة نصية.\r\n- **ملفاتك زي ما هي:** مفيش تسمية ولا نقل ولا مسح. الفهرس والملاحظات والمفضلة بيتحفظوا في AppData عندك، ومفيش أي حاجة بتترفع على النت."
     }
   ]
 }
