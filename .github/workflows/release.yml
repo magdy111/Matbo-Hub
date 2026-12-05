@@ -28,6 +28,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Report privacy test
+        shell: bash
+        run: node tests/report-privacy/run.js
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:

@@ -36,6 +36,25 @@ public static class HelperTask
 
     private static bool _principalLogged;
 
+    private static bool SameAccount(string user)
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var name = identity.Name ?? "";
+            if (string.Equals(user, name, StringComparison.OrdinalIgnoreCase)) return true;
+            if (identity.User is not null && string.Equals(user, identity.User.Value, StringComparison.OrdinalIgnoreCase)) return true;
+            var slash = name.LastIndexOf('\\');
+            var bare = slash >= 0 ? name.Substring(slash + 1) : name;
+            return string.Equals(user, bare, StringComparison.OrdinalIgnoreCase) ||
+                   user.EndsWith("\\" + bare, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     public static bool IsElevated()
     {
         try
@@ -142,7 +161,10 @@ public static class HelperTask
             var user = Field(principal, "UserId");
             var run = Field(principal, "RunLevel");
             var logon = Field(principal, "LogonType");
-            Principal = $"{user} run={run} logon={logon}";
+            // Whether the task runs as this Hub's own account is the useful fact. The account
+            // name itself is never written to the log, so it can never reach a report.
+            var who = string.IsNullOrWhiteSpace(user) ? "no account" : SameAccount(user) ? "the Hub's own account" : "a different account";
+            Principal = $"{who} run={run} logon={logon}";
 
             if (!_principalLogged)
             {

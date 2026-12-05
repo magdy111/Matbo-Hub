@@ -160,15 +160,17 @@ public static class LogReport
     {
         try
         {
+            // Everything that leaves the machine goes through the same cleaner, whichever
+            // caller built it, so one new log line cannot carry a name out.
             var payload = JsonSerializer.Serialize(new Payload
             {
-                app = appId,
-                appVersion = appVersion,
-                hubVersion = HubVersion(),
-                os = $"{Environment.OSVersion.VersionString} ({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})",
-                kind = kind,
-                summary = summary,
-                log = log
+                app = Sanitise(appId),
+                appVersion = Sanitise(appVersion),
+                hubVersion = Sanitise(HubVersion()),
+                os = Sanitise($"{Environment.OSVersion.VersionString} ({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})"),
+                kind = Sanitise(kind),
+                summary = Sanitise(summary),
+                log = Sanitise(log)
             });
 
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
@@ -236,6 +238,9 @@ public static class LogReport
     /// </summary>
     private static LogReportResult Fallback(string title, string summary, string log)
     {
+        title = Sanitise(title);
+        summary = Sanitise(summary);
+        log = Sanitise(log);
         int[] budgets = { int.MaxValue, 4000, 2000, 1000, 400, 0 };
         var lastText = "";
         var lastUrl = "";
@@ -396,6 +401,17 @@ public static class LogReport
         }
     }
 
+    // A Windows account looks like NAME\\user. After the machine name is swapped for <pc> it is
+    // <pc>\\user; on a domain it is an upper-case domain, then a backslash and the account.
+    // Registry hives are left alone so a log line about HKCU stays readable.
+    private static readonly Regex AccountPattern = new(
+        @"(?:<pc>|(?<![\w\\])(?!HK(?:CU|LM|CR|U|CC)\\)[A-Z][A-Z0-9-]{2,14})\\(?:<user>|[^\s\\""'<>|:*?/\])]{1,64})",
+        RegexOptions.Compiled);
+
+    private static readonly Regex EmailPattern = new(
+        @"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",
+        RegexOptions.Compiled);
+
     private static string SanitiseText(string text)
     {
         if (string.IsNullOrEmpty(text)) return "";
@@ -407,6 +423,19 @@ public static class LogReport
 
             var machine = Environment.MachineName;
             if (machine.Length > 2) text = text.Replace(machine, "<pc>", StringComparison.OrdinalIgnoreCase);
+
+            var domain = Environment.UserDomainName;
+            if (!string.IsNullOrWhiteSpace(domain) && domain.Length > 2)
+            {
+                text = text.Replace(domain, "<pc>", StringComparison.OrdinalIgnoreCase);
+            }
+
+            // The Windows account name, wherever it turns up, whatever line printed it.
+            var user = Environment.UserName;
+            if (!string.IsNullOrWhiteSpace(user) && user.Length > 1)
+            {
+                text = Regex.Replace(text, @"(?<!\w)" + Regex.Escape(user) + @"(?!\w)", "<user>", RegexOptions.IgnoreCase);
+            }
         }
         catch (Exception)
         {
@@ -416,6 +445,8 @@ public static class LogReport
         text = text.Replace(Log.DataDirectory, "%LOCALAPPDATA%\\AppsHub", StringComparison.OrdinalIgnoreCase);
         text = Regex.Replace(text, @"gh[pousr]_[A-Za-z0-9]{20,}", "[redacted]");
         text = Regex.Replace(text, @"github_pat_[A-Za-z0-9_]{20,}", "[redacted]");
+        text = AccountPattern.Replace(text, "<account>");
+        text = EmailPattern.Replace(text, "<email>");
         return text;
     }
 

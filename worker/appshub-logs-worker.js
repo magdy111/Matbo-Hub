@@ -33,6 +33,11 @@ const PER_IP_10_MIN = 3;
 const PER_IP_DAY = 12;
 const GLOBAL_DAY = 60;
 
+// NAME\\user, after the app has swapped the machine name for <pc>, or an upper-case domain.
+// Registry hives (HKCU\\...) are left alone. The app has the same rule.
+const ACCOUNT_PATTERN =
+  /(?:<pc>|(?<![\w\\])(?!HK(?:CU|LM|CR|U|CC)\\)[A-Z][A-Z0-9-]{2,14})\\(?:<user>|[^\s\\"'<>|:*?\/\])]{1,64})/g;
+
 const memoryCounters = new Map();
 
 export default {
@@ -220,7 +225,10 @@ function clean(value, max) {
     .replace(/(bearer|token|password|passwd|secret|api[_-]?key)\s*[:=]\s*\S+/gi, "$1: [redacted]")
     // second line of defence: the app already does this, in case an older build does not
     .replace(/([A-Za-z]:\\Users\\)[^\\\s]+/gi, "$1<user>")
-    .replace(/(\/Users\/|\/home\/)[^\/\s]+/g, "$1<user>");
+    .replace(/(\/Users\/|\/home\/)[^\/\s]+/g, "$1<user>")
+    // third line: a Windows account (<pc>\\name, DOMAIN\\name) and any e-mail address
+    .replace(ACCOUNT_PATTERN, "<account>")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "<email>");
   if (text.length > max) text = text.slice(0, max) + "\n...(cut)";
   return text.trim();
 }
@@ -264,7 +272,7 @@ function buildBody(report) {
     lines.push("");
   }
 
-  lines.push("_Sent by the Apps Hub report button. No machine name, no user name, no token._");
+  lines.push("_Sent by the Apps Hub report button. The Windows account name, the machine name, e-mail addresses and tokens are removed before it is sent, and again here._");
   return lines.join("\n");
 }
 

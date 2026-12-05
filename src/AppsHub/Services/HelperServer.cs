@@ -30,7 +30,7 @@ public static class HelperServer
 
     public static int Run(int idleMinutes)
     {
-        Log.Info($"Helper: starting as {WhoAmI()}, session {SessionId()}, idle exit after {idleMinutes} minutes");
+        Log.Info($"Helper: starting {(HelperTask.IsElevated() ? "elevated" : "not elevated")}, session {SessionId()}, idle exit after {idleMinutes} minutes");
 
         var key = HelperProtocol.LoadKey();
         if (key is null)
@@ -153,19 +153,6 @@ public static class HelperServer
         }
 
         return null;
-    }
-
-    private static string WhoAmI()
-    {
-        try
-        {
-            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
-            return identity.Name ?? "unknown account";
-        }
-        catch (Exception)
-        {
-            return "unknown account";
-        }
     }
 
     private static int SessionId()
