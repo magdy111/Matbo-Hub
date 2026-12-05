@@ -190,6 +190,9 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            // The full picture first (exception chain, HRESULT, loaded WinUI files, app folder),
+            // then the short line and the message box as before.
+            StartupDiagnostics.Write(ex);
             Log.Fatal("MatboHub could not start", ex);
             Environment.Exit(1);
         }

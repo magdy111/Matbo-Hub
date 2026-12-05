@@ -68,7 +68,8 @@ Name: "{userprograms}\MatboHub"; Filename: "{app}\MatboHub.exe"; WorkingDir: "{a
 ; curl.exe ships with Windows 10 1803 and later. No script block here on purpose:
 ; a brace inside a [Run] parameter would be read as the start of an Inno constant.
 Filename: "curl.exe"; Parameters: "-fsSL --retry 2 -o ""{tmp}\WindowsAppRuntimeInstall-x64.exe"" ""https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe"""; StatusMsg: "Downloading the Windows App Runtime (about 120 MB, one time)..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
-Filename: "{tmp}\WindowsAppRuntimeInstall-x64.exe"; Parameters: "--quiet"; StatusMsg: "Installing the Windows App Runtime..."; Flags: runhidden waituntilterminated; Check: NeedRuntime
+Filename: "{tmp}\WindowsAppRuntimeInstall-x64.exe"; Parameters: "--quiet"; StatusMsg: "Installing the Windows App Runtime..."; Flags: runhidden waituntilterminated; Check: RuntimeMissing
+Filename: "{tmp}\WindowsAppRuntimeInstall-x64.exe"; Parameters: "--quiet --force"; StatusMsg: "Repairing the Windows App Runtime..."; Flags: runhidden waituntilterminated; Check: RuntimeBroken
 ; Registering the helper here is what makes the first update quiet: the setup is already
 ; elevated, so the task is created with no extra prompt, and Settings can put it back later.
 Filename: "{app}\MatboHub.exe"; Parameters: "--helper-register --quiet"; StatusMsg: "Setting up quiet updates..."; Flags: runhidden waituntilterminated
@@ -152,13 +153,63 @@ begin
   Result := '';
 end;
 
-function NeedRuntime(): Boolean;
+var
+  RuntimeStateCache: Integer;
+
+// The Windows App Runtime check. One PowerShell run, written to a file first so no quoting
+// has to survive the command line. Exit code 0 means the runtime is installed and healthy:
+// the 2.x framework package at 2.7.0.0 or newer for x64 with Status Ok, and its Main package
+// with Status Ok. 1 means no 2.7 or newer framework package is listed at all. 2 means
+// something is listed but is not Ok, or the Main package is missing, which needs a repair.
+// Healthy means nothing is downloaded and nothing is run.
+function RuntimeState(): Integer;
 var
   ResultCode: Integer;
-  Params: String;
+  Script: String;
+  ScriptFile: String;
 begin
-  Params := '-NoProfile -ExecutionPolicy Bypass -Command "exit [int](-not (Get-AppxPackage -Name ''Microsoft.WindowsAppRuntime.2.7*''))"';
-  Result := not (Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0));
+  if RuntimeStateCache <> 0 then
+  begin
+    Result := RuntimeStateCache - 1;
+    Exit;
+  end;
+  Script :=
+    '$ErrorActionPreference = ''Stop''' + #13#10 +
+    'try {' + #13#10 +
+    '  $fw = @(Get-AppxPackage -Name ''Microsoft.WindowsAppRuntime.2*'' | Where-Object { [version]$_.Version -ge [version]''2.7.0.0'' })' + #13#10 +
+    '  if ($fw.Count -eq 0) { exit 1 }' + #13#10 +
+    '  $fwOk = @($fw | Where-Object { $_.Status -eq ''Ok'' -and "$($_.Architecture)" -match ''x64'' })' + #13#10 +
+    '  $main = @(Get-AppxPackage -Name ''*WinAppRuntime.Main.2*'' | Where-Object { $_.Status -eq ''Ok'' })' + #13#10 +
+    '  if ($fwOk.Count -ge 1 -and $main.Count -ge 1) { exit 0 }' + #13#10 +
+    '  exit 2' + #13#10 +
+    '} catch { exit 3 }' + #13#10;
+  ScriptFile := ExpandConstant('{tmp}\runtime-check.ps1');
+  SaveStringToFile(ScriptFile, Script, False);
+  if Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptFile + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Result := ResultCode
+  else
+    Result := 3;
+  // A check that could not run is treated like a missing runtime: install, as before.
+  if Result > 2 then Result := 1;
+  RuntimeStateCache := Result + 1;
+  Log('MatboHub setup: Windows App Runtime check result ' + IntToStr(Result) + ' (0 healthy, 1 missing, 2 broken)');
+end;
+
+function RuntimeMissing(): Boolean;
+begin
+  Result := RuntimeState() = 1;
+end;
+
+function RuntimeBroken(): Boolean;
+begin
+  Result := RuntimeState() = 2;
+end;
+
+// True when the runtime has to be downloaded: missing or broken. False, and nothing fetched,
+// when it is installed and healthy.
+function NeedRuntime(): Boolean;
+begin
+  Result := RuntimeState() <> 0;
 end;
 
 // Stops the install with a reason. In a silent install there is nobody to answer a dialog,
@@ -359,6 +410,7 @@ begin
   // plainly when it did not arrive: otherwise the Hub installs and then refuses to open.
   if CurStep = ssDone then
   begin
+    RuntimeStateCache := 0;
     if NeedRuntime() then
     begin
       // The files are installed at this point, so a silent run is not failed over this note:
