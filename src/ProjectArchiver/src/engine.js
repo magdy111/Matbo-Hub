@@ -52,6 +52,10 @@ async function archive(projectFile, outZip, opts = {}) {
   if (free < sc.bytes + 1e6) throw Object.assign(new Error('NO_SPACE'), { code: 'NO_SPACE', need: sc.bytes + 1e6, free });
   T(tr, { stage: 'copy', rewrite: 'untouched (stored byte for byte)', compress: level === 0 ? 'media stored, level 0' : 'media deflated, level ' + level, verify: opts.verify === false ? 'off' : 'pending' });
   const orig = await fsp.readFile(projectFile);
+  // A run that was killed - not failed, killed - left its .part file next to the archive and
+  // nothing ever looked at it again. This app is one instance and one archive at a time, so any
+  // .part in the output folder belongs to a run that is gone; take those back before writing.
+  await sweepParts(path.dirname(path.resolve(outZip)));
   const tmp = outZip + '.part', zip = new yazl.ZipFile(), out = fs.createWriteStream(tmp);
   const done = new Promise((res, rej) => { out.on('close', res); out.on('error', rej); zip.outputStream.on('error', rej); zip.on('error', rej); });
   done.catch(() => {});   // a failed output stream must surface as an error of this run, not crash the process
@@ -196,4 +200,15 @@ async function restore(zipFile, destDir, opts = {}) {
   T(tr, { stage: 'done', rewrite: canRelink ? 'relinked copy written, original kept untouched' : 'untouched', counts: Object.assign({}, tr && tr.counts, { copied: written }) });
   return { status: 'done', kind: man.kind, app: man.app, relink: canRelink ? man.relink : 'manual', project: relinked || original, original, mediaFolder: mediaDir, written, skipped, missing: man.missing, notFollowed: man.notFollowed || [] };
 }
-module.exports = { scan, archive, verify, restore, __readManifest: readManifest };
+async function sweepParts(dir) {
+  let names = [];
+  try { names = await fsp.readdir(dir); } catch { return []; }
+  const gone = [];
+  for (const n of names) {
+    if (!n.endsWith('.pa.zip.part')) continue;
+    try { await fsp.unlink(path.join(dir, n)); gone.push(n); } catch { /* already gone or not ours */ }
+  }
+  return gone;
+}
+
+module.exports = { sweepParts, scan, archive, verify, restore, __readManifest: readManifest };
