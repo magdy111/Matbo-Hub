@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T11:38:57.628Z",
+  "generated": "2026-12-05T11:49:31.066Z",
   "apps": [
     {
       "id": "appshub",
@@ -7,7 +7,11 @@
       "tag": "v0.1.31",
       "asset": "appshub-win-x64-0.1.31.zip",
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/legacy/appshub-icon-256.png",
-      "screenshots": [],
+      "screenshots": [
+        "https://github.com/magdy111/MatboHub/releases/download/v0.1.31/appshub-1-home.png",
+        "https://github.com/magdy111/MatboHub/releases/download/v0.1.31/appshub-2-apps.png",
+        "https://github.com/magdy111/MatboHub/releases/download/v0.1.31/appshub-3-detail.png"
+      ],
       "size": 12204400,
       "sha256": "4db79ac6f792305092c81dca6fa91cd84e228a4ac0f3e445151151bbb9ce4d98",
       "publicAsset": "appshub-public-win-x64-0.1.31.zip",
