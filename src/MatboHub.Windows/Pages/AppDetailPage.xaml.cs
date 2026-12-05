@@ -1396,21 +1396,26 @@ public sealed partial class AppDetailPage : Page
 
         foreach (var url in list)
         {
+            // The frame takes its height from the window it holds, so a panel is never a crop of
+            // somebody's UI with a row sliced off the bottom. The width is fixed and generous
+            // enough that the app's own text is readable without opening the picture.
             var image = new Image
             {
-                Width = 320,
-                Height = 180,
-                Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill,
+                Width = 560,
+                Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
                 Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
                 {
                     UriSource = new Uri(url),
-                    DecodePixelWidth = 480
+                    DecodePixelWidth = 1120
                 }
             };
 
             ShotsStrip.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(Tokens.RadiusButton),
+                VerticalAlignment = VerticalAlignment.Top,
                 Child = image
             });
         }

@@ -135,7 +135,12 @@
                         </Grid>
                         <ScrollViewer x:Name="ShotsScroller" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
                                       VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
-                            <StackPanel x:Name="ShotsStrip" Orientation="Horizontal" Spacing="{StaticResource SpaceM}" />
+                            <!-- The strip spans the column and moves sideways, the way the Store page
+                                 does it, instead of squeezing the panels into the space left over. -->
+                            <ScrollViewer HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled"
+                                          VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
+                                <StackPanel x:Name="ShotsStrip" Orientation="Horizontal" Spacing="{StaticResource SpaceM}" />
+                            </ScrollViewer>
                         </ScrollViewer>
                     </StackPanel>
 
