@@ -297,7 +297,7 @@ public static class IndexService
         m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)\s*\(\d+\)$");
         if (m.Success) return m.Groups[1].Value;
 
-        m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)[-_ ]?copy$",
+        m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)[-_ ]?copy(\s+\d+)?$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         if (m.Success) return m.Groups[1].Value;
 
