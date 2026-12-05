@@ -1,84 +1,142 @@
 {
- "generated": "2026-12-05T07:47:44.311Z",
- "apps": [
-  {
-   "id": "appshub",
-   "version": "0.1.31",
-   "tag": "v0.1.31",
-   "asset": "appshub-win-x64-0.1.31.zip",
-   "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-icon-256.png",
-   "screenshots": [
-    "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-1-home.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-2-apps.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-3-detail.png"
-   ],
-   "size": 12204400,
-   "sha256": "4db79ac6f792305092c81dca6fa91cd84e228a4ac0f3e445151151bbb9ce4d98",
-   "publicAsset": "appshub-public-win-x64-0.1.31.zip",
-   "publicSize": 12203869,
-   "publicSha256": "9eef63dd10f26539f9cbbcb15a3abae194d59e44a3e64ef1e26e2f3e12a3bd6a",
-   "prerelease": false,
-   "published": "2026-12-05T07:46:36.5458815Z",
-   "notes": "# 0.1.31\r\n\r\n\n- Setup and the release page now carry instructions in Arabic and English: first run, the permission and SmartScreen prompts, the helper, installing an app, and how the public build differs.\r\n- The release stops if those instructions are missing or only in one language.",
-   "notesAr": "- صار في ملف التثبيت وفي صفحة الإصدار تعليمات بالعربية والإنجليزية: أول تشغيل، ونافذتا الصلاحيات وSmartScreen، والمساعد، وتثبيت تطبيق، والفرق بين النسخة العامة والشخصية.\r\n- يتوقف الإصدار إذا غابت هذه التعليمات أو وُجدت بلغة واحدة فقط."
-  },
-  {
-   "id": "project-archiver",
-   "version": "0.2.3",
-   "tag": "project-archiver-v0.2.3",
-   "asset": "projectarchiver-win-x64-0.2.3.zip",
-   "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-icon-256.png",
-   "size": 118835252,
-   "sha256": "cfe75bccbf6b46014fdd7a7e1d9a29d88f6aa1063080f6563a12c1dd46c7c423",
-   "prerelease": false,
-   "published": "2026-12-05T07:42:22Z",
-   "notes": "# Project Archiver 0.2.3 (beta)\r\n\r\nArabic below.\r\n\r\n## What changed\r\n\r\n- **Instructions in both languages, inside the zip and on this page.** `Read-me-AR-EN.txt` sits next to `ProjectArchiver.exe`: how to unzip and run, the SmartScreen prompt, choosing a project, archiving, restoring, and exactly what the auto-report switch sends and does not send. Arabic first, then English, in the same file. The same text is at the bottom of this release page.\r\n- If you are coming from 0.2.1: 0.2.2 and 0.2.3 together also move everything the app writes into one folder (`%LOCALAPPDATA%\\ProjectArchiver`) and switch off the embedded browser's background traffic and spellcheck downloads.\r\n\r\nArchiving, verifying and restoring are unchanged.\r\n\r\n## What was actually verified\r\n\r\n- **Premiere Pro:** 11 real `.prproj` files parsed (versions 35 to 2025). One real project went through full archive, hash verification and restore.\r\n- **After Effects:** 396 real `.aep` files parsed; results matched an independent reader on 393 of them. 50 projects with footage were relinked and re-read successfully.\r\n- **Resolve:** 1 real `.drp` file read (version 21.1.1, audio-only timeline).\r\n\r\n## What was NOT verified\r\n\r\n- No project was opened in Premiere Pro, After Effects or DaVinci Resolve.\r\n- No real `.aepx` file, no `.drp` that references video, no large (multi-GB) project.\r\n- The build is not code-signed, so Windows shows a SmartScreen warning on first run: More info, then Run anyway.\r\n\r\n**It is a beta. Work on a copy of your project.**\r\n\r\n---\r\n\r\n# Project Archiver 0.2.3 (نسخة تجريبية)\r\n\r\n## ما تغيّر\r\n\r\n- **تعليمات بالعربية والإنجليزية، داخل الملف المضغوط وعلى هذه الصفحة.** ملف `Read-me-AR-EN.txt` بجانب `ProjectArchiver.exe`: كيفية فك الضغط والتشغيل، وتحذير ويندوز، واختيار المشروع، والأرشفة، والاستعادة، وما يرسله مفتاح التقرير التلقائي وما لا يرسله بالضبط. العربية أولًا ثم الإنجليزية في الملف نفسه، والنص ذاته في أسفل صفحة الإصدار.\r\n- إذا كنت قادمًا من 0.2.1: الإصداران 0.2.2 و0.2.3 معًا ينقلان كل ما يكتبه التطبيق إلى مجلد واحد (`%LOCALAPPDATA%\\ProjectArchiver`)، ويوقفان اتصال المتصفح المدمج في الخلفية وتنزيل قواميس التصحيح.\r\n\r\nالأرشفة والتحقق والاستعادة لم تتغير.\r\n\r\n## ما جرى التحقق منه فعلاً\r\n\r\n- **Premiere Pro:** قراءة 11 ملف `.prproj` حقيقياً (إصدارات 35 حتى 2025)، ومشروع حقيقي واحد عبر الأرشفة والتحقق والاستعادة كاملة.\r\n- **After Effects:** قراءة 396 ملف `.aep` حقيقياً، وتطابقت النتائج مع قارئ مستقل في 393 منها. 50 مشروعاً بوسائط جرى إعادة ربطها وقراءتها بنجاح.\r\n- **Resolve:** قراءة ملف `.drp` حقيقي واحد (إصدار 21.1.1، خط زمني صوتي فقط).\r\n\r\n## ما لم يُتحقق منه\r\n\r\n- لم يُفتح أي مشروع في Premiere Pro أو After Effects أو DaVinci Resolve.\r\n- لا ملف `.aepx` حقيقي، ولا ملف `.drp` يشير إلى فيديو، ولا مشروع كبير (عدة جيجابايت).\r\n- النسخة غير موقّعة رقميًا، فسيظهر تحذير SmartScreen عند أول تشغيل: More info ثم Run anyway.\r\n\r\n**نسخة تجريبية. اعمل على نسخة من مشروعك.**",
-   "screenshots": [
-    "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-1-scan.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-2-after-effects.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-3-resolve.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-4-settings.png"
-   ],
-   "notesAr": ""
-  },
-  {
-   "id": "transfer",
-   "version": "1.0.1",
-   "tag": "transfer-v1.0.1",
-   "asset": "transfer-win-x64-1.0.1.zip",
-   "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-icon-256.png",
-   "size": 120582200,
-   "sha256": "f42fab3edb6f914da0ef66b4d3331a998be5faf6f3e43431dd887dcc09b27c53",
-   "prerelease": false,
-   "published": "2026-12-05T07:40:14Z",
-   "notes": "Transfer 1.0.1",
-   "screenshots": [
-    "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-1-main.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-2-failures.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-3-resume.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-4-settings.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-5-en.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-7-settings-en.png"
-   ],
-   "notesAr": ""
-  },
-  {
-   "id": "video-assets",
-   "version": "0.1.0",
-   "tag": "video-assets-v0.1.0",
-   "asset": "videoassets-win-x64-0.1.0.zip",
-   "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-icon-256.png",
-   "size": 11659056,
-   "sha256": "577840c9d04e7bbe945a6d83bf14ffae6bf0ce34f8c241258782481b105bc66c",
-   "prerelease": false,
-   "published": "2026-12-05T04:41:10Z",
-   "notes": "# Video Assets 0.1.0\r\n\r\n\n- **It opens the project folder and reads it.** Each scene is its own subfolder, and files sitting loose in the folder go into \"Unsorted\" instead of getting lost.\r\n- **A grid per scene:** images and clips together, the file name and time on the clip, a star on the favourite, and a green box on what you marked as used. You can open an image large and zoom it, and the clip plays in place.\r\n- **The script and the note beside the frames:** you read the line and see its shots on the same screen, and the note saves itself.\r\n- **Favourites and Used:** each gathers what you marked across all scenes, split by scene, with a plain-text list you can export.\r\n- **Your files stay as they are:** no renaming, no moving, no deleting. The index, notes and favourites are kept in AppData on your machine, and nothing is uploaded.",
-   "screenshots": [
-    "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-1-scene.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-2-empty.png",
-    "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-3-notes.png"
-   ],
-   "notesAr": "- **بتفتح مجلد المشروع وتقراه.** كل سين ساب فولدر لوحده، والملفات اللي في المجلد نفسه بتتجمع في \"Unsorted\" بدل ما تضيع.\r\n- **شبكة لكل سين:** الصور والكليبات مع بعض، اسم الملف والتوقيت على الكليب، نجمة على المفضّل، ومربع أخضر على اللي علّمته إنك استخدمته. تقدر تفتح الصورة كبيرة وتكبّرها، والكليب يتشغّل في نفس المكان.\r\n- **السكربت والملاحظة جانب الصور:** بتقرا السطر وتشوف صوره في نفس الشاشة، والملاحظة بتتحفظ لوحدها.\r\n- **المفضلة والـ Used:** كل واحدة بتجمع اللي علّمته من كل السينات، مقسّمة بالسين، وفيه تصدير قائمة نصية.\r\n- **ملفاتك زي ما هي:** مفيش تسمية ولا نقل ولا مسح. الفهرس والملاحظات والمفضلة بيتحفظوا في AppData عندك، ومفيش أي حاجة بتترفع على النت."
-  }
- ]
+  "generated": "2026-12-05T07:52:02.636Z",
+  "apps": [
+    {
+      "id": "appshub",
+      "version": "0.1.31",
+      "tag": "v0.1.31",
+      "asset": "appshub-win-x64-0.1.31.zip",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-icon-256.png",
+      "screenshots": [
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-1-home.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-2-apps.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/v0.1.31/appshub-3-detail.png"
+      ],
+      "size": 12204400,
+      "sha256": "4db79ac6f792305092c81dca6fa91cd84e228a4ac0f3e445151151bbb9ce4d98",
+      "publicAsset": "appshub-public-win-x64-0.1.31.zip",
+      "publicSize": 12203869,
+      "publicSha256": "9eef63dd10f26539f9cbbcb15a3abae194d59e44a3e64ef1e26e2f3e12a3bd6a",
+      "prerelease": false,
+      "published": "2026-12-05T07:46:36.5458815Z",
+      "notes": "# 0.1.31\r\n\r\n\n- Setup and the release page now carry instructions in Arabic and English: first run, the permission and SmartScreen prompts, the helper, installing an app, and how the public build differs.\r\n- The release stops if those instructions are missing or only in one language.",
+      "notesAr": "- صار في ملف التثبيت وفي صفحة الإصدار تعليمات بالعربية والإنجليزية: أول تشغيل، ونافذتا الصلاحيات وSmartScreen، والمساعد، وتثبيت تطبيق، والفرق بين النسخة العامة والشخصية.\r\n- يتوقف الإصدار إذا غابت هذه التعليمات أو وُجدت بلغة واحدة فقط.",
+      "platforms": [
+        "windows-x64"
+      ],
+      "downloads": {
+        "windows-x64": {
+          "asset": "appshub-win-x64-0.1.31.zip",
+          "size": 12204400,
+          "sha256": "4db79ac6f792305092c81dca6fa91cd84e228a4ac0f3e445151151bbb9ce4d98",
+          "setup": "AppsHub-Setup-0.1.31.exe",
+          "setupSize": 9347124,
+          "setupSha256": "a849173fbc0463eb59e441f2faa06248fbc49bbf219daca61f427b2538822b07",
+          "publicAsset": "appshub-public-win-x64-0.1.31.zip",
+          "publicSize": 12203869,
+          "publicSha256": "9eef63dd10f26539f9cbbcb15a3abae194d59e44a3e64ef1e26e2f3e12a3bd6a",
+          "publicSetup": "AppsHub-Public-Setup-0.1.31.exe",
+          "publicSetupSize": 9339269,
+          "publicSetupSha256": "f4f8f34cda08adf19200bbc302527be51af8af97a1b73c298b413b5aa55e98a8"
+        }
+      }
+    },
+    {
+      "id": "project-archiver",
+      "version": "0.2.3",
+      "tag": "project-archiver-v0.2.3",
+      "asset": "projectarchiver-win-x64-0.2.3.zip",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-icon-256.png",
+      "size": 118835252,
+      "sha256": "cfe75bccbf6b46014fdd7a7e1d9a29d88f6aa1063080f6563a12c1dd46c7c423",
+      "prerelease": false,
+      "published": "2026-12-05T07:42:22Z",
+      "notes": "# Project Archiver 0.2.3 (beta)\r\n\r\nArabic below.\r\n\r\n## What changed\r\n\r\n- **Instructions in both languages, inside the zip and on this page.** `Read-me-AR-EN.txt` sits next to `ProjectArchiver.exe`: how to unzip and run, the SmartScreen prompt, choosing a project, archiving, restoring, and exactly what the auto-report switch sends and does not send. Arabic first, then English, in the same file. The same text is at the bottom of this release page.\r\n- If you are coming from 0.2.1: 0.2.2 and 0.2.3 together also move everything the app writes into one folder (`%LOCALAPPDATA%\\ProjectArchiver`) and switch off the embedded browser's background traffic and spellcheck downloads.\r\n\r\nArchiving, verifying and restoring are unchanged.\r\n\r\n## What was actually verified\r\n\r\n- **Premiere Pro:** 11 real `.prproj` files parsed (versions 35 to 2025). One real project went through full archive, hash verification and restore.\r\n- **After Effects:** 396 real `.aep` files parsed; results matched an independent reader on 393 of them. 50 projects with footage were relinked and re-read successfully.\r\n- **Resolve:** 1 real `.drp` file read (version 21.1.1, audio-only timeline).\r\n\r\n## What was NOT verified\r\n\r\n- No project was opened in Premiere Pro, After Effects or DaVinci Resolve.\r\n- No real `.aepx` file, no `.drp` that references video, no large (multi-GB) project.\r\n- The build is not code-signed, so Windows shows a SmartScreen warning on first run: More info, then Run anyway.\r\n\r\n**It is a beta. Work on a copy of your project.**\r\n\r\n---\r\n\r\n# Project Archiver 0.2.3 (نسخة تجريبية)\r\n\r\n## ما تغيّر\r\n\r\n- **تعليمات بالعربية والإنجليزية، داخل الملف المضغوط وعلى هذه الصفحة.** ملف `Read-me-AR-EN.txt` بجانب `ProjectArchiver.exe`: كيفية فك الضغط والتشغيل، وتحذير ويندوز، واختيار المشروع، والأرشفة، والاستعادة، وما يرسله مفتاح التقرير التلقائي وما لا يرسله بالضبط. العربية أولًا ثم الإنجليزية في الملف نفسه، والنص ذاته في أسفل صفحة الإصدار.\r\n- إذا كنت قادمًا من 0.2.1: الإصداران 0.2.2 و0.2.3 معًا ينقلان كل ما يكتبه التطبيق إلى مجلد واحد (`%LOCALAPPDATA%\\ProjectArchiver`)، ويوقفان اتصال المتصفح المدمج في الخلفية وتنزيل قواميس التصحيح.\r\n\r\nالأرشفة والتحقق والاستعادة لم تتغير.\r\n\r\n## ما جرى التحقق منه فعلاً\r\n\r\n- **Premiere Pro:** قراءة 11 ملف `.prproj` حقيقياً (إصدارات 35 حتى 2025)، ومشروع حقيقي واحد عبر الأرشفة والتحقق والاستعادة كاملة.\r\n- **After Effects:** قراءة 396 ملف `.aep` حقيقياً، وتطابقت النتائج مع قارئ مستقل في 393 منها. 50 مشروعاً بوسائط جرى إعادة ربطها وقراءتها بنجاح.\r\n- **Resolve:** قراءة ملف `.drp` حقيقي واحد (إصدار 21.1.1، خط زمني صوتي فقط).\r\n\r\n## ما لم يُتحقق منه\r\n\r\n- لم يُفتح أي مشروع في Premiere Pro أو After Effects أو DaVinci Resolve.\r\n- لا ملف `.aepx` حقيقي، ولا ملف `.drp` يشير إلى فيديو، ولا مشروع كبير (عدة جيجابايت).\r\n- النسخة غير موقّعة رقميًا، فسيظهر تحذير SmartScreen عند أول تشغيل: More info ثم Run anyway.\r\n\r\n**نسخة تجريبية. اعمل على نسخة من مشروعك.**",
+      "screenshots": [
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-1-scan.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-2-after-effects.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-3-resolve.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.2.3/project-archiver-4-settings.png"
+      ],
+      "notesAr": "",
+      "platforms": [
+        "windows-x64"
+      ],
+      "downloads": {
+        "windows-x64": {
+          "asset": "projectarchiver-win-x64-0.2.3.zip",
+          "size": 118835252,
+          "sha256": "cfe75bccbf6b46014fdd7a7e1d9a29d88f6aa1063080f6563a12c1dd46c7c423"
+        }
+      },
+      "publicAsset": "",
+      "publicSize": 0,
+      "publicSha256": ""
+    },
+    {
+      "id": "transfer",
+      "version": "1.0.1",
+      "tag": "transfer-v1.0.1",
+      "asset": "transfer-win-x64-1.0.1.zip",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-icon-256.png",
+      "size": 120582200,
+      "sha256": "f42fab3edb6f914da0ef66b4d3331a998be5faf6f3e43431dd887dcc09b27c53",
+      "prerelease": false,
+      "published": "2026-12-05T07:40:14Z",
+      "notes": "Transfer 1.0.1",
+      "screenshots": [
+        "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-1-main.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-2-failures.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-3-resume.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-4-settings.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-5-en.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.1/transfer-7-settings-en.png"
+      ],
+      "notesAr": "",
+      "platforms": [
+        "windows-x64"
+      ],
+      "downloads": {
+        "windows-x64": {
+          "asset": "transfer-win-x64-1.0.1.zip",
+          "size": 120582200,
+          "sha256": "f42fab3edb6f914da0ef66b4d3331a998be5faf6f3e43431dd887dcc09b27c53"
+        }
+      },
+      "publicAsset": "",
+      "publicSize": 0,
+      "publicSha256": ""
+    },
+    {
+      "id": "video-assets",
+      "version": "0.1.0",
+      "tag": "video-assets-v0.1.0",
+      "asset": "videoassets-win-x64-0.1.0.zip",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-icon-256.png",
+      "size": 11659056,
+      "sha256": "577840c9d04e7bbe945a6d83bf14ffae6bf0ce34f8c241258782481b105bc66c",
+      "prerelease": false,
+      "published": "2026-12-05T04:41:10Z",
+      "notes": "# Video Assets 0.1.0\r\n\r\n\n- **It opens the project folder and reads it.** Each scene is its own subfolder, and files sitting loose in the folder go into \"Unsorted\" instead of getting lost.\r\n- **A grid per scene:** images and clips together, the file name and time on the clip, a star on the favourite, and a green box on what you marked as used. You can open an image large and zoom it, and the clip plays in place.\r\n- **The script and the note beside the frames:** you read the line and see its shots on the same screen, and the note saves itself.\r\n- **Favourites and Used:** each gathers what you marked across all scenes, split by scene, with a plain-text list you can export.\r\n- **Your files stay as they are:** no renaming, no moving, no deleting. The index, notes and favourites are kept in AppData on your machine, and nothing is uploaded.",
+      "screenshots": [
+        "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-1-scene.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-2-empty.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/video-assets-v0.1.0/video-assets-3-notes.png"
+      ],
+      "notesAr": "- **بتفتح مجلد المشروع وتقراه.** كل سين ساب فولدر لوحده، والملفات اللي في المجلد نفسه بتتجمع في \"Unsorted\" بدل ما تضيع.\r\n- **شبكة لكل سين:** الصور والكليبات مع بعض، اسم الملف والتوقيت على الكليب، نجمة على المفضّل، ومربع أخضر على اللي علّمته إنك استخدمته. تقدر تفتح الصورة كبيرة وتكبّرها، والكليب يتشغّل في نفس المكان.\r\n- **السكربت والملاحظة جانب الصور:** بتقرا السطر وتشوف صوره في نفس الشاشة، والملاحظة بتتحفظ لوحدها.\r\n- **المفضلة والـ Used:** كل واحدة بتجمع اللي علّمته من كل السينات، مقسّمة بالسين، وفيه تصدير قائمة نصية.\r\n- **ملفاتك زي ما هي:** مفيش تسمية ولا نقل ولا مسح. الفهرس والملاحظات والمفضلة بيتحفظوا في AppData عندك، ومفيش أي حاجة بتترفع على النت.",
+      "platforms": [
+        "windows-x64"
+      ],
+      "downloads": {
+        "windows-x64": {
+          "asset": "videoassets-win-x64-0.1.0.zip",
+          "size": 11659056,
+          "sha256": "577840c9d04e7bbe945a6d83bf14ffae6bf0ce34f8c241258782481b105bc66c"
+        }
+      },
+      "publicAsset": "",
+      "publicSize": 0,
+      "publicSha256": ""
+    }
+  ]
 }

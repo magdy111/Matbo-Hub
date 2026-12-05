@@ -64,6 +64,42 @@ export function checkEntry(entry, opts = {}) {
   need(typeof entry.published === 'string' && !Number.isNaN(Date.parse(entry.published || '')),
     `published "${entry.published}" is not a date`);
 
+  // Platform-aware downloads. Entries written before the platform split have none and must
+  // keep passing: the app that is installed today reads the top-level fields and nothing else.
+  if (entry.downloads !== undefined) {
+    const d = entry.downloads;
+    if (!d || typeof d !== 'object' || Array.isArray(d)) {
+      errors.push('downloads is not an object keyed by platform');
+    } else {
+      const keys = Object.keys(d);
+      if (keys.length === 0) errors.push('downloads is empty, so there is nothing to offer');
+      if (!d['windows-x64']) errors.push('downloads has no "windows-x64" entry');
+      for (const k of keys) {
+        if (!/^(windows|macos)-(x64|arm64)$/.test(k)) {
+          errors.push(`downloads key "${k}" is not a platform name like windows-x64 or macos-arm64`);
+        }
+        const p = d[k] || {};
+        if (typeof p.asset !== 'string' || p.asset.trim() === '') errors.push(`downloads["${k}"].asset is empty`);
+        if (!Number.isInteger(p.size) || p.size <= 0) errors.push(`downloads["${k}"].size "${p.size}" is not a positive whole number of bytes`);
+        if (typeof p.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(p.sha256 || '')) errors.push(`downloads["${k}"].sha256 is not 64 lowercase hex characters`);
+        for (const f of ['setup', 'publicAsset', 'publicSetup']) {
+          const v = p[f];
+          if (v !== undefined && v !== '' && (typeof v !== 'string' || !/\.(exe|zip|dmg|pkg)$/i.test(v))) {
+            errors.push(`downloads["${k}"].${f} "${v}" is not a file name`);
+          }
+        }
+      }
+      if (!Array.isArray(entry.platforms)) errors.push('platforms is missing');
+      else {
+        const missing = keys.filter(k => !entry.platforms.includes(k));
+        if (missing.length) errors.push(`platforms does not list ${missing.join(', ')}`);
+      }
+      if (d['windows-x64'] && entry.asset && entry.asset !== d['windows-x64'].asset) {
+        warnings.push(`top-level asset "${entry.asset}" is not downloads["windows-x64"].asset "${d['windows-x64'].asset}"`);
+      }
+    }
+  }
+
   // The icon: the Hub draws the card from it before the app is installed.
   const icon = entry.icon;
   if (typeof icon !== 'string' || icon.trim() === '') {
@@ -111,6 +147,12 @@ export function checkEntry(entry, opts = {}) {
   // broken image and nobody finds out until someone opens the app's page.
   if (opts.assets) {
     const have = new Set(opts.assets);
+    const platFiles = entry.downloads && typeof entry.downloads === 'object'
+      ? Object.values(entry.downloads).flatMap(p => ['asset', 'setup', 'publicAsset', 'publicSetup'].map(f => p && p[f]).filter(Boolean))
+      : [];
+    for (const f of platFiles) {
+      if (!have.has(f)) errors.push(`"${f}" is named in the catalog's downloads but is not attached to the release`);
+    }
     const refs = [icon, ...(Array.isArray(shots) ? shots : [])]
       .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
     for (const u of refs) {
@@ -158,7 +200,17 @@ function selfTest() {
     ['a short sha fails', { ...base, sha256: 'abc' }, good, false],
     ['empty notes fail', { ...base, notes: '   ' }, good, false],
     ['a tag that is not the release tag fails', { ...base, tag: 'transfer-v1.0.1' }, good, false],
-    ['a missing entry fails', null, good, false]
+    ['a missing entry fails', null, good, false],
+    ['an entry with platform downloads passes',
+      { ...base, platforms: ['windows-x64'], downloads: { 'windows-x64': { asset: 'transfer-win-x64-1.0.2.zip', size: 1, sha256: 'b'.repeat(64) } } }, good, true],
+    ['downloads without windows-x64 fails',
+      { ...base, platforms: ['macos-arm64'], downloads: { 'macos-arm64': { asset: 'transfer-mac-arm64-1.0.2.dmg', size: 1, sha256: 'b'.repeat(64) } } }, good, false],
+    ['a downloads key that is not a platform fails',
+      { ...base, platforms: ['win32', 'windows-x64'], downloads: { 'win32': { asset: 'a.zip', size: 1, sha256: 'b'.repeat(64) }, 'windows-x64': { asset: 'transfer-win-x64-1.0.2.zip', size: 1, sha256: 'b'.repeat(64) } } }, good, false],
+    ['a platform asset missing from the release fails',
+      { ...base, platforms: ['windows-x64'], downloads: { 'windows-x64': { asset: 'transfer-win-x64-9.9.9.zip', size: 1, sha256: 'b'.repeat(64) } } }, good, false],
+    ['platforms not listing a download fails',
+      { ...base, platforms: [], downloads: { 'windows-x64': { asset: 'transfer-win-x64-1.0.2.zip', size: 1, sha256: 'b'.repeat(64) } } }, good, false]
   ];
 
   let bad = 0;
