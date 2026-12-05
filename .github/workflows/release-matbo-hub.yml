@@ -316,13 +316,18 @@ jobs:
           node tools/catalog/rebuild.mjs --repo '${{ github.repository }}' --existing catalog.json --out catalog.json
           gh release view '${{ steps.v.outputs.tag }}' --json assets --jq '.assets[].name' | Out-File -Encoding ascii release-assets.txt
           node tools/catalog/check-entry.mjs --catalog catalog.json --id matbo-hub --tag '${{ steps.v.outputs.tag }}' --assets release-assets.txt
-          git add catalog.json
+          # README: same commit as the catalog. Fails the run if the version text is not found.
+          node tools/catalog/update-readme.mjs --app matbo-hub --version '${{ steps.v.outputs.version }}'
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README update failed'; exit 1 }
+          node tools/catalog/update-readme.mjs --check
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README and catalog disagree'; exit 1 }
+          git add catalog.json README.md
           if (git diff --cached --quiet) {
-            Write-Host 'catalog.json was already up to date'
+            Write-Host 'catalog.json and README.md were already up to date'
           } else {
             git commit -m "catalog: matbo-hub ${{ steps.v.outputs.version }}"
             git push origin HEAD:main
-            Write-Host 'catalog.json committed to main'
+            Write-Host 'catalog.json and README.md committed to main'
           }
 
       - name: Upload the build log

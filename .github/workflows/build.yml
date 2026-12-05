@@ -17,6 +17,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: README matches the catalog
+        shell: pwsh
+        run: node tools/catalog/update-readme.mjs --check
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:

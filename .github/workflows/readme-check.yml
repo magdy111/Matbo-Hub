@@ -1,0 +1,36 @@
+name: readme-check
+
+# Runs the same README step the release workflows use, for an app version that is already
+# published, and fails if it would change the README. Nothing is committed or published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'App id (matbo-hub, project-archiver, transfer, video-assets)'
+        required: true
+        type: string
+      version:
+        description: 'Version already shown in the README'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the README step
+        shell: pwsh
+        run: |
+          node tools/catalog/update-readme.mjs --app '${{ inputs.app }}' --version '${{ inputs.version }}'
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README update failed'; exit 1 }
+          node tools/catalog/update-readme.mjs --check
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README and catalog disagree'; exit 1 }
+          git diff --stat
+          git diff --exit-code README.md
+          if ($LASTEXITCODE -ne 0) { Write-Error 'the README step changed the README'; exit 1 }

@@ -203,6 +203,16 @@ jobs:
           ($out | ConvertTo-Json -Depth 10) | Set-Content catalog.json -Encoding utf8
           Get-Content catalog.json -Raw | ConvertFrom-Json | Select-Object -ExpandProperty apps | ForEach-Object { Write-Host ("{0} {1}" -f $_.id, $_.version) }
 
-          git add catalog.json
-          git commit -m "catalog: transfer $version"
-          git push origin catalog:main
+          # README: same commit as the catalog. Fails the run if the version text is not found.
+          node tools/catalog/update-readme.mjs --app transfer --version $version
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README update failed'; exit 1 }
+          node tools/catalog/update-readme.mjs --check
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README and catalog disagree'; exit 1 }
+          git add catalog.json README.md
+          if (git diff --cached --quiet) {
+            Write-Host 'catalog.json and README.md were already up to date'
+          } else {
+            git commit -m "catalog: transfer $version"
+            git push origin catalog:main
+            Write-Host 'catalog.json and README.md committed to main'
+          }

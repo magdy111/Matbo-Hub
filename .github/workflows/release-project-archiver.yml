@@ -240,13 +240,18 @@ jobs:
           node tools/catalog/check-entry.mjs --catalog catalog.json --id $appId --tag $tag --assets assets.txt
           if ($LASTEXITCODE -ne 0) { Write-Error 'the catalog entry for this release is incomplete'; exit 1 }
 
-          git add catalog.json
+          # README: same commit as the catalog. Fails the run if the version text is not found.
+          node tools/catalog/update-readme.mjs --app project-archiver --version $version
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README update failed'; exit 1 }
+          node tools/catalog/update-readme.mjs --check
+          if ($LASTEXITCODE -ne 0) { Write-Error 'README and catalog disagree'; exit 1 }
+          git add catalog.json README.md
           if (git diff --cached --quiet) {
-            Write-Host 'catalog.json was already up to date'
+            Write-Host 'catalog.json and README.md were already up to date'
           } else {
             git commit -m "catalog: $appId $version"
             git push origin HEAD:main
-            Write-Host 'catalog.json committed to main'
+            Write-Host 'catalog.json and README.md committed to main'
           }
 
       - name: Upload the build log
