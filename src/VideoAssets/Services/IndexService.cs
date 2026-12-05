@@ -67,22 +67,45 @@ public static class IndexService
         }
     }
 
+    // One save at a time. The scan thread, the debounce timer and the settings page all
+    // reach this, and two saves writing the same file at once would leave one of them
+    // half-written.
+    private static readonly object SaveGate = new();
+
+    /// <summary>
+    /// Writes the index in one move. The new text goes to a temp file and is flushed to
+    /// the disk, and only then does it replace the old index in a single rename. A crash
+    /// at any moment leaves either the previous index or the new one on disk, never
+    /// nothing.
+    /// </summary>
     public static void Save(ProjectIndex index)
     {
-        try
+        lock (SaveGate)
         {
-            Directory.CreateDirectory(ProjectsDirectory);
-            index.UpdatedAt = DateTimeOffset.Now;
-            var json = JsonSerializer.Serialize(index, new JsonSerializerOptions { WriteIndented = true });
-            var file = FileFor(index.Id);
-            var temp = file + ".tmp";
-            File.WriteAllText(temp, json);
-            if (File.Exists(file)) File.Delete(file);
-            File.Move(temp, file);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Index: the project could not be saved", ex);
+            try
+            {
+                Directory.CreateDirectory(ProjectsDirectory);
+                index.UpdatedAt = DateTimeOffset.Now;
+                var json = JsonSerializer.Serialize(index, new JsonSerializerOptions { WriteIndented = true });
+                var file = FileFor(index.Id);
+                var temp = file + ".tmp";
+                var bytes = new UTF8Encoding(false).GetBytes(json);
+
+                using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None,
+                           4096, FileOptions.WriteThrough))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+
+                // A single rename over the old file: it is never deleted first, so there is
+                // no moment when the project has no index at all.
+                File.Move(temp, file, overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Index: the project could not be saved", ex);
+            }
         }
     }
 
