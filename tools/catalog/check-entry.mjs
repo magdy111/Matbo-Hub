@@ -112,8 +112,11 @@ export function checkEntry(entry, opts = {}) {
     if (opts.tag && tagOfUrl(icon) !== opts.tag) {
       errors.push(`icon URL points at release "${tagOfUrl(icon)}", not "${opts.tag}"`);
     }
-    if (id !== '?' && !fileOfUrl(icon).startsWith(id + '-')) {
-      warnings.push(`icon file "${fileOfUrl(icon)}" does not start with "${id}-"`);
+    // Compared with hyphens removed: the catalog id is matbo-hub while the files are
+    // matbohub-*, and a warning that prints on every run stops being a warning.
+    const stem = fileOfUrl(icon).replace(/-/g, '');
+    if (id !== '?' && !stem.startsWith(id.replace(/-/g, ''))) {
+      warnings.push(`icon file "${fileOfUrl(icon)}" does not start with "${id}"`);
     }
   }
 
