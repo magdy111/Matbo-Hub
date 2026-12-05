@@ -35,9 +35,43 @@ function ShortcutPaths([string]$name) {
     (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$name.lnk")
   )
 }
-function InstallSilently([string]$path) {
-  $p = Start-Process -FilePath $path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCANCEL', '/SP-' -Wait -PassThru
-  if ($p.ExitCode -ne 0) { throw "installer $path exited $($p.ExitCode)" }
+function InstallSilently([string]$path, [string]$displayLike) {
+  $leaf = Split-Path $path -Leaf
+  Write-Host "== stage: run $leaf =="
+  # No -Wait. The setup's last [Run] entry starts the app with --helper-register, and on a
+  # runner with no interactive desktop that app never exits, so the setup waits on it forever.
+  # Wait for the install to be written instead, end the child that is holding that entry, and
+  # let the setup finish by itself; a setup that fails on its own still fails here.
+  $p = Start-Process -FilePath $path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCANCEL', '/SP-' -PassThru
+  $entry = $null
+  $pollUntil = (Get-Date).AddMinutes(3)
+  while ((Get-Date) -lt $pollUntil) {
+    Start-Sleep -Seconds 5
+    $entry = UninstallEntries | Where-Object { $_.DisplayName -like $displayLike } | Select-Object -First 1
+    if ($entry -or $p.HasExited) { break }
+  }
+  $entryText = if ($entry) { "found: $($entry.DisplayName) $($entry.DisplayVersion)" } else { 'not found yet' }
+  Write-Host "poll: uninstall entry $entryText; setup exited=$($p.HasExited)"
+  $ends = 0
+  $settleUntil = (Get-Date).AddMinutes(4)
+  while ((-not $p.HasExited) -and ((Get-Date) -lt $settleUntil)) {
+    $child = @(Get-Process -Name 'AppsHub', 'MatboHub' -ErrorAction SilentlyContinue)
+    if ($child.Count -gt 0) {
+      $who = ($child | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', '
+      Write-Host "child holding the setup's last step: $who - ending it"
+      $child | Stop-Process -Force -ErrorAction SilentlyContinue
+      $ends += 1
+    }
+    Start-Sleep -Seconds 5
+  }
+  if ($p.HasExited) {
+    Write-Host "setup exited $($p.ExitCode) after $ends child end(s)"
+    if ($p.ExitCode -ne 0) { throw "installer $path exited $($p.ExitCode)" }
+  } else {
+    Write-Host 'setup still running after the child was ended and 4 minutes; ending it'
+    Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    Write-Host 'setup did not exit on its own'
+  }
   Start-Sleep -Seconds 5
 }
 
@@ -45,7 +79,7 @@ Write-Host '== stage: download the published 0.1.31 setup =='
 $old = Join-Path $env:RUNNER_TEMP 'AppsHub-Setup-0.1.31.exe'
 Invoke-WebRequest -Uri $OldSetupUrl -OutFile $old -UseBasicParsing
 Write-Host '== stage: silent-install 0.1.31 =='
-InstallSilently $old
+InstallSilently $old $OldDisplayNameLike
 Write-Host '== stage: baseline assertions =='
 $oldEntries = UninstallEntries | Where-Object { $_.DisplayName -like $OldDisplayNameLike }
 Check ($oldEntries.Count -eq 1) '0.1.31 installs and registers one uninstall entry' "found $($oldEntries.Count): $($oldEntries.DisplayName -join ', ')"
@@ -64,7 +98,7 @@ $sentinel = Join-Path $dataDir 'upgrade-check-sentinel.txt'
 
 Write-Host '== stage: silent-install the new build =='
 # 3. install the new build over it
-InstallSilently (Resolve-Path $NewSetup).Path
+InstallSilently (Resolve-Path $NewSetup).Path $NewDisplayNameLike
 
 Write-Host '== stage: assertions =='
 # 4. assert the result
