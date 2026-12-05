@@ -183,7 +183,7 @@ public sealed class UpdateService
             var token = _cts.Token;
 
             LastChecked = DateTimeOffset.Now;
-            SetState(CheckState.Checking, "Checking for updates...");
+            SetState(CheckState.Checking, Localization.T("update.checking"));
 
             var entries = AppRegistry.All;
             var installed = InstalledStore.Load();
@@ -192,7 +192,7 @@ public sealed class UpdateService
             if (withRepo == 0)
             {
                 BuildRows(entries, installed, null);
-                SetState(CheckState.NoSource, "No app has a repository yet");
+                SetState(CheckState.NoSource, Localization.T("update.nosource"));
                 return;
             }
 
@@ -230,7 +230,7 @@ public sealed class UpdateService
                 _offlineUntil = DateTimeOffset.Now.Add(wait);
                 NextCheckAt = _offlineUntil;
                 Log.Info($"Updates: check failed {_failures} time(s), next try in {wait.TotalMinutes:0} min");
-                SetState(CheckState.Failed, "Could not check for updates");
+                SetState(CheckState.Failed, Localization.T("update.failed"));
                 return;
             }
 
@@ -239,14 +239,14 @@ public sealed class UpdateService
             NextCheckAt = DateTimeOffset.Now.Add(Interval);
 
             var summary = UpdateCount == 0
-                ? "Up to date"
-                : $"{UpdateCount} update{(UpdateCount == 1 ? "" : "s")} available";
+                ? Localization.T("update.uptodate")
+                : string.Format(Localization.T(UpdateCount == 1 ? "update.available.one" : "update.available.many"), UpdateCount);
 
             if (IsOffline)
             {
                 summary = LastGoodCheck is null
-                    ? "Offline, showing the catalog the Hub saved"
-                    : $"Offline, showing what was checked at {LastGoodCheck.Value:HH:mm}";
+                    ? Localization.T("update.offline.saved")
+                    : string.Format(Localization.T("update.offline.at"), LastGoodCheck.Value.ToString("HH:mm"));
             }
 
             SetState(CheckState.Ok, summary);
@@ -264,7 +264,7 @@ public sealed class UpdateService
             NextCheckAt = _offlineUntil;
             IsOffline = true;
             Log.Error("Updates: the check stopped with an error", ex);
-            SetState(CheckState.Failed, "Could not check for updates");
+            SetState(CheckState.Failed, Localization.T("update.failed"));
         }
         finally
         {
@@ -295,7 +295,7 @@ public sealed class UpdateService
 
             if (!entry.HasRepo)
             {
-                row.Status = "Waiting on the repository name";
+                row.Status = Localization.T("update.row.norepo");
                 _rows.Add(row);
                 continue;
             }
@@ -336,17 +336,17 @@ public sealed class UpdateService
 
             if (string.IsNullOrEmpty(installedVersion))
             {
-                row.Status = $"Not installed, {release.Version} available";
+                row.Status = string.Format(Localization.T("update.row.notinstalled"), release.Version);
             }
             else if (VersionUtil.Compare(release.Version, installedVersion) > 0)
             {
-                row.Status = $"Update {installedVersion} to {release.Version}";
+                row.Status = string.Format(Localization.T("update.row.update"), installedVersion, release.Version);
                 row.HasUpdate = true;
                 updates++;
             }
             else
             {
-                row.Status = $"Up to date, {installedVersion}";
+                row.Status = string.Format(Localization.T("update.row.uptodate"), installedVersion);
             }
 
             // The release text is kept on every row, not only on the ones with an update: the

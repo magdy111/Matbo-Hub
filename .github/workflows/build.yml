@@ -33,6 +33,10 @@ jobs:
         shell: bash
         run: node tests/panel-text-lint/run.js
 
+      - name: Hub strings check
+        shell: bash
+        run: node tests/hub-strings-lint/run.js
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
