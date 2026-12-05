@@ -90,6 +90,13 @@ public sealed partial class SettingsPage : Page
         FallbackBox.Text = settings.FallbackSource;
         ChannelBox.SelectedIndex = string.Equals(settings.Channel, "beta", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         AutoReportToggle.IsOn = settings.AutoReport;
+        AutoUpdateToggle.IsOn = settings.AutoUpdate;
+
+        // Read from Windows, never from a stored copy: the switch has to show what the machine
+        // will actually do at the next sign-in.
+        _startupLoaded = false;
+        StartupToggle.IsOn = StartupService.IsEnabled();
+        _startupLoaded = true;
         FillIntervals(settings.CheckIntervalMinutes);
     }
 
@@ -131,6 +138,27 @@ public sealed partial class SettingsPage : Page
         SavedBar.IsOpen = true;
     }
 
+    private bool _startupLoaded;
+
+    private void Startup_Toggled(object sender, RoutedEventArgs e)
+    {
+        // The first set comes from the registry, not from him.
+        if (!_startupLoaded) return;
+
+        var wanted = StartupToggle.IsOn;
+        if (StartupService.Apply(wanted, out var message)) return;
+
+        StartupBar.Title = Localization.T("startup.failed");
+        StartupBar.Message = message;
+        StartupBar.Severity = InfoBarSeverity.Warning;
+        StartupBar.IsOpen = true;
+
+        // Put the switch back on what Windows says, so it never claims a state that is not there.
+        _startupLoaded = false;
+        StartupToggle.IsOn = StartupService.IsEnabled();
+        _startupLoaded = true;
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         // Read the file, change the three fields this page owns, write it back. Building a
@@ -141,6 +169,7 @@ public sealed partial class SettingsPage : Page
         settings.FallbackSource = FallbackBox.Text.Trim();
         settings.Channel = ChannelBox.SelectedIndex == 1 ? "beta" : "stable";
         settings.AutoReport = AutoReportToggle.IsOn;
+        settings.AutoUpdate = AutoUpdateToggle.IsOn;
         settings.CheckIntervalMinutes = Intervals[Math.Clamp(IntervalBox.SelectedIndex, 0, Intervals.Length - 1)];
 
         SettingsStore.Save(settings);

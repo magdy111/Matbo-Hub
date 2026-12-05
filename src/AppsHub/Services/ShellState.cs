@@ -13,12 +13,25 @@ public static class ShellState
 
     public static void RaiseChanged() => Changed?.Invoke(null, EventArgs.Empty);
 
-    public static bool Matches(string title, string description)
+    /// <summary>
+    /// A word from the box finds an app by its name, by what it does, and by what its last
+    /// release says changed. Every field after the title is optional and an empty one is skipped.
+    /// </summary>
+    public static bool Matches(string title, params string?[] fields)
     {
         if (string.IsNullOrWhiteSpace(Query)) return true;
 
         var query = Query.Trim();
-        return title.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || description.Contains(query, StringComparison.OrdinalIgnoreCase);
+        if (title.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+
+        foreach (var field in fields)
+        {
+            if (!string.IsNullOrEmpty(field) && field.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

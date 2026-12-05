@@ -60,20 +60,36 @@ public sealed class UpdateService
         // first frame has the list on it. This is not a refresh on a timer: it is the same
         // BuildRows the check uses, run once with what is already known. The check that
         // follows replaces these with live answers.
-        try
-        {
-            var saved = ReleasesClient.CachedMany(AppRegistry.All, Channel);
-            BuildRows(AppRegistry.All, InstalledStore.Load(), saved);
-            Log.Info($"Updates: {_rows.Count} rows from the saved catalog, before the first check");
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Updates: the saved catalog could not be used for the first frame ({ex.Message})");
-        }
+        PrimeFromRegistry();
+
+        // A page that painted before this ran has to be told the rows exist. Without this the
+        // window kept whatever it drew first and stayed empty until something else moved.
+        SetState(State, StatusText);
 
         _ = FirstCheckAsync();
         _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
         Log.Info($"Background check scheduled every {Interval.TotalMinutes:0} min");
+    }
+
+    /// <summary>
+    /// Fills the rows from the compiled-in app list plus whatever catalog is on disk, with no
+    /// network call. Called before the window exists and again by a page that finds the list
+    /// empty, so a cold machine with no cache and no connection still shows its apps.
+    /// </summary>
+    public void PrimeFromRegistry()
+    {
+        if (_rows.Count > 0) return;
+
+        try
+        {
+            var saved = ReleasesClient.CachedMany(AppRegistry.All, Channel);
+            BuildRows(AppRegistry.All, InstalledStore.Load(), saved);
+            Log.Info($"Updates: {_rows.Count} rows from the compiled-in list and the saved catalog");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Updates: the first rows could not be built ({ex.Message})");
+        }
     }
 
     /// <summary>
@@ -229,6 +245,21 @@ public sealed class UpdateService
             }
 
             SetState(CheckState.Ok, summary);
+
+            // An update that is waiting, and a machine that is quiet, is the moment to take it.
+            _ = AutoUpdate.RunAsync(this);
+        }
+        catch (Exception ex)
+        {
+            // Anything the check itself throws used to leave the page with no answer at all:
+            // the method returned through the finally and nothing ever told the list to redraw.
+            _failures++;
+            var backoff = TimeSpan.FromMinutes(Math.Min(30, Math.Pow(2, Math.Min(_failures, 5))));
+            _offlineUntil = DateTimeOffset.Now.Add(backoff);
+            NextCheckAt = _offlineUntil;
+            IsOffline = true;
+            Log.Error("Updates: the check stopped with an error", ex);
+            SetState(CheckState.Failed, "Could not check for updates");
         }
         finally
         {
@@ -313,13 +344,12 @@ public sealed class UpdateService
                 row.Status = $"Up to date, {installedVersion}";
             }
 
-            if (row.HasUpdate)
-            {
-                row.Notes = (release.Notes ?? "").Trim();
-                row.NotesAr = (release.NotesAr ?? "").Trim();
-                row.Screenshots = release.Screenshots ?? new List<string>();
-                row.IconUrl = release.IconUrl ?? "";
-            }
+            // The release text is kept on every row, not only on the ones with an update: the
+            // search reads it, and a word from the notes has to find the app either way.
+            row.Notes = (release.Notes ?? "").Trim();
+            row.NotesAr = (release.NotesAr ?? "").Trim();
+            row.Screenshots = release.Screenshots ?? new List<string>();
+            row.IconUrl = release.IconUrl ?? "";
 
             _rows.Add(row);
         }

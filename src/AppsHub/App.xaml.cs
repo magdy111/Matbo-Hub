@@ -116,12 +116,33 @@ public partial class App : Application
             // A report kept because the machine was offline goes now, once, in the background.
             _ = Task.Run(() => AutoReport.FlushAsync());
 
-            Log.Info("OnLaunched: creating the window");
-            Main = new MainWindow();
-            Log.Info("OnLaunched: window created");
+            // Before the window: the rows are on disk and in the compiled-in list, so the first
+            // frame has the apps on it instead of an empty page waiting for a check to answer.
+            Updates.Start();
+            Log.Info("OnLaunched: rows primed before the window");
 
-            Main.Activate();
-            Log.Info("OnLaunched: window activated");
+            // Started by Windows at sign-in: no window at all until he opens one from the tray.
+            // A manual launch, which is every other start, opens the window as always.
+            var startHidden = args.Arguments.Contains("--tray", StringComparison.OrdinalIgnoreCase);
+
+            if (startHidden)
+            {
+                // Nothing is in front of him, so an automatic update may take the machine.
+                AutoUpdate.NoteWindow(false);
+                Log.Info("OnLaunched: started with Windows, staying in the tray with no window");
+            }
+            else
+            {
+                Log.Info("OnLaunched: creating the window");
+                Main = new MainWindow();
+                Log.Info("OnLaunched: window created");
+
+                Main.Activate();
+                Log.Info("OnLaunched: window activated");
+            }
+
+            // An entry that survived an update must name the build that is running now.
+            _ = Task.Run(() => StartupService.Repair());
 
             Log.Info("OnLaunched: creating the tray icon");
             Tray = new TrayIcon();
@@ -145,7 +166,6 @@ public partial class App : Application
                 Tray?.SetUpdateAvailable(Updates.UpdateCount > 0);
             };
 
-            Updates.Start();
             Log.Info("OnLaunched: done");
         }
         catch (Exception ex)
@@ -477,7 +497,23 @@ public partial class App : Application
 
     private static void LogStartupInfo()
     {
-        Log.Info($"AppsHub 0.1.19.1 starting");
+        // The version used to be typed in here, and it said 0.1.19.1 in every build after it.
+        // A log that names the wrong build sends whoever reads it after a stale folder that is
+        // not there, so this now reads the assembly, the exe on disk and the folder it runs from.
+        var assembly = typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown";
+        var exe = Environment.ProcessPath ?? "";
+        var fileVersion = "";
+        try
+        {
+            if (File.Exists(exe)) fileVersion = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileVersion ?? "";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Startup: the exe version could not be read ({ex.Message})");
+        }
+
+        Log.Info($"AppsHub {assembly} starting (exe {exe}, file version {fileVersion}, " +
+                 $"current install {InstallService.RunningVersion("appshub")})");
         Log.Info($"OS: {Environment.OSVersion} (64-bit process: {Environment.Is64BitProcess})");
         Log.Info($".NET: {Environment.Version}");
         Log.Info($"App folder: {AppContext.BaseDirectory}");
@@ -491,8 +527,22 @@ public partial class App : Application
 
     public static void ShowMainWindow()
     {
-        if (Main is null) return;
-        Main.ShowFromTray();
+        try
+        {
+            // A start with Windows has no window yet. The first Open from the tray builds it,
+            // which is why the window is not created at sign-in and nothing flashes on screen.
+            if (Main is null)
+            {
+                Log.Info("Window: first open from the tray, building the window now");
+                Main = new MainWindow();
+            }
+
+            Main.ShowFromTray();
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal("The window could not be opened from the tray", ex);
+        }
     }
 
     public static void Shutdown()

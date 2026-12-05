@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -31,6 +32,22 @@ public sealed class HubSettings
     /// what it sends is exactly what the report button sends.
     /// </summary>
     public bool AutoReport { get; set; } = true;
+
+    /// <summary>
+    /// Updates install themselves while the Hub is idle. On unless it is switched off, and the
+    /// install only ever happens when the elevated helper answers, so it never raises a prompt.
+    /// </summary>
+    public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>
+    /// The releases the Hub already tried to install by itself, as "id@version". One download
+    /// attempt per release: a release that failed is not tried again until the next one.
+    /// </summary>
+    public List<string> AutoAttempted { get; set; } = new();
+
+    /// <summary>The first-run line was shown once. It never comes back, and it is also gone
+    /// as soon as an app exists on the machine.</summary>
+    public bool FirstRunHintSeen { get; set; }
 
     /// <summary>The window comes back the size it was left, on the screen it opens on.</summary>
     public int WindowWidth { get; set; } = 1120;

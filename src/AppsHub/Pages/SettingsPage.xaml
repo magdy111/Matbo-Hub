@@ -48,6 +48,24 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
+                <TextBlock Tag="loc:auto.on" Text="Install updates by itself when the Hub is idle"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                <ToggleSwitch x:Name="AutoUpdateToggle" OnContent="" OffContent="" />
+                <TextBlock Tag="loc:auto.hint" TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
+                           Text="It downloads in the background and installs while the window is out of the way, then opens the new version. If the elevated helper is not running it waits, and one click finishes it, so a permission prompt never appears on its own." />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Tag="loc:startup.title" Text="Open with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="StartupToggle" OnContent="" OffContent="" Toggled="Startup_Toggled" />
+                <TextBlock Tag="loc:startup.hint" TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
+                           Text="Starts the Hub when you sign in, in the tray rather than on screen. Off unless you turn it on." />
+                <InfoBar x:Name="StartupBar" IsOpen="False" IsClosable="True" Severity="Informational" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
                 <TextBlock Tag="loc:settings.helper" Text="Elevated helper" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock x:Name="HelperText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
                            TextWrapping="Wrap" />

@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
             try
             {
                 AppWindow.Hide();
+                AutoUpdate.NoteWindow(false);
                 Log.Info("Window: closed to the tray, still running");
             }
             catch (Exception ex)
@@ -67,6 +68,40 @@ public sealed partial class MainWindow : Window
         Localization.Changed += (_, _) => OnLanguageChanged();
         App.Updates.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateCheckState);
         ApplyLanguage();
+
+        // The first page is put in here, not from Activated. On his machine a copy started by the
+        // update launcher created and activated the window without ever reporting Activated, and
+        // the window sat there as an empty shell until a click on the rail navigated by hand.
+        try
+        {
+            Navigate("home");
+            Log.Info("MainWindow: first page navigated");
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal("The first page could not be shown", ex);
+        }
+
+        // And if the frame is still empty once the tree is up, fill it rather than leave a blank window.
+        RootGrid.Loaded += (_, _) =>
+        {
+            if (ContentFrame.CurrentSourcePageType is not null) return;
+
+            Log.Warn("MainWindow: the frame was still empty after load, navigating home");
+            try
+            {
+                Navigate("home");
+            }
+            catch (Exception ex)
+            {
+                Log.Fatal("The first page could not be shown on load", ex);
+            }
+        };
+
+        // The automatic updater only restarts the Hub while the window is out of the way.
+        Activated += (_, _) => AutoUpdate.NoteWindow(true);
+        Deactivated += (_, _) => AutoUpdate.NoteWindow(false);
+
         Log.Info("MainWindow: ready");
     }
 
@@ -90,21 +125,21 @@ public sealed partial class MainWindow : Window
         }
 
         _started = true;
+        _foregroundArmed = true;
+        AutoUpdate.NoteWindow(true);
+        Log.Info("MainWindow: activated");
 
-        try
+        if (ContentFrame.CurrentSourcePageType is null)
         {
-            Log.Info("MainWindow: activated, showing the first page");
-            Navigate("home");
-            if (ContentFrame.CurrentSourcePageType is null)
+            Log.Warn("MainWindow: the frame was empty when the window was activated, navigating again");
+            try
             {
-                ContentFrame.Navigate(typeof(AppsPage));
+                Navigate("home");
             }
-            Log.Info("MainWindow: first page shown");
-            _foregroundArmed = true;
-        }
-        catch (Exception ex)
-        {
-            Log.Fatal("The first page could not be shown", ex);
+            catch (Exception ex)
+            {
+                Log.Fatal("The first page could not be shown", ex);
+            }
         }
     }
 

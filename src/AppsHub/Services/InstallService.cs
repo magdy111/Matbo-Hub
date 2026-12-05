@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using AppsHub.Models;
 
@@ -27,6 +28,12 @@ public sealed class InstallResult
 /// </summary>
 public static class InstallService
 {
+    private static int _installing;
+
+    /// <summary>True while an install is being handed to the helper or the elevated copy.
+    /// The automatic updater reads it so two installs never run at once.</summary>
+    public static bool IsInstalling => Volatile.Read(ref _installing) > 0;
+
     public static string InstallRoot =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "AppsHub");
 
@@ -141,6 +148,19 @@ public static class InstallService
     /// </summary>
     public static async Task<InstallResult> RequestInstallAsync(string id, string version, string zipPath, string sha256)
     {
+        Interlocked.Increment(ref _installing);
+        try
+        {
+            return await RequestInstallCoreAsync(id, version, zipPath, sha256);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _installing);
+        }
+    }
+
+    private static async Task<InstallResult> RequestInstallCoreAsync(string id, string version, string zipPath, string sha256)
+    {
         var viaHelper = await HelperClient.InstallAsync(id, version, zipPath, sha256);
         if (viaHelper is not null)
         {
@@ -163,7 +183,9 @@ public static class InstallService
             }
         }
 
-        Log.Info("Install: the helper is not answering, asking Windows for permission instead");
+        // Loud on purpose: this is the path that puts a permission dialog in front of him, and
+        // it must never happen without a line in the log that says why.
+        Log.Warn("Install: the helper is not answering, so this install needs a Windows permission prompt");
         return await Task.Run(() => RequestInstall(id, version, zipPath, sha256));
     }
 

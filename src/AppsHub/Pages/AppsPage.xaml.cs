@@ -100,10 +100,13 @@ public sealed partial class AppsPage : Page
     {
         Body.Children.Clear();
 
+        if (App.Updates.Rows.Count == 0) App.Updates.PrimeFromRegistry();
+
         var shown = new List<AppRow>();
         foreach (var row in App.Updates.Rows)
         {
-            if (!ShellState.Matches(row.Title, row.Description)) continue;
+            // A word from what the app does, or from what its release says changed, finds it too.
+            if (!ShellState.Matches(row.Title, row.Description, row.Notes, row.NotesAr)) continue;
 
             var keep = _filter switch
             {
@@ -138,6 +141,8 @@ public sealed partial class AppsPage : Page
         }
 
         Body.Children.Add(Strip());
+
+        if (HomeSections.Recent(App.Updates.Rows, OpenApp) is { } recent) Body.Children.Add(recent);
     }
 
     private void OpenApp(AppRow row)

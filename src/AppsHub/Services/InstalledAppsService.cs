@@ -165,7 +165,11 @@ public static class InstalledAppsService
                 // was installed until that gets its own flow.
                 if (string.Equals(pair.Key, "appshub", StringComparison.OrdinalIgnoreCase))
                 {
+                    // On purpose, not a failure: removing the Hub means deleting the exe that is
+                    // running and every app's uninstall command with it. It is removed the way it
+                    // was installed. The line says so, so the log does not read like a fault.
                     Remove(pair.Key);
+                    Log.Info("Installed apps: the Hub itself is not listed here on purpose");
                     continue;
                 }
 
@@ -192,8 +196,30 @@ public static class InstalledAppsService
         }
     }
 
-    private static string UninstallCommand(string id) =>
-        $"\"{Environment.ProcessPath ?? "AppsHub.exe"}\" --remove {id} --state \"{Log.DataDirectory}\"";
+    private static string UninstallCommand(string id)
+    {
+        // The running copy is not always the right target: the entry is rewritten by whichever
+        // copy starts next, and the version folder named here can be pruned right afterwards.
+        // The pointer names the Hub build that is current, so the command keeps working.
+        var hub = Environment.ProcessPath ?? "";
+
+        try
+        {
+            var version = InstallService.CurrentVersion("appshub");
+            if (!string.IsNullOrEmpty(version))
+            {
+                var candidate = InstallService.ExePathFor("appshub", version);
+                if (File.Exists(candidate)) hub = candidate;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Installed apps: the Hub's own path could not be resolved ({ex.Message})");
+        }
+
+        if (string.IsNullOrEmpty(hub)) hub = "AppsHub.exe";
+        return $"\"{hub}\" --remove {id} --state \"{Log.DataDirectory}\"";
+    }
 
     private static long FolderSizeKb(string folder)
     {

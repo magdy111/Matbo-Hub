@@ -86,6 +86,11 @@ public static class HelperTask
 
         try
         {
+            // A stray newline or a byte-order mark in front of the document is not an error.
+            output = output.TrimStart();
+            var start = output.IndexOf('<');
+            if (start > 0) output = output.Substring(start);
+
             var document = XDocument.Parse(output);
             var command = document.Descendants()
                 .FirstOrDefault(e => e.Name.LocalName.Equals("Command", StringComparison.OrdinalIgnoreCase));
@@ -162,6 +167,45 @@ public static class HelperTask
         }
     }
 
+    private static byte[] ReadBytes(Stream stream)
+    {
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
+
+    /// <summary>Decodes by the byte-order mark, and by the shape of the bytes when there is none.</summary>
+    private static string Decode(byte[] bytes)
+    {
+        if (bytes.Length == 0) return "";
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        }
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        }
+
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        }
+
+        // UTF-16LE puts a zero byte after every ASCII character, which UTF-8 never does.
+        var zeros = 0;
+        for (var i = 1; i < bytes.Length; i += 2)
+        {
+            if (bytes[i] == 0) zeros++;
+        }
+
+        if (bytes.Length > 3 && zeros > bytes.Length / 4) return Encoding.Unicode.GetString(bytes);
+
+        return Encoding.UTF8.GetString(bytes);
+    }
+
     private static (int Code, string Output) Run(string arguments, bool unicode)
     {
         try
@@ -176,15 +220,19 @@ public static class HelperTask
                 RedirectStandardError = true
             };
 
-            if (unicode) startInfo.StandardOutputEncoding = Encoding.Unicode;
-
             using var process = Process.Start(startInfo);
             if (process is null) return (-1, "schtasks.exe did not start");
 
-            var output = process.StandardOutput.ReadToEnd();
-            var error = process.StandardError.ReadToEnd();
+            // The bytes are read and decoded here rather than through StandardOutputEncoding.
+            // schtasks writes its XML in the console's own encoding - UTF-16LE on this machine -
+            // and forcing one encoding turned the document into garbage that would not parse
+            // ("Data at the root level is invalid. Line 1, position 1").
+            var outBytes = ReadBytes(process.StandardOutput.BaseStream);
+            var errBytes = ReadBytes(process.StandardError.BaseStream);
             process.WaitForExit(60 * 1000);
 
+            var output = Decode(outBytes);
+            var error = Decode(errBytes);
             var text = string.IsNullOrWhiteSpace(output) ? error : output;
             return (process.HasExited ? process.ExitCode : -1, text);
         }

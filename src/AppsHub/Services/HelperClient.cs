@@ -48,6 +48,13 @@ public static class HelperClient
             Log.Info($"Helper: it is not answering ({ex.Message})");
             return null;
         }
+        catch (UnauthorizedAccessException ex)
+        {
+            // Windows refused the pipe itself: the helper is running under an account this Hub
+            // cannot talk to. Said plainly, because the next line in the log is a permission prompt.
+            Log.Warn($"Helper: Windows refused the pipe, so the helper cannot be used ({ex.Message})");
+            return null;
+        }
         catch (Exception ex)
         {
             Log.Warn($"Helper: the request failed ({ex.Message})");

@@ -81,6 +81,10 @@ public sealed partial class HomePage : Page
         _hero = null;
         _loggedWidth = double.NaN;
 
+        // A page that paints before the service has built its first rows asks for them here,
+        // from the compiled-in list, instead of sitting on a spinner until a check answers.
+        if (App.Updates.Rows.Count == 0) App.Updates.PrimeFromRegistry();
+
         if (App.Updates.Rows.Count == 0)
         {
             // Nothing known yet: say so instead of showing an empty page that looks broken.
@@ -104,6 +108,9 @@ public sealed partial class HomePage : Page
         Body.Children.Add(Cards());
 
         Body.Children.Add(Strip());
+
+        if (HomeSections.Recent(App.Updates.Rows, OpenApp) is { } recent) Body.Children.Add(recent);
+        if (HomeSections.FirstRunHint(() => Open("apps")) is { } hint) Body.Children.Add(hint);
 
         if (BuilderGate.IsUnlocked())
         {
