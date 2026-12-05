@@ -350,8 +350,8 @@ class Transfer {
       f.state = 'verifying';
       this.push(true);
       if (this.verify) {
-        const b = await sha256File(part);
-        const a = srcHash || await sha256File(f.src);
+        const b = await sha256File(part, () => this.stopped);
+        const a = srcHash || await sha256File(f.src, () => this.stopped);
         if (a !== b) {
           await fsp.unlink(part).catch(() => {});
           j.parts = j.parts.filter(x => x !== part);
@@ -619,11 +619,17 @@ class Transfer {
 }
 
 async function exists(p) { try { await fsp.access(p); return true; } catch { return false; } }
-function sha256File(p) {
+// Verifying a large file reads all of it again, so the pause has to reach inside this
+// read too: a hash that only checks the flag at the end makes Pause look broken on a
+// file that takes minutes to read.
+function sha256File(p, isStopped) {
   return new Promise((res, rej) => {
     const h = crypto.createHash('sha256');
     const s = fs.createReadStream(p, { highWaterMark: CHUNK });
-    s.on('data', c => h.update(c));
+    s.on('data', c => {
+      if (isStopped && isStopped()) { s.destroy(); rej(Object.assign(new Error('paused'), { code: 'PAUSED' })); return; }
+      h.update(c);
+    });
     s.on('error', rej);
     s.on('end', () => res(h.digest('hex')));
   });
