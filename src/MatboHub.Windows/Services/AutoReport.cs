@@ -86,7 +86,7 @@ public static class AutoReport
             {
                 var state = Load();
 
-                if (state.Sent.Any(e => e.Sig == sig) || state.Pending.Any(e => e.Sig == sig))
+                if (state.Sent.Any(e => e.Sig == sig) || state.Pending.Any(e => e.Sig == sig) || state.Dropped.Contains(sig))
                 {
                     Log.Info($"Auto report: this {kind} failure for {appId} was already reported, not sending again");
                     return;
@@ -207,6 +207,44 @@ public static class AutoReport
                     return;
                 }
 
+                int refusals = 0;
+                if (attempt.Status != 0 && attempt.Status != 408 && attempt.Status < 500)
+                {
+                    lock (Gate)
+                    {
+                        var now = Load();
+                        var held = now.Pending.FirstOrDefault(e => e.Sig == entry.Sig);
+                        if (held is not null)
+                        {
+                            held.Refusals++;
+                            refusals = held.Refusals;
+                            Save(now);
+                        }
+                    }
+                }
+
+                var step = ReportQueueRules.Decide(false, attempt.Status, refusals);
+                if (step == ReportQueueRules.Step.Drop)
+                {
+                    lock (Gate)
+                    {
+                        var now = Load();
+                        now.Pending.RemoveAll(e => e.Sig == entry.Sig);
+                        now.Dropped.Add(entry.Sig);
+                        while (now.Dropped.Count > 100) now.Dropped.RemoveAt(0);
+                        Save(now);
+                    }
+
+                    Log.Warn($"Auto report: the {entry.Kind} report for {entry.App} was refused {refusals} times ({attempt.Message}), giving up on it so the others can go");
+                    continue;
+                }
+
+                if (step == ReportQueueRules.Step.KeepAndContinue)
+                {
+                    Log.Warn($"Auto report: the {entry.Kind} report for {entry.App} was refused ({attempt.Message}); it stays queued and the next one is tried");
+                    continue;
+                }
+
                 Log.Warn($"Auto report: the {entry.Kind} report for {entry.App} could not be sent ({attempt.Message}); it stays queued");
                 return;
             }
@@ -324,6 +362,7 @@ public static class AutoReport
             var state = JsonSerializer.Deserialize<State>(File.ReadAllText(StateFile), Options) ?? new State();
             if (state.Sent is null) state.Sent = new List<Entry>();
             if (state.Pending is null) state.Pending = new List<Entry>();
+            if (state.Dropped is null) state.Dropped = new List<string>();
 
             // An old failure is forgotten rather than remembered forever.
             var cutoff = DateTimeOffset.Now - Memory;
@@ -359,6 +398,7 @@ public static class AutoReport
         public string Log { get; set; } = "";
         public string At { get; set; } = "";
         public int Number { get; set; }
+        public int Refusals { get; set; }
     }
 
     private sealed class State
@@ -366,5 +406,8 @@ public static class AutoReport
         public List<Entry> Sent { get; set; } = new();
         public List<Entry> Pending { get; set; } = new();
         public string QuietUntil { get; set; } = "";
+
+        /// <summary>Signatures given up on after repeated refusals, so the same failure is not queued again.</summary>
+        public List<string> Dropped { get; set; } = new();
     }
 }

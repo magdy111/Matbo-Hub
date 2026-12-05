@@ -15,6 +15,7 @@
     <Compile Include="..\..\src\MatboHub.Windows\Services\AppActivity.cs" Link="Hub\AppActivity.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\AppRelauncher.cs" Link="Hub\AppRelauncher.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\UxpCache.cs" Link="Hub\UxpCache.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\ReportQueueRules.cs" Link="Hub\ReportQueueRules.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\AutoAttempts.cs" Link="Hub\AutoAttempts.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\PanelFolderSync.cs" Link="Hub\PanelFolderSync.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\SceneOverrides.cs" Link="Hub\SceneOverrides.cs" />
