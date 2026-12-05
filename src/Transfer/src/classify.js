@@ -85,10 +85,17 @@ function causeAt(err, destRoot) {
   return inside ? 'drive-offline' : c;
 }
 
+// Windows answers ENOENT for a path that is only too long, so a file whose name pushes the
+// whole path past the limit looked exactly like a file that was gone - and the card sent him
+// looking for a drive that was plugged in all along.
+const MAX_PATH = 260;
+
 function causeOf(err) {
   if (!err) return 'unknown';
   if (err.cause && CAUSES[err.cause]) return err.cause;
-  return BY_CODE[String(err.code || '')] || 'unknown';
+  const byCode = BY_CODE[String(err.code || '')] || 'unknown';
+  if ((byCode === 'source-gone' || byCode === 'drive-offline') && err.path && String(err.path).length >= MAX_PATH) return 'name-length';
+  return byCode;
 }
 
 // The sentence the user reads. `lang` is 'ar' or 'en'. `n` is how many files the card
@@ -109,4 +116,4 @@ function summaryOf(err) {
   return p.cause + (err && err.code ? ' (' + String(err.code).slice(0, 20) + ')' : '');
 }
 
-module.exports = { CAUSES, causeOf, causeAt, proposal, summaryOf };
+module.exports = { CAUSES, causeOf, causeAt, proposal, summaryOf, MAX_PATH };
