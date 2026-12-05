@@ -127,6 +127,73 @@ public static class DownloadEngineTests
             T.True(last.BytesDone > 0, "it reported bytes done");
         });
 
+        T.Run("download: a cancelled transfer keeps the bytes it already had", () =>
+        {
+            var bytes = Content(2 * 1024 * 1024);
+            using var server = new FakeServer(bytes) { ThrottleBytesPerSecond = 900_000 };
+            var folder = T.TempDir("cancel");
+            var file = Path.Combine(folder, "file.bin");
+            var part = DownloadEngine.PartPath(file, 0);
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(600));
+            var cancelled = false;
+            try
+            {
+                DownloadEngine.FetchAsync(new HttpClient(), server.Url, file, bytes.Length, null, cts.Token)
+                    .GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+                cancelled = true;
+            }
+
+            Thread.Sleep(150);
+            var kept = File.Exists(part) ? new FileInfo(part).Length : 0;
+
+            T.True(cancelled, "the transfer reported that it was cancelled");
+            T.True(kept > 0, $"the bytes it had were kept (kept {kept})");
+            T.True(kept < bytes.Length, "it did not keep a file it had not finished");
+        });
+
+        T.Run("download: bytes that are not the file are caught by the hash", () =>
+        {
+            var real = Content(256 * 1024);
+            var wrong = Content(256 * 1024);
+            wrong[1000] ^= 0xFF;
+
+            using var server = new FakeServer(wrong);
+            var folder = T.TempDir("corrupt");
+            var file = Path.Combine(folder, "file.bin");
+
+            var sha = DownloadEngine.FetchAsync(new HttpClient(), server.Url, file, wrong.Length, null, default)
+                .GetAwaiter().GetResult();
+
+            T.Eq(Sha(wrong), sha, "the hash of what actually arrived");
+            T.True(Sha(real) != sha, "the hash does not match the file the release meant to send");
+        });
+
+        T.Run("download: the reported speed matches the connection it has", () =>
+        {
+            var bytes = Content(700 * 1024);
+            using var server = new FakeServer(bytes) { ThrottleBytesPerSecond = 350_000 };
+            var folder = T.TempDir("slow");
+            var file = Path.Combine(folder, "file.bin");
+
+            DownloadProgress? fastest = null;
+            var sink = new Progress<DownloadProgress>(p =>
+            {
+                if (p.BytesPerSecond > (fastest?.BytesPerSecond ?? 0)) fastest = p;
+            });
+
+            DownloadEngine.FetchAsync(new HttpClient(), server.Url, file, bytes.Length, sink, default)
+                .GetAwaiter().GetResult();
+            Thread.Sleep(250);
+
+            var reported = fastest?.BytesPerSecond ?? 0;
+            T.True(reported > 100_000, $"it reported a real rate (reported {reported:0} bytes/s)");
+            T.True(reported < 1_500_000, $"the rate was not wildly over the connection (reported {reported:0} bytes/s)");
+        });
+
         T.Run("download: the same size always gives the same parts", () =>
         {
             var one = DownloadEngine.Plan(10 * 1024 * 1024);
