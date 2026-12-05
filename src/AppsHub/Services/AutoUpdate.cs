@@ -64,7 +64,8 @@ public static class AutoUpdate
     private static async Task RunCoreAsync(UpdateService updates)
     {
         var settings = SettingsStore.Load();
-        if (!settings.AutoUpdate) return;
+        // The public build never installs by itself: the person presses the button.
+        if (BuildInfo.IsPublic || !settings.AutoUpdate) return;
 
         if (InstallService.IsInstalling)
         {

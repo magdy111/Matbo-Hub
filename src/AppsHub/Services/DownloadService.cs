@@ -129,6 +129,12 @@ public static class DownloadService
                         if (string.Equals(expected, sha, StringComparison.OrdinalIgnoreCase))
                         {
                             Log.Info($"Download: {asset.Name} verified on the single-stream retry, sha256 {sha}");
+                            if (!SignaturePolicy.Verify(file, out var retrySigReason))
+                            {
+                                TryDelete(file);
+                                return new DownloadResult { Message = retrySigReason };
+                            }
+
                             return new DownloadResult { Ok = true, Sha256 = sha, FilePath = file };
                         }
                     }
@@ -141,6 +147,12 @@ public static class DownloadService
 
             CleanParts(file, statePath);
             Log.Info($"Download: {asset.Name} verified, sha256 {sha}");
+            if (!SignaturePolicy.Verify(file, out var sigReason))
+            {
+                TryDelete(file);
+                return new DownloadResult { Message = sigReason };
+            }
+
             return new DownloadResult { Ok = true, Sha256 = sha, FilePath = file };
         }
         catch (OperationCanceledException)

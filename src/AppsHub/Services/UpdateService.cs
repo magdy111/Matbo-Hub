@@ -67,8 +67,13 @@ public sealed class UpdateService
         SetState(State, StatusText);
 
         _ = FirstCheckAsync();
-        _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
-        Log.Info($"Background check scheduled every {Interval.TotalMinutes:0} min");
+        // The public build checks once at launch and then only when the person presses the
+        // button, so there is no timer to wake it up.
+        if (!BuildInfo.IsPublic)
+        {
+            _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
+            Log.Info($"Background check scheduled every {Interval.TotalMinutes:0} min");
+        }
     }
 
     /// <summary>
@@ -115,7 +120,7 @@ public sealed class UpdateService
     public void Restart()
     {
         _timer?.Dispose();
-        _timer = new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
+        _timer = BuildInfo.IsPublic ? null : new Timer(_ => _ = CheckAsync(), null, Interval, Interval);
         NextCheckAt = DateTimeOffset.Now.Add(Interval);
         Log.Info($"Background check now every {Interval.TotalMinutes:0} min");
         SetState(State, StatusText);
@@ -346,6 +351,7 @@ public sealed class UpdateService
 
             // The release text is kept on every row, not only on the ones with an update: the
             // search reads it, and a word from the notes has to find the app either way.
+            row.Size = asset.Size;
             row.Notes = (release.Notes ?? "").Trim();
             row.NotesAr = (release.NotesAr ?? "").Trim();
             row.Screenshots = release.Screenshots ?? new List<string>();

@@ -47,13 +47,27 @@
                            Text="Only when an app fails to install, or the Hub stops, or a new build does not start. One report per problem, three a day at most, and the same log the button sends: no file names, nothing about your work." />
             </StackPanel>
 
-            <StackPanel Spacing="{StaticResource SpaceS}">
+            <StackPanel x:Name="AutoUpdatePanel" Spacing="{StaticResource SpaceS}">
                 <TextBlock Tag="loc:auto.on" Text="Install updates by itself when the Hub is idle"
                            Style="{StaticResource TextTitleStyle}" TextWrapping="Wrap" />
                 <ToggleSwitch x:Name="AutoUpdateToggle" OnContent="" OffContent="" />
                 <TextBlock Tag="loc:auto.hint" TextWrapping="Wrap"
                            Style="{StaticResource TextCaptionStyle}" Opacity="0.75"
                            Text="It downloads in the background and installs while the window is out of the way, then opens the new version. If the elevated helper is not running it waits, and one click finishes it, so a permission prompt never appears on its own." />
+            </StackPanel>
+
+            <StackPanel x:Name="PublicUpdatePanel" Visibility="Collapsed" Spacing="{StaticResource SpaceS}">
+                <TextBlock Tag="loc:public.update.title" Text="Updates" Style="{StaticResource TextTitleStyle}" />
+                <TextBlock Tag="loc:public.update.hint" TextWrapping="Wrap"
+                           Style="{StaticResource TextCaptionStyle}" Opacity="0.75"
+                           Text="Nothing is downloaded or installed until you press Install." />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceM}">
+                    <Button x:Name="PublicCheckButton" Tag="loc:public.update.check" Content="Check for an update"
+                            Click="PublicCheck_Click" />
+                    <Button x:Name="PublicInstallButton" Tag="loc:public.update.install" Content="Review and install"
+                            Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" Click="PublicInstall_Click" />
+                </StackPanel>
+                <TextBlock x:Name="PublicUpdateText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </StackPanel>
 
             <StackPanel Spacing="{StaticResource SpaceS}">

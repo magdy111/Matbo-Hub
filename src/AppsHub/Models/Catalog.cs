@@ -59,6 +59,9 @@ public sealed class AppRow
     /// </summary>
     public bool CanInstall { get; set; }
 
+    /// <summary>Bytes of the Windows build on offer, 0 when the release does not say.</summary>
+    public long Size { get; set; }
+
     /// <summary>True when this row came from the saved catalog rather than the network.</summary>
     public bool FromCache { get; set; }
 

@@ -180,6 +180,13 @@ public static class LogReport
             };
             request.Headers.TryAddWithoutValidation("x-report-key", ReportKey);
             request.Headers.TryAddWithoutValidation("user-agent", "AppsHub-Windows");
+            if (BuildInfo.IsPublic)
+            {
+                // The public build is stored by the Worker, not turned into a GitHub issue. The
+                // device id is a random number made on this machine: it names nobody.
+                request.Headers.TryAddWithoutValidation("x-report-channel", "public");
+                request.Headers.TryAddWithoutValidation("x-device-id", DeviceId());
+            }
 
             using var response = await client.SendAsync(request, CancellationToken.None).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -337,6 +344,33 @@ public static class LogReport
 
     /// <summary>The log tail as it would be sent, already cleaned.</summary>
     internal static string TailForReport() => Tail(LogLines);
+
+    private static string? _deviceId;
+
+    /// <summary>A random id made once and kept in the data folder. It carries no name and no hardware.</summary>
+    private static string DeviceId()
+    {
+        if (_deviceId is not null) return _deviceId;
+
+        try
+        {
+            var file = System.IO.Path.Combine(Log.DataDirectory, "device.id");
+            if (System.IO.File.Exists(file))
+            {
+                var have = System.IO.File.ReadAllText(file).Trim();
+                if (have.Length >= 16) return _deviceId = have;
+            }
+
+            var made = Guid.NewGuid().ToString("N");
+            System.IO.Directory.CreateDirectory(Log.DataDirectory);
+            System.IO.File.WriteAllText(file, made);
+            return _deviceId = made;
+        }
+        catch (Exception)
+        {
+            return _deviceId = Guid.NewGuid().ToString("N");
+        }
+    }
 
     /// <summary>Takes the user's folder, the machine name and any token out of a piece of text.</summary>
     internal static string Sanitise(string text) => SanitiseText(text);

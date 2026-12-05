@@ -1,8 +1,9 @@
 /**
  * Apps Hub log intake.
  *
- * One file. Cloudflare Workers module syntax. No dependencies, no bindings, no KV,
- * no Durable Objects: paste it in the dashboard and deploy.
+ * One file. Cloudflare Workers module syntax. No dependencies. The owner's own build posts to
+ * GitHub issues as before. The public build (header x-report-channel: public) is stored in KV
+ * (binding REPORTS) and read back with GET /reports using the OWNER_KEY secret. See deploy-public.md.
  *
  *   POST /  (JSON)  ->  one issue in magdy111/appshub-logs
  *
@@ -42,16 +43,25 @@ const memoryCounters = new Map();
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    // The owner's read side. A GET with the owner key, never the key the app carries.
+    if (request.method === "GET" && (path === "/reports" || path === "/stats")) {
+      return ownerRead(request, env, url);
+    }
+
     if (request.method !== "POST") {
       return reply(405, { ok: false, code: "method_not_allowed" }, { allow: "POST" });
     }
 
-    const path = new URL(request.url).pathname;
     if (path !== "/" && path !== "/report") {
       return reply(404, { ok: false, code: "not_found" });
     }
 
-    if (!env.SHARED_KEY || !env.GITHUB_TOKEN) {
+    const isPublic = request.headers.get("x-report-channel") === "public";
+
+    if (!env.SHARED_KEY || (!isPublic && !env.GITHUB_TOKEN)) {
       console.error("missing secret: SHARED_KEY or GITHUB_TOKEN is not set");
       return reply(503, { ok: false, code: "not_configured" });
     }
@@ -100,6 +110,11 @@ export default {
     }
 
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
+
+    if (isPublic) {
+      return storePublic(request, env, report, ip);
+    }
+
     const ipTag = hash(ip + "|" + (env.SHARED_KEY || ""));
 
     if ((await bump("ip10:" + ipTag, 600)) > PER_IP_10_MIN) {
@@ -160,6 +175,122 @@ export default {
     return reply(status === 429 ? 503 : 502, { ok: false, code: code });
   },
 };
+
+// ---- the public build's reports: stored here, never sent to GitHub ------------------------
+//
+// Needs one KV namespace bound as REPORTS. The limits are read from the Worker's variables on
+// every request, so changing one in the dashboard takes effect with no release:
+//   PER_DEVICE_PER_DAY  default 50
+//   PER_IP_PER_DAY      default 500
+//   KEEP_DAYS           default 90 (how long a stored report stays)
+// The counters are read-then-write on KV, which is eventually consistent. Two requests in the
+// same second can both pass, so a limit can be exceeded by a few. It cannot be exceeded by much.
+
+function limit(env, name, fallback) {
+  const n = parseInt(env[name], 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+async function sha256Hex(text) {
+  const data = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function countUp(kv, key, ttlSeconds) {
+  const have = parseInt((await kv.get(key)) || "0", 10) || 0;
+  await kv.put(key, String(have + 1), { expirationTtl: ttlSeconds });
+  return have + 1;
+}
+
+async function storePublic(request, env, report, ip) {
+  if (!env.REPORTS) {
+    console.error("missing binding: REPORTS (KV) is not set");
+    return reply(503, { ok: false, code: "not_configured" });
+  }
+
+  const day = new Date().toISOString().slice(0, 10);
+  const deviceRaw = (request.headers.get("x-device-id") || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
+  const device = deviceRaw ? await sha256Hex("d|" + deviceRaw) : "";
+  const ipTag = await sha256Hex("i|" + ip + "|" + env.SHARED_KEY);
+  const short = (h) => h.slice(0, 24);
+
+  const sig = await sha256Hex(
+    ["s", short(device || ipTag), report.app, report.kind, (report.summary.split("\n")[0] || "").slice(0, 160)].join("|")
+  );
+  const dedupKey = "d:" + short(sig);
+  if (await env.REPORTS.get(dedupKey)) {
+    return reply(200, { ok: true, duplicate: true });
+  }
+
+  const ipCount = await countUp(env.REPORTS, "c:ip:" + day + ":" + short(ipTag), 2 * 86400);
+  if (ipCount > limit(env, "PER_IP_PER_DAY", 500)) {
+    return reply(429, { ok: false, code: "daily_limit", retryAfterSeconds: 3600 }, { "retry-after": "3600" });
+  }
+  if (device) {
+    const devCount = await countUp(env.REPORTS, "c:dev:" + day + ":" + short(device), 2 * 86400);
+    if (devCount > limit(env, "PER_DEVICE_PER_DAY", 50)) {
+      return reply(429, { ok: false, code: "daily_limit", retryAfterSeconds: 3600 }, { "retry-after": "3600" });
+    }
+  }
+
+  const ttl = limit(env, "KEEP_DAYS", 90) * 86400;
+  const now = Date.now();
+  const id = short(sig).slice(0, 8);
+  const key = "r:" + String(9999999999999 - now).padStart(13, "0") + ":" + id;
+  const record = Object.assign({ received: new Date(now).toISOString(), device: short(device || ipTag).slice(0, 8) }, report);
+
+  await env.REPORTS.put(key, JSON.stringify(record), { expirationTtl: ttl });
+  await env.REPORTS.put(dedupKey, "1", { expirationTtl: ttl });
+  return reply(200, { ok: true });
+}
+
+async function ownerRead(request, env, url) {
+  if (!env.OWNER_KEY || !env.REPORTS) {
+    return reply(503, { ok: false, code: "not_configured" });
+  }
+  const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "") || url.searchParams.get("key");
+  if (!sameKey(given, env.OWNER_KEY)) {
+    return reply(401, { ok: false, code: "bad_key" });
+  }
+
+  if (url.pathname === "/stats") {
+    const day = new Date().toISOString().slice(0, 10);
+    const list = await env.REPORTS.list({ prefix: "r:", limit: 1000 });
+    return reply(200, {
+      ok: true,
+      stored: list.keys.length,
+      more: !list.list_complete,
+      today: day,
+      limits: {
+        perDevicePerDay: limit(env, "PER_DEVICE_PER_DAY", 50),
+        perIpPerDay: limit(env, "PER_IP_PER_DAY", 500),
+        keepDays: limit(env, "KEEP_DAYS", 90),
+      },
+    });
+  }
+
+  const wanted = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "20", 10) || 20, 1), 100);
+  const list = await env.REPORTS.list({ prefix: "r:", limit: wanted });
+  const items = [];
+  for (const k of list.keys) {
+    const raw = await env.REPORTS.get(k.name);
+    if (raw) {
+      try { items.push(JSON.parse(raw)); } catch (_) { /* skip a broken record */ }
+    }
+  }
+
+  if (url.searchParams.get("format") === "text") {
+    const text = items.map((r) =>
+      [r.received + "  " + r.app + " " + r.appVersion + "  hub " + r.hubVersion + "  " + r.os + "  [" + r.kind + "]  device " + r.device,
+       r.summary, r.log ? "---\n" + r.log : "", "=========="].join("\n")
+    ).join("\n");
+    return new Response(text || "no reports", {
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+  return reply(200, { ok: true, count: items.length, more: !list.list_complete, reports: items });
+}
 
 function reply(status, payload, headers) {
   return new Response(JSON.stringify(payload), {

@@ -7,3 +7,5 @@ dist/
 *.suo
 .vs/
 *.log
+installer/instructions.txt
+installer/instructions.rtf

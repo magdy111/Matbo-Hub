@@ -16,13 +16,20 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.29</Version>
+    <Version>0.1.31</Version>
+    <!-- false = the owner's own build (auto-update and auto-report as always).
+         dotnet publish -p:PublicBuild=true makes the build handed to other people. -->
+    <PublicBuild Condition="'$(PublicBuild)' == ''">false</PublicBuild>
     <Product>Apps Hub</Product>
     <Company>Apps Hub</Company>
     <FileDescription>Apps Hub</FileDescription>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ApplicationIcon>Assets\hub.ico</ApplicationIcon>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PublicBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);PUBLIC_BUILD</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

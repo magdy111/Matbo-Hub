@@ -243,6 +243,17 @@ public static class ReleasesClient
 
             var tag = string.IsNullOrEmpty(entry.Tag) ? "v" + entry.Version : entry.Tag;
             var asset = string.IsNullOrEmpty(entry.Asset) ? $"{app.Id}-win-x64-{entry.Version}.zip" : entry.Asset;
+            var assetSize = entry.Size;
+            var assetSha = entry.Sha256;
+
+            // The Hub itself ships in two builds. The entry names the public one separately, so
+            // a public Hub updates to a public Hub and his own build to his own, from one catalog.
+            if (BuildInfo.IsPublic && !string.IsNullOrEmpty(entry.PublicAsset) && !string.IsNullOrWhiteSpace(entry.PublicSha256))
+            {
+                asset = entry.PublicAsset;
+                assetSize = entry.PublicSize;
+                assetSha = entry.PublicSha256;
+            }
 
             results[app.Id] = new ReleasesResult
             {
@@ -264,8 +275,8 @@ public static class ReleasesClient
                         {
                             Name = asset,
                             DownloadUrl = AssetUrl(repo, tag, asset),
-                            Digest = string.IsNullOrWhiteSpace(entry.Sha256) ? null : "sha256:" + entry.Sha256,
-                            Size = entry.Size
+                            Digest = string.IsNullOrWhiteSpace(assetSha) ? null : "sha256:" + assetSha,
+                            Size = assetSize
                         }
                     }
                 }
@@ -548,6 +559,11 @@ public static class ReleasesClient
         public string Asset { get; set; } = "";
         public long Size { get; set; }
         public string Sha256 { get; set; } = "";
+
+        /// <summary>The public build's package, only on the Hub's own entry. Empty on every other app.</summary>
+        public string PublicAsset { get; set; } = "";
+        public long PublicSize { get; set; }
+        public string PublicSha256 { get; set; } = "";
         public bool Prerelease { get; set; }
         public string Published { get; set; } = "";
         public string Notes { get; set; } = "";

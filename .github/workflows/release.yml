@@ -32,6 +32,14 @@ jobs:
         shell: bash
         run: node tests/report-privacy/run.js
 
+      - name: Catalog rebuild test
+        shell: bash
+        run: node tests/catalog-rebuild/run.js
+
+      - name: Worker limits test
+        shell: bash
+        run: node tests/worker-limits/run.js
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -57,6 +65,16 @@ jobs:
       - name: Restore
         shell: pwsh
         run: dotnet restore src/AppsHub/AppsHub.csproj
+
+      - name: Instructions (Arabic and English, required)
+        id: instr
+        shell: bash
+        run: |
+          # Every release ships instructions in both languages, Arabic first, inside the setup
+          # (installer/instructions.rtf, right-to-left Arabic) and on the release page. This
+          # stops the release when the document is missing, has one language, has them in the
+          # wrong order, or a section is under 400 characters.
+          node tools/instructions/build.mjs
 
       - name: Publish (win-x64, framework-dependent)
         shell: pwsh
@@ -167,14 +185,51 @@ jobs:
           Write-Host ("installer: {0}, {1:N1} MB" -f $setup.Name, ($setup.Length / 1MB))
           "name=$($setup.Name)" >> $env:GITHUB_OUTPUT
 
+      - name: Public build (the one other people get)
+        id: pub
+        shell: pwsh
+        run: |
+          # Same code, built with PublicBuild=true: no automatic install, a button instead, and
+          # reports go to the Worker's store. The owner's build above is untouched.
+          dotnet publish src/AppsHub/AppsHub.csproj -c Release -p:Version=${{ steps.v.outputs.version }} -p:PublicBuild=true -o publish-public 2>&1 | Tee-Object -FilePath build-public.log
+          if ($LASTEXITCODE -ne 0) { Write-Error 'The public build failed'; exit 1 }
+
+          foreach ($name in @('AppsHub.exe', 'AppsHub.dll', 'resources.pri')) {
+            if (-not (Test-Path "publish-public/$name")) { Write-Error "publish-public/$name is missing"; exit 1 }
+          }
+          # The same trim as the owner's build.
+          foreach ($name in @('onnxruntime.dll', 'DirectML.dll', 'Microsoft.Windows.AI.MachineLearning.dll')) {
+            $path = Join-Path 'publish-public' $name
+            if (Test-Path $path) { Remove-Item $path -Force }
+          }
+          if (Test-Path 'publish-public/Microsoft.WindowsAppRuntime.dll') {
+            Write-Error 'The public build went self-contained'
+            exit 1
+          }
+
+          $zip = "appshub-public-win-x64-${{ steps.v.outputs.version }}.zip"
+          Compress-Archive -Path publish-public/* -DestinationPath $zip -Force
+
+          $env:APPSHUB_VERSION = '${{ steps.v.outputs.version }}'
+          $env:APPSHUB_VARIANT = 'public'
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' 'installer\appshub.iss'
+          if ($LASTEXITCODE -ne 0) { Write-Error 'Inno Setup failed for the public build'; exit 1 }
+          $setup = Get-ChildItem dist-public -Filter 'AppsHub-Public-Setup-*.exe' | Select-Object -First 1
+          if (-not $setup) { Write-Error 'The public installer was not produced'; exit 1 }
+          Write-Host ("public: {0} {1:N1} MB, {2} {3:N1} MB" -f $zip, ((Get-Item $zip).Length / 1MB), $setup.Name, ($setup.Length / 1MB))
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+          "setup=$($setup.Name)" >> $env:GITHUB_OUTPUT
+
       - name: Write the checksums
         shell: pwsh
         run: |
           $zipName = '${{ steps.zip.outputs.name }}'
           $setupName = '${{ steps.setup.outputs.name }}'
           $lines = @()
-          foreach ($name in @($zipName, $setupName)) {
-            $path = if (Test-Path $name) { $name } else { "dist\$name" }
+          $pubZip = '${{ steps.pub.outputs.zip }}'
+          $pubSetup = '${{ steps.pub.outputs.setup }}'
+          foreach ($name in @($zipName, $setupName, $pubZip, $pubSetup)) {
+            $path = if (Test-Path $name) { $name } elseif (Test-Path "dist-public\$name") { "dist-public\$name" } else { "dist\$name" }
             $hash = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
             $lines += "$hash  $name"
           }
@@ -233,12 +288,13 @@ jobs:
           $setup = "dist/${{ steps.setup.outputs.name }}"
           $notes = '${{ steps.notes.outputs.file }}'
           $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
-          $files = @($setup, $zip, 'SHA256SUMS.txt') + $extra
-          if ($notes) {
-            gh release create $tag @files --title "Apps Hub ${{ steps.v.outputs.version }}" --notes-file $notes
-          } else {
-            gh release create $tag @files --title "Apps Hub ${{ steps.v.outputs.version }}" --generate-notes
-          }
+          $files = @($setup, $zip, 'SHA256SUMS.txt', "dist-public/${{ steps.pub.outputs.setup }}", '${{ steps.pub.outputs.zip }}') + $extra
+          # The release page carries the notes, then the instructions, Arabic first.
+          $body = 'release-body.md'
+          $head = if ($notes) { Get-Content $notes -Raw -Encoding utf8 } else { "# Apps Hub ${{ steps.v.outputs.version }}`n" }
+          $instr = Get-Content 'docs/INSTRUCTIONS.md' -Raw -Encoding utf8
+          Set-Content -Path $body -Value ($head.TrimEnd() + "`n`n---`n`n" + $instr) -Encoding utf8
+          gh release create $tag @files --title "Apps Hub ${{ steps.v.outputs.version }}" --notes-file $body
 
       - name: Publish the catalog
         shell: pwsh
@@ -257,6 +313,11 @@ jobs:
           git checkout -B catalog FETCH_HEAD
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # The catalog on main can be stale or incomplete. Before this release's entry goes in,
+          # it is rebuilt from the releases that exist: it adds any app that is missing and moves
+          # an app forward, and it never drops an entry. It cannot go backwards.
+          node tools/catalog/rebuild.mjs --repo '${{ github.repository }}' --existing catalog.json --out catalog.json
 
           $size = (Get-Item $zipName).Length
           $zipLine = Get-Content SHA256SUMS.txt | Where-Object { $_ -match [regex]::Escape($zipName) } | Select-Object -First 1
@@ -295,6 +356,13 @@ jobs:
               ForEach-Object { "https://github.com/${{ github.repository }}/releases/download/$tag/$_" })
           }
 
+          # The public build's own package rides on the same entry. A public Hub reads these
+          # three fields and ignores asset/size/sha256; his own build does the opposite.
+          $pubZipName = '${{ steps.pub.outputs.zip }}'
+          $pubLine = Get-Content SHA256SUMS.txt | Where-Object { $_ -match [regex]::Escape($pubZipName) } | Select-Object -First 1
+          $pubSha = ($pubLine -split '\s+')[0].ToLower()
+          $pubSize = (Get-Item $pubZipName).Length
+
           $apps += [ordered]@{
             id = $appId
             version = $version
@@ -304,11 +372,15 @@ jobs:
             screenshots = @(ShotUrls $appId)
             size = $size
             sha256 = $sha
+            publicAsset = $pubZipName
+            publicSize = $pubSize
+            publicSha256 = $pubSha
             prerelease = ($version -match '-')
             published = (Get-Date).ToUniversalTime().ToString('o')
             notes = $notes
             notesAr = $notesAr
           }
+
 
           # The entries already in the catalog get the same treatment when a notes file for
           # their version is in the repo, so an older release stops showing Arabic to English.

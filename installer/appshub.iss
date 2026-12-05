@@ -20,6 +20,19 @@
   #define MyVersion "0.0.0"
 #endif
 
+; The workflow sets APPSHUB_VARIANT=public for the build handed to other people. It is the
+; same installer in every other respect; only the files and the output name differ.
+#define Variant GetEnv("APPSHUB_VARIANT")
+#if Variant == "public"
+  #define BuildSrc "..\publish-public"
+  #define BuildOut "..\dist-public"
+  #define OutName "AppsHub-Public-Setup-" + MyVersion
+#else
+  #define BuildSrc "..\publish"
+  #define BuildOut "..\dist"
+  #define OutName "AppsHub-Setup-" + MyVersion
+#endif
+
 [Setup]
 AppId={{6C4A3E52-9F1B-4C77-9D3E-2B0A5E8F71C4}
 AppName=Apps Hub
@@ -35,8 +48,9 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-OutputDir=..\dist
-OutputBaseFilename=AppsHub-Setup-{#MyVersion}
+InfoBeforeFile=instructions.rtf
+OutputDir={#BuildOut}
+OutputBaseFilename={#OutName}
 SetupIconFile=..\src\AppsHub\Assets\hub.ico
 UninstallDisplayIcon={app}\AppsHub.exe
 UninstallDisplayName=Apps Hub {#MyVersion}
@@ -48,7 +62,8 @@ WizardStyle=modern
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "instructions.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildSrc}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{userprograms}\Apps Hub"; Filename: "{app}\AppsHub.exe"; WorkingDir: "{app}"; IconFilename: "{app}\AppsHub.exe"; Comment: "Apps Hub"

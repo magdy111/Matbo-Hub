@@ -90,7 +90,11 @@ public sealed partial class SettingsPage : Page
         FallbackBox.Text = settings.FallbackSource;
         ChannelBox.SelectedIndex = string.Equals(settings.Channel, "beta", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         AutoReportToggle.IsOn = settings.AutoReport;
-        AutoUpdateToggle.IsOn = settings.AutoUpdate;
+        AutoUpdateToggle.IsOn = settings.AutoUpdate && !BuildInfo.IsPublic;
+
+        // The public build has no automatic install, so the switch is replaced by a button.
+        AutoUpdatePanel.Visibility = BuildInfo.IsPublic ? Visibility.Collapsed : Visibility.Visible;
+        PublicUpdatePanel.Visibility = BuildInfo.IsPublic ? Visibility.Visible : Visibility.Collapsed;
 
         // Read from Windows, never from a stored copy: the switch has to show what the machine
         // will actually do at the next sign-in.
@@ -169,7 +173,7 @@ public sealed partial class SettingsPage : Page
         settings.FallbackSource = FallbackBox.Text.Trim();
         settings.Channel = ChannelBox.SelectedIndex == 1 ? "beta" : "stable";
         settings.AutoReport = AutoReportToggle.IsOn;
-        settings.AutoUpdate = AutoUpdateToggle.IsOn;
+        settings.AutoUpdate = AutoUpdateToggle.IsOn && !BuildInfo.IsPublic;
         settings.CheckIntervalMinutes = Intervals[Math.Clamp(IntervalBox.SelectedIndex, 0, Intervals.Length - 1)];
 
         SettingsStore.Save(settings);
@@ -182,6 +186,66 @@ public sealed partial class SettingsPage : Page
     private async void Check_Click(object sender, RoutedEventArgs e)
     {
         await App.Updates.CheckAsync();
+    }
+
+    private string? _publicTarget;
+
+    /// <summary>
+    /// The public build's only way to look for an update. It reads the release feed and says
+    /// what it found: version, size and the first line of the notes. It installs nothing; the
+    /// install is a second press, on the page of the app.
+    /// </summary>
+    private async void PublicCheck_Click(object sender, RoutedEventArgs e)
+    {
+        PublicCheckButton.IsEnabled = false;
+        PublicInstallButton.Visibility = Visibility.Collapsed;
+        _publicTarget = null;
+
+        try
+        {
+            await App.Updates.CheckAsync(true);
+
+            var found = App.Updates.Rows.Where(r => r.HasUpdate).ToList();
+            if (found.Count == 0)
+            {
+                PublicUpdateText.Text = App.Updates.IsOffline
+                    ? Localization.T("public.update.offline")
+                    : Localization.T("public.update.none");
+                return;
+            }
+
+            var lines = new System.Text.StringBuilder();
+            foreach (var row in found)
+            {
+                var notes = Localization.IsArabic && !string.IsNullOrWhiteSpace(row.NotesAr) ? row.NotesAr : row.Notes;
+                var first = (notes ?? "").Replace("\r", "").Split('\n')
+                    .Select(l => l.Trim().TrimStart('#', '-', '*', ' ')).FirstOrDefault(l => l.Length > 0) ?? "";
+
+                lines.AppendLine($"{row.Title} {row.AvailableVersion} ({BuildInfo.FormatSize(row.Size)})");
+                if (first.Length > 0) lines.AppendLine(first);
+            }
+
+            PublicUpdateText.Text = lines.ToString().TrimEnd();
+            _publicTarget = found.Count == 1 ? found[0].Id : "";
+            PublicInstallButton.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Settings: the manual update check failed", ex);
+            PublicUpdateText.Text = Localization.T("public.update.offline");
+        }
+        finally
+        {
+            PublicCheckButton.IsEnabled = true;
+        }
+    }
+
+    private void PublicInstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (_publicTarget is null) return;
+
+        if (_publicTarget.Length > 0) Frame.Navigate(typeof(AppDetailPage), _publicTarget);
+        else Frame.Navigate(typeof(UpdatesPage));
     }
 
     /// <summary>
