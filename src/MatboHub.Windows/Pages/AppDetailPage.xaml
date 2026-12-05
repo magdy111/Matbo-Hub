@@ -135,7 +135,8 @@
                             </Button>
                         </Grid>
                         <ScrollViewer x:Name="ShotsScroller" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled"
-                                      VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled">
+                                      VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled"
+                                      Margin="0,16,0,0">
                             <!-- The strip spans the column and moves sideways, the way the Store page
                                  does it, instead of squeezing the panels into the space left over. -->
                             <ScrollViewer HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled"
