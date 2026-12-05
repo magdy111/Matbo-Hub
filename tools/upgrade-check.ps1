@@ -38,11 +38,16 @@ function ShortcutPaths([string]$name) {
 function InstallSilently([string]$path, [string]$displayLike) {
   $leaf = Split-Path $path -Leaf
   Write-Host "== stage: run $leaf =="
-  # No -Wait. The setup's last [Run] entry starts the app with --helper-register, and on a
-  # runner with no interactive desktop that app never exits, so the setup waits on it forever.
-  # Wait for the install to be written instead, end the child that is holding that entry, and
-  # let the setup finish by itself; a setup that fails on its own still fails here.
-  $p = Start-Process -FilePath $path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCANCEL', '/SP-' -PassThru
+  # No -Wait, and bounded waits inside. A silent Inno run can stop on this runner without ever
+  # returning, and the first version of this check sat on it for twenty minutes with no clue
+  # where. So: wait for the install to be written, end any child the setup launched and waits
+  # on, give the setup a bounded time to finish by itself, and only then end it - a setup that
+  # fails on its own still fails here. Inno's own log is printed either way, because its last
+  # line names the step it stopped at.
+  $setupLog = Join-Path $env:RUNNER_TEMP ("setup-" + [IO.Path]::GetFileNameWithoutExtension($path) + ".log")
+  if (Test-Path $setupLog) { Remove-Item $setupLog -Force }
+  Write-Host "setup log: $setupLog"
+  $p = Start-Process -FilePath $path -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCANCEL', '/SP-', "/LOG=`"$setupLog`"" -PassThru
   $entry = $null
   $pollUntil = (Get-Date).AddMinutes(3)
   while ((Get-Date) -lt $pollUntil) {
@@ -71,6 +76,14 @@ function InstallSilently([string]$path, [string]$displayLike) {
     Write-Host 'setup still running after the child was ended and 4 minutes; ending it'
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     Write-Host 'setup did not exit on its own'
+  }
+  # Whatever happened, Inno's own log says where it stopped.
+  if (Test-Path $setupLog) {
+    Write-Host "== setup log tail: $setupLog =="
+    Get-Content $setupLog -Tail 40 | ForEach-Object { Write-Host $_ }
+    Write-Host '== end of setup log tail =='
+  } else {
+    Write-Host "setup wrote no log at $setupLog"
   }
   Start-Sleep -Seconds 5
 }
