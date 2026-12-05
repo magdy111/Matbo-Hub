@@ -221,13 +221,19 @@ function renderPasteState() {
 const $ = i => document.getElementById(i);
 const f = (s, o = {}) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] !== undefined ? o[k] : ''));
 const nf = n => new Intl.NumberFormat('en-US').format(n);
+// A path, a name or a number is a left-to-right run inside an Arabic sentence. Without an
+// isolate the bidi algorithm reorders what is around it: a path splits at its slashes, a
+// number jumps to the other end of the line, and a trailing % or unit lands on the wrong
+// side. FSI ... PDI marks the run as its own so the sentence around it stays put. In English
+// it changes nothing visible.
+const iso = s => { const t = String(s); return t.startsWith('\u2068') && t.endsWith('\u2069') ? t : '\u2068' + t + '\u2069'; };
 // How many files one card covers, said properly in both languages.
 const filesWord = n => L === 'en'
   ? (n === 1 ? '1 file' : nf(n) + ' files')
-  : (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? nf(n) + ' ملفات' : n < 100 ? nf(n) + ' ملفًا' : nf(n) + ' ملف');
-const gb = b => b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(+(b / 1e6).toFixed(0)) + ' MB' : nf(Math.max(1, Math.round(b / 1e3))) + ' KB';
-const sp = b => b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(Math.round(b / 1e6)) + ' MB' : nf(Math.round(b / 1e3)) + ' KB';
-const dur = s => { if (!s || s < 1) return '—'; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); const hu = L === 'ar' ? 'س' : 'h', mu = L === 'ar' ? 'د' : 'm'; return h ? nf(h) + ' ' + hu + ' ' + nf(m) + ' ' + mu : nf(Math.max(1, m)) + ' ' + mu; };
+  : (n === 1 ? 'ملف واحد' : n === 2 ? 'ملفان' : n <= 10 ? iso(nf(n)) + ' ملفات' : n < 100 ? iso(nf(n)) + ' ملفًا' : iso(nf(n)) + ' ملف');
+const gb = b => iso(b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(+(b / 1e6).toFixed(0)) + ' MB' : nf(Math.max(1, Math.round(b / 1e3))) + ' KB');
+const sp = b => iso(b >= 1e9 ? nf(+(b / 1e9).toFixed(1)) + ' GB' : b >= 1e6 ? nf(Math.round(b / 1e6)) + ' MB' : nf(Math.round(b / 1e3)) + ' KB');
+const dur = s => { if (!s || s < 1) return '—'; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); const hu = L === 'ar' ? 'س' : 'h', mu = L === 'ar' ? 'د' : 'm'; return iso(h ? nf(h) + ' ' + hu + ' ' + nf(m) + ' ' + mu : nf(Math.max(1, m)) + ' ' + mu); };
 const isMini = location.hash === '#mini';
 if (isMini) document.body.classList.add('mini');
 let S = { snap: null, settings: null, expanded: false, alts: {} };
@@ -275,15 +281,15 @@ function render() {
   if (!job) { $('files').innerHTML = ''; return; }
   const c = s.counts || {};
   const pctv = s.totalBytes ? Math.min(100, Math.round(s.doneBytes / s.totalBytes * 100)) : 0;
-  $('pct').textContent = nf(pctv) + '%';
+  $('pct').textContent = iso(nf(pctv) + '%');
   $('bar').style.width = pctv + '%';
   $('jobCard').className = 'card' + (job.state === 'done' ? ' done' : (job.state === 'waiting' ? ' warnstate' : ''));
   const active = (s.active && s.active[0]) || null;
-  $('jname').textContent = job.state === 'done' ? T[L].done : (job.state === 'waiting' ? (job.waitingForDrive ? T[L].waitDrive : T[L].waiting) : (job.state === 'paused' ? T[L].paused : (active ? active.name : (T[L][job.state] || T[L].running))));
+  $('jname').textContent = job.state === 'done' ? T[L].done : (job.state === 'waiting' ? (job.waitingForDrive ? T[L].waitDrive : T[L].waiting) : (job.state === 'paused' ? T[L].paused : (active ? iso(active.name) : (T[L][job.state] || T[L].running))));
   $('speed').textContent = job.state === 'running' ? f(T[L].speed, { s: sp(s.speed || 0) }) : '';
   $('eta').textContent = job.state === 'running' && s.eta ? f(T[L].eta, { t: dur(s.eta) }) : '';
-  $('cnt').textContent = f(T[L].of, { d: nf(c.copied || 0), t: nf(c.total || 0) });
-  $('destPath').textContent = job.dest || '—';
+  $('cnt').textContent = f(T[L].of, { d: iso(nf(c.copied || 0)), t: iso(nf(c.total || 0)) });
+  $('destPath').textContent = job.dest ? iso(job.dest) : '—';
   const b = $('bPrimary');
   if (job.state === 'running') { b.textContent = T[L].pause; b.onclick = () => post('/api/pause'); }
   else if (job.state === 'paused') { b.textContent = T[L].resume; b.onclick = () => post('/api/resume'); }
@@ -292,10 +298,10 @@ function render() {
   else if (!job.dest) { b.textContent = T[L].chooseDest; b.onclick = pickDest; }
   else { b.textContent = T[L].start; b.onclick = () => post('/api/start'); }
   $('bAdd').textContent = T[L].add;
-  $('expLabel').textContent = T[L].files + ' · ' + nf(c.total || 0) + ' · ' + (S.expanded ? T[L].hideList : T[L].showList);
+  $('expLabel').textContent = T[L].files + ' · ' + iso(nf(c.total || 0)) + ' · ' + (S.expanded ? T[L].hideList : T[L].showList);
   $('expArrow').textContent = S.expanded ? '▴' : '▾';
   // problems
-  $('probCount').textContent = nf(probs.length);
+  $('probCount').textContent = iso(nf(probs.length));
   const box = $('probs');
   box.innerHTML = '';
   for (const p of probs) {
@@ -306,7 +312,7 @@ function render() {
       <div class="what"><b>${T[L].whatWillDo}:</b> <span class="w"></span></div>
       <div class="pacts"><button class="btn p ap"></button><button class="btn ot"></button></div>
       <div class="alts${alts}"></div>`;
-    d.querySelector('.pname').textContent = p.count > 1 ? filesWord(p.count) + ' · ' + p.file : p.file;
+    d.querySelector('.pname').textContent = p.count > 1 ? filesWord(p.count) + ' · ' + iso(p.file) : iso(p.file);
     d.querySelector('.chip').textContent = p.label;
     d.querySelector('.w').textContent = p.what;
     d.querySelector('.ap').textContent = p.approve;
@@ -332,7 +338,7 @@ function render() {
     for (const it of (s.list || [])) {
       const d = document.createElement('div');
       d.innerHTML = '<span class="fn"></span><span class="fs"></span>';
-      d.querySelector('.fn').textContent = it.name;
+      d.querySelector('.fn').textContent = iso(it.name);
       d.querySelector('.fs').textContent = it.state === 'done' ? '✓' : (it.state === 'failed' || it.state === 'blocked' ? '!' : (it.size ? sp(it.size) : ''));
       list.appendChild(d);
     }
@@ -341,7 +347,7 @@ function render() {
     if (s.listTotal && s.listTotal > (s.list || []).length) {
       const more = document.createElement('div');
       more.className = 'more';
-      more.textContent = f(T[L].showingFirst, { n: nf((s.list || []).length), t: nf(s.listTotal) });
+      more.textContent = f(T[L].showingFirst, { n: iso(nf((s.list || []).length)), t: iso(nf(s.listTotal)) });
       list.appendChild(more);
     }
   }
@@ -353,12 +359,12 @@ function renderMini(s) {
   const job = s && s.job;
   const c = (s && s.counts) || {};
   const pctv = s && s.totalBytes ? Math.min(100, Math.round(s.doneBytes / s.totalBytes * 100)) : 0;
-  $('mpct').textContent = nf(pctv) + '%';
+  $('mpct').textContent = iso(nf(pctv) + '%');
   $('mbar').style.width = pctv + '%';
   const active = (s && s.active && s.active[0]) || null;
   const firstName = active ? active.name : ((s && s.list && s.list.length) ? s.list[0].name : '');
-  $('mname').textContent = !job ? T[L].noJob : (firstName || T[L][job.state] || T[L].running);
-  $('mmeta').textContent = job ? (f(T[L].speed, { s: sp(s.speed || 0) }) + ' · ' + f(T[L].eta, { t: dur(s.eta) }) + ' · ' + f(T[L].of, { d: nf(c.copied || 0), t: nf(c.total || 0) })) : '';
+  $('mname').textContent = !job ? T[L].noJob : (firstName ? iso(firstName) : (T[L][job.state] || T[L].running));
+  $('mmeta').textContent = job ? (f(T[L].speed, { s: sp(s.speed || 0) }) + ' · ' + f(T[L].eta, { t: dur(s.eta) }) + ' · ' + f(T[L].of, { d: iso(nf(c.copied || 0)), t: iso(nf(c.total || 0)) })) : '';
   $('mPause').onclick = () => post(job && job.state === 'running' ? '/api/pause' : '/api/resume');
 }
 $('mPause') && ($('mPause').onclick = () => post('/api/pause'));
@@ -387,13 +393,13 @@ async function openSheet(on) {
   $('cPaste').checked = s.pasteHook !== false;
   pasteState = s.pasteState || (s.pasteHook === false ? 'off' : 'on');
   renderPasteState();
-  $('cMenu').checked = !!s.contextMenu; $('rPar').value = s.parallel || 2; $('parVal').textContent = nf(s.parallel || 2);
-  $('logPath').textContent = s.logFile || '';
+  $('cMenu').checked = !!s.contextMenu; $('rPar').value = s.parallel || 2; $('parVal').textContent = iso(nf(s.parallel || 2));
+  $('logPath').textContent = s.logFile ? iso(s.logFile) : '';
 }
 $('cLog') && ($('cLog').onchange = () => post('/api/settings', { set: { log: $('cLog').checked } }));
 $('cRep') && ($('cRep').onchange = () => post('/api/settings', { set: { autoReport: $('cRep').checked } }));
 $('cVerify') && ($('cVerify').onchange = () => post('/api/settings', { set: { verify: $('cVerify').checked } }));
-$('rPar') && ($('rPar').oninput = () => { $('parVal').textContent = nf(+$('rPar').value); });
+$('rPar') && ($('rPar').oninput = () => { $('parVal').textContent = iso(nf(+$('rPar').value)); });
 $('rPar') && ($('rPar').onchange = () => post('/api/settings', { set: { parallel: +$('rPar').value } }));
 $('cPaste') && ($('cPaste').onchange = async () => {
   const r = await post('/api/settings', { set: { pasteHook: $('cPaste').checked } });
