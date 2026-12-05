@@ -384,7 +384,7 @@ public static class ReleasesClient
         return results;
     }
 
-    private static (string Tag, string Notes)? NewestFeedEntry(string xml)
+    private static (string Tag, string Notes, string NotesAr)? NewestFeedEntry(string xml)
     {
         try
         {
@@ -403,7 +403,10 @@ public static class ReleasesClient
                 if (string.IsNullOrEmpty(tag)) continue;
 
                 var content = entry.Element(ns + "content")?.Value ?? "";
-                return (tag, PlainText(content));
+
+                // The feed carries one body, the release notes file. There is no separate
+                // Arabic text here, so it stays empty and the page falls back to Notes.
+                return (tag, PlainText(content), "");
             }
 
             return null;
