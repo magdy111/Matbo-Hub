@@ -84,7 +84,8 @@ public static class PanelInstall
                 }
 
                 var stamp = ReadStamp();
-                var filesChanged = SyncFiles();
+                var sync = SyncFiles();
+                var filesChanged = sync.Changed;
 
                 // WriteLibrary reads what the panel left behind first, so a favourite set in
                 // the panel survives this pass.
@@ -98,7 +99,8 @@ public static class PanelInstall
                 UxpCache.RestoreOurBackup(root);
                 var known = UxpCache.KnowsPlugin(root, PanelId);
 
-                _state = "installed";
+                // A file Premiere holds open is updated on a later pass, once it is closed.
+                _state = sync.Failed.Count > 0 ? "pending-restart" : "installed";
 
                 if (filesChanged || hostChanged || stamp is null)
                 {
@@ -162,100 +164,8 @@ public static class PanelInstall
         return false;
     }
 
-    /// <summary>True when the panel folder already holds exactly the files that ship with this Hub.</summary>
-    private static bool SyncFiles()
-    {
-        var source = new DirectoryInfo(SourceFolder);
-        var files = source.GetFiles("*", SearchOption.AllDirectories)
-            .Where(f => !IsDataPath(f.FullName))
-            .ToList();
-
-        if (Directory.Exists(PanelFolder) && files.All(f => SameFile(f)))
-        {
-            return false;
-        }
-
-        var staging = PanelFolder + ".new";
-        var aside = PanelFolder + ".old";
-
-        Directory.CreateDirectory(ExternalRoot);
-        TryDelete(staging);
-        CopyTree(SourceFolder, staging);
-
-        TryDelete(aside);
-        if (Directory.Exists(PanelFolder)) Directory.Move(PanelFolder, aside);
-        Directory.Move(staging, PanelFolder);
-
-        // Whatever the panel wrote into data/ last run comes along: the outbox the Hub has
-        // not read yet must not be lost because a CSS file changed.
-        var oldData = Path.Combine(aside, "data");
-        if (Directory.Exists(oldData))
-        {
-            foreach (var file in Directory.GetFiles(oldData, "*", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    var relative = Path.GetRelativePath(oldData, file);
-                    var destination = Path.Combine(DataFolder, relative);
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                    File.Copy(file, destination, true);
-                }
-                catch (Exception ex)
-                {
-                    Log.Warn($"Panel: a file in the panel's data folder could not be carried over ({ex.GetType().Name}: {ex.Message})");
-                }
-            }
-        }
-
-        TryDelete(aside);
-        Log.Info($"Panel: the panel files were written to {PanelFolder}");
-        return true;
-    }
-
-    private static bool SameFile(FileInfo source)
-    {
-        var relative = Path.GetRelativePath(SourceFolder, source.FullName);
-        var target = Path.Combine(PanelFolder, relative);
-        var info = new FileInfo(target);
-        if (!info.Exists) return false;
-        if (info.Length != source.Length) return false;
-        return Math.Abs((info.LastWriteTimeUtc - source.LastWriteTimeUtc).TotalSeconds) < 2;
-    }
-
-    private static bool IsDataPath(string path) =>
-        path.Contains(Path.DirectorySeparatorChar + "data" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-
-    private static void CopyTree(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-        {
-            if (IsDataPath(dir + Path.DirectorySeparatorChar)) continue;
-            var relative = Path.GetRelativePath(from, dir);
-            Directory.CreateDirectory(Path.Combine(to, relative));
-        }
-
-        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-        {
-            if (IsDataPath(file)) continue;
-            var relative = Path.GetRelativePath(from, file);
-            var destination = Path.Combine(to, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Copy(file, destination, true);
-        }
-    }
-
-    private static void TryDelete(string folder)
-    {
-        try
-        {
-            if (Directory.Exists(folder)) Directory.Delete(folder, true);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Panel: {folder} could not be deleted ({ex.GetType().Name}: {ex.Message})");
-        }
-    }
+    /// <summary>Updates the panel folder in place. See PanelFolderSync for why it is not renamed.</summary>
+    private static PanelFolderSync.Result SyncFiles() => PanelFolderSync.Sync(SourceFolder, PanelFolder);
 
     private readonly record struct InstallStamp(string Version, string Host, string At);
 

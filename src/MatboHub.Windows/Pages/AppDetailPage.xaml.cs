@@ -190,7 +190,7 @@ public sealed partial class AppDetailPage : Page
 
             Log.Info($"Panel button: {host} finished with '{result}'");
 
-            if (result is "installed" or "repaired")
+            if (result is "installed" or "repaired" or "pending-restart")
             {
                 SetStatus(InfoBarSeverity.Success, Localization.T("panel.done"),
                     Localization.T(isPremiere ? "panel.nextsteps.premiere" : "panel.nextsteps.resolve"));
@@ -231,6 +231,7 @@ public sealed partial class AppDetailPage : Page
     private static string PanelStateText(bool installed, string state) => state switch
     {
         "installed" or "repaired" => Localization.T("panel.installed"),
+        "pending-restart" => Localization.T("panel.restart"),
         "needs-admin" => Localization.T("panel.needsadmin"),
         "needs-bridge" => Localization.T("panel.needsbridge"),
         "no-files" => Localization.T("panel.nofiles"),

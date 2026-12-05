@@ -244,6 +244,7 @@ public static class Localization
         ["panel.reinstall"] = ("Install again", "إعادة التثبيت"),
         ["panel.installing"] = ("Installing...", "جاري التثبيت..."),
         ["panel.ready"] = ("Ready to install", "جاهز للتثبيت"),
+        ["panel.restart"] = ("Updates once Premiere is closed", "يكتمل التحديث بعد إغلاق Premiere"),
         ["panel.installed"] = ("Installed", "مثبّتة"),
         ["panel.needsadmin"] = ("Needs one admin approval", "تحتاج إلى موافقة المسؤول مرة واحدة"),
         ["panel.needsbridge"] = ("Installed, but the Resolve bridge file was not found", "مثبّتة، لكن ملف الربط من Resolve غير موجود"),

@@ -4,6 +4,7 @@ PendingMarkerTests.All();
 AppActivityTests.All();
 UxpCacheTests.All();
 SceneOverridesTests.All();
+PanelFolderSyncTests.All();
 
 Console.WriteLine($"\n{T.Passed} passed, {T.Failures} failed");
 return T.Failures == 0 ? 0 : 1;
