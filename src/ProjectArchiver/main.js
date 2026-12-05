@@ -14,10 +14,10 @@ app.setPath('userData', path.join(dataRoot, 'ProjectArchiver'));
 // own is the log report in src/applog.js, to the Worker named there.
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
-const ar = () => true;
+const { titles } = require('./src/dialogtext');
 async function pick(kind) {
   const win = BrowserWindow.getAllWindows()[0];
-  const T = { project: 'اختيار ملف المشروع', save: 'حفظ الأرشيف', zip: 'اختيار الأرشيف', dir: 'اختيار المجلد' }[kind];
+  const T = titles(Log.settings())[kind];
   let r;
   if (kind === 'project') r = await dialog.showOpenDialog(win, { title: T, properties: ['openFile'], filters: [{ name: 'Premiere Pro, After Effects, DaVinci Resolve', extensions: ['prproj', 'aep', 'aepx', 'drp'] }] });
   else if (kind === 'zip') r = await dialog.showOpenDialog(win, { title: T, properties: ['openFile'], filters: [{ name: 'Project Archive', extensions: ['zip'] }] });
@@ -32,7 +32,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   const { port } = await start({ pick });
-  const win = new BrowserWindow({ width: 1100, height: 760, minWidth: 820, minHeight: 600, backgroundColor: '#202020', title: 'أرشيف المشاريع', icon: path.join(__dirname, 'assets', 'app.png'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false } });
+  const win = new BrowserWindow({ width: 1100, height: 760, minWidth: 820, minHeight: 600, backgroundColor: '#202020', title: titles(Log.settings()).window, icon: path.join(__dirname, 'assets', 'app.png'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), spellcheck: false } });
   win.loadURL('http://127.0.0.1:' + port + '/');
 });
 app.on('window-all-closed', () => app.quit());
