@@ -7,11 +7,7 @@
       "tag": "v0.1.31",
       "asset": "appshub-win-x64-0.1.31.zip",
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/legacy/appshub-icon-256.png",
-      "screenshots": [
-        "https://github.com/magdy111/MatboHub/releases/download/v0.1.31/appshub-1-home.png",
-        "https://github.com/magdy111/MatboHub/releases/download/v0.1.31/appshub-2-apps.png",
-        "https://github.com/magdy111/MatboHub/releases/download/v0.1.31/appshub-3-detail.png"
-      ],
+      "screenshots": [],
       "size": 12204400,
       "sha256": "4db79ac6f792305092c81dca6fa91cd84e228a4ac0f3e445151151bbb9ce4d98",
       "publicAsset": "appshub-public-win-x64-0.1.31.zip",
@@ -77,12 +73,7 @@
       "tag": "project-archiver-v0.2.4",
       "asset": "projectarchiver-win-x64-0.2.4.zip",
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/project-archiver-256.png",
-      "screenshots": [
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-1-scan.png",
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-2-after-effects.png",
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-3-resolve.png",
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/project-archiver-4-settings.png"
-      ],
+      "screenshots": [],
       "size": 119072825,
       "sha256": "f7e92cd231e295e1722dbe3a46a1e5d0e910fb8d0ada9b64af8c05233eff672e",
       "prerelease": false,
@@ -129,10 +120,6 @@
       "publicSha256": "",
       "notesAr": "",
       "screenshots": [
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-1-main.png",
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-2-failures.png",
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-3-resume.png",
-        "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-4-settings.png",
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-5-en.png",
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-7-settings-en.png"
       ]
