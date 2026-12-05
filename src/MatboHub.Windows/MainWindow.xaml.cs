@@ -105,10 +105,24 @@ public sealed partial class MainWindow : Window
         // a while. Nothing is read from the args, so no type is assumed.
         Activated += (_, _) => AutoUpdate.NoteWindow(true);
 
+        // Whether the window is in front, for things that should only move while someone can
+        // see them (the Home carousel).
+        Activated += (_, a) =>
+        {
+            var front = a.WindowActivationState != WindowActivationState.Deactivated;
+            if (front == IsForeground) return;
+            IsForeground = front;
+            ForegroundChanged?.Invoke(this, EventArgs.Empty);
+        };
+
         Log.Info("MainWindow: ready");
     }
 
     private bool _foregroundArmed;
+
+    public bool IsForeground { get; private set; } = true;
+
+    public event EventHandler? ForegroundChanged;
 
     private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
     {

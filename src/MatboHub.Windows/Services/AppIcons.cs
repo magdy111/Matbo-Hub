@@ -23,7 +23,14 @@ public static class AppIcons
 {
     private static readonly Dictionary<string, ImageSource> Cache = new();
     private static readonly HashSet<string> Logged = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient Http = CreateHttp();
+
+    private static HttpClient CreateHttp()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("MatboHub-Windows/0.1");
+        return client;
+    }
 
     public static void Fill(Border host, AppRow row)
     {
@@ -57,6 +64,12 @@ public static class AppIcons
 
     private static async Task<(ImageSource? Source, string From)> ForRow(AppRow row)
     {
+        // The app's own published icon comes first, installed or not, so a card always shows
+        // the picture the app was given. The shell's picture of the Start menu shortcut is next
+        // (an exe with no icon of its own shows a generic one there), then the drawn tile.
+        var published = await FromPublished(row);
+        if (published is not null) return (published, "the icon published with the release");
+
         if (!string.IsNullOrEmpty(row.InstalledVersion))
         {
             var link = string.Equals(row.Id, "matbo-hub", StringComparison.OrdinalIgnoreCase)
@@ -65,12 +78,7 @@ public static class AppIcons
 
             var fromShell = await FromShortcut(link);
             if (fromShell is not null) return (fromShell, "the Start menu shortcut");
-
-            // Installed, but the shell gave nothing: the published icon comes next, not the letter.
         }
-
-        var published = await FromPublished(row);
-        if (published is not null) return (published, "the icon published with the release");
 
         return (null, "the drawn placeholder");
     }
@@ -131,7 +139,24 @@ public static class AppIcons
                 Log.Info($"Icon: {row.Id} fetched {data.Length} bytes from the published icon");
             }
 
-            return new BitmapImage { UriSource = new Uri(path) };
+            // Decoded from the bytes rather than from a file address, so an unpackaged app has
+            // nothing to resolve. A file that does not decode is removed and fetched next time.
+            try
+            {
+                var bytes = await File.ReadAllBytesAsync(path);
+                using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                await stream.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes));
+                stream.Seek(0);
+                var image = new BitmapImage();
+                await image.SetSourceAsync(stream);
+                return image;
+            }
+            catch (Exception decode)
+            {
+                Log.Warn($"Icon: {row.Id} icon file did not decode ({decode.Message}), removed");
+                try { File.Delete(path); } catch { }
+                return null;
+            }
         }
         catch (Exception ex)
         {

@@ -24,11 +24,14 @@ public sealed partial class ScenesPage : Page, IPageRefresh
     private bool _byShot = true;
     private bool _suppress;
     private bool _panelReady;
+    private bool _hasProject;
 
     public ScenesPage()
     {
         InitializeComponent();
         Grid.ItemsSource = _items;
+
+        SizeChanged += (_, _) => ApplyLayout();
 
         Loaded += (_, _) =>
         {
@@ -57,6 +60,42 @@ public sealed partial class ScenesPage : Page, IPageRefresh
         Motion.Reveal(Grid, 0);
     });
 
+    // ---- layout -----------------------------------------------------------------------
+
+    /// <summary>
+    /// The page fits whatever width it is given. Before a folder is picked there are no side
+    /// columns at all and the start card has the whole width. With a folder, the words panel
+    /// goes away below 900 px (the Notes tab still has the same text), and the start card
+    /// stacks its buttons when it would otherwise be squeezed.
+    /// </summary>
+    private void ApplyLayout()
+    {
+        var width = Body.ActualWidth > 0 ? Body.ActualWidth : ActualWidth;
+
+        if (!_hasProject)
+        {
+            ScenesColumn.Visibility = Visibility.Collapsed;
+            WordsColumn.Visibility = Visibility.Collapsed;
+            LeftColumn.Width = new GridLength(0);
+            RightColumn.Width = new GridLength(0);
+            Body.ColumnSpacing = 0;
+            CenterColumn.SetValue(Microsoft.UI.Xaml.Controls.Grid.ColumnProperty, 0);
+            CenterColumn.SetValue(Microsoft.UI.Xaml.Controls.Grid.ColumnSpanProperty, 3);
+            EmptyCard.Padding = width < 460 ? new Thickness(18, 18, 18, 16) : new Thickness(30, 28, 30, 26);
+            EmptyButtons.Orientation = width < 460 ? Orientation.Vertical : Orientation.Horizontal;
+            return;
+        }
+
+        var narrow = width > 0 && width < 900;
+        ScenesColumn.Visibility = Visibility.Visible;
+        WordsColumn.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        LeftColumn.Width = new GridLength(width > 0 && width < 560 ? 140 : 196);
+        RightColumn.Width = narrow ? new GridLength(0) : new GridLength(292);
+        Body.ColumnSpacing = narrow ? 12 : 16;
+        CenterColumn.SetValue(Microsoft.UI.Xaml.Controls.Grid.ColumnProperty, 1);
+        CenterColumn.SetValue(Microsoft.UI.Xaml.Controls.Grid.ColumnSpanProperty, 1);
+    }
+
     // ---- loading ----------------------------------------------------------------------
 
     private void Reload()
@@ -66,6 +105,7 @@ public sealed partial class ScenesPage : Page, IPageRefresh
             var index = Workspace.Current;
             var hasProject = index is not null && Workspace.Settings.Projects.Count > 0 && Directory.Exists(index.Folder);
 
+            _hasProject = hasProject;
             EmptyState.Visibility = hasProject ? Visibility.Collapsed : Visibility.Visible;
             SceneList.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
             ScenesHead.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
@@ -73,6 +113,7 @@ public sealed partial class ScenesPage : Page, IPageRefresh
             GridScroller.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
             PanelStack.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
             SceneEmpty.Visibility = Visibility.Collapsed;
+            ApplyLayout();
 
             if (!hasProject || index is null)
             {

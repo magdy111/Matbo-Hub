@@ -31,7 +31,59 @@ public sealed partial class AppDetailPage : Page
             Motion.Lift(InstallButton, 1.01, 1);
             Motion.Lift(CheckButton, 1.01, 1);
             Motion.Lift(OpenButton, 1.01, 1);
+            Adapt();
         };
+        SizeChanged += (_, _) => Adapt();
+    }
+
+    private bool _narrow;
+
+    /// <summary>
+    /// Below this width the buttons drop under the name and the facts card drops under the text,
+    /// so nothing is pushed past the edge. The same numbers apply at any size in between.
+    /// </summary>
+    private void Adapt()
+    {
+        var narrow = ActualWidth > 0 && ActualWidth < 860;
+        if (narrow == _narrow) return;
+        _narrow = narrow;
+
+        if (narrow)
+        {
+            Grid.SetRow(HeaderButtons, 1);
+            Grid.SetColumn(HeaderButtons, 0);
+            Grid.SetColumnSpan(HeaderButtons, 3);
+            HeaderButtons.HorizontalAlignment = HorizontalAlignment.Left;
+            HeaderButtons.Margin = new Thickness(0, Tokens.SpaceM, 0, 0);
+            SideColumn.Width = new GridLength(0);
+            Grid.SetRow(SideCard, 1);
+            Grid.SetColumn(SideCard, 0);
+            SideCard.Margin = new Thickness(0, Tokens.SpaceL, 0, 0);
+        }
+        else
+        {
+            Grid.SetRow(HeaderButtons, 0);
+            Grid.SetColumn(HeaderButtons, 2);
+            Grid.SetColumnSpan(HeaderButtons, 1);
+            HeaderButtons.HorizontalAlignment = HorizontalAlignment.Stretch;
+            HeaderButtons.Margin = new Thickness(0);
+            SideColumn.Width = new GridLength(360);
+            Grid.SetRow(SideCard, 0);
+            Grid.SetColumn(SideCard, 1);
+            SideCard.Margin = new Thickness(0);
+        }
+    }
+
+    /// <summary>The app's own published icon in the big tile; the drawn glyph stays if there is none.</summary>
+    private void ShowIcon(string? iconUrl)
+    {
+        if (_entry is null || string.IsNullOrWhiteSpace(iconUrl)) return;
+        AppIcons.Fill(IconHost, new AppRow
+        {
+            Id = _entry.Id,
+            Title = _entry.Name,
+            IconUrl = iconUrl
+        });
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -95,6 +147,7 @@ public sealed partial class AppDetailPage : Page
             var knownNotes = Localization.Pick(known.Notes, known.NotesAr);
             NotesText.Text = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
             FillShots(known.Screenshots);
+            ShowIcon(known.IconUrl);
             NotesPanel.Visibility = Visibility.Visible;
         }
 
@@ -282,6 +335,7 @@ public sealed partial class AppDetailPage : Page
         var notes = Localization.Pick(_release.Notes, _release.NotesAr);
         NotesText.Text = string.IsNullOrWhiteSpace(notes) ? Localization.T("detail.nonotes") : notes;
         FillShots(_release.Screenshots);
+        ShowIcon(_release.IconUrl);
         NotesPanel.Visibility = Visibility.Visible;
 
         var installed = InstalledStore.Load();

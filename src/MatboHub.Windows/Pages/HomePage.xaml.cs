@@ -100,7 +100,13 @@ public sealed partial class HomePage : Page
             if (featured is null) featured = row;
         }
 
-        if (featured is not null)
+        var carousel = HeroCarousel.TryCreate(App.Updates.Rows, OpenApp);
+        if (carousel is not null)
+        {
+            _hero = carousel;
+            Body.Children.Add(carousel);
+        }
+        else if (featured is not null)
         {
             Body.Children.Add(Hero(featured));
         }

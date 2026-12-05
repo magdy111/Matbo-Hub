@@ -16,14 +16,18 @@
                 </StackPanel>
             </Button>
 
-            <Grid ColumnSpacing="{StaticResource SpaceXl}">
+            <Grid x:Name="HeaderGrid" ColumnSpacing="{StaticResource SpaceXl}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                <Border Width="84" Height="84" CornerRadius="{StaticResource CornerRadiusTile}" VerticalAlignment="Top"
+                <Border x:Name="IconHost" Width="84" Height="84" CornerRadius="{StaticResource CornerRadiusTile}" VerticalAlignment="Top"
                         Background="{ThemeResource AccentFillColorDefaultBrush}">
                     <FontIcon Glyph="&#xE7B8;" FontSize="{StaticResource IconXl}" Foreground="White" />
                 </Border>
@@ -34,7 +38,7 @@
                                Style="{StaticResource TextCaptionStyle}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource SpaceS}" VerticalAlignment="Center">
+                <StackPanel x:Name="HeaderButtons" Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource SpaceS}" VerticalAlignment="Center">
                     <Button x:Name="InstallButton" Tag="loc:action.install" Content="Install"
                             Style="{StaticResource AccentButtonStyle}" Click="Install_Click" />
                     <Button x:Name="OpenButton" Tag="loc:action.open" Content="Open" Click="Open_Click" />
@@ -69,11 +73,15 @@
                 <TextBlock x:Name="ProgressText" Opacity="0.7" Style="{StaticResource TextCaptionStyle}" />
             </StackPanel>
 
-            <Grid ColumnSpacing="{StaticResource SpaceXxl}" Margin="{StaticResource MarginTopXs}">
+            <Grid x:Name="BodyGrid" ColumnSpacing="{StaticResource SpaceXxl}" Margin="{StaticResource MarginTopXs}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="360" />
+                    <ColumnDefinition x:Name="SideColumn" Width="360" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <StackPanel Spacing="{StaticResource SpaceL}" MaxWidth="1200" HorizontalAlignment="Left">
                     <TextBlock x:Name="DescText" TextWrapping="Wrap" Opacity="0.85"
@@ -100,7 +108,7 @@
                                Style="{StaticResource TextCaptionStyle}" />
                 </StackPanel>
 
-                <Border Grid.Column="1" CornerRadius="{StaticResource CornerRadiusCard}" BorderThickness="1" Padding="{StaticResource CardPaddingCompact}"
+                <Border x:Name="SideCard" Grid.Column="1" CornerRadius="{StaticResource CornerRadiusCard}" BorderThickness="1" Padding="{StaticResource CardPaddingCompact}"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Top">
                     <StackPanel Spacing="{StaticResource SpaceS}">

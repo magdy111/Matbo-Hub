@@ -49,6 +49,15 @@ public static class AppRegistry
         },
         new RegistryEntry
         {
+            Id = "transfer",
+            Name = "Transfer",
+            Description = "Copy files and folders with a queue that resumes, verifies every file, and asks before it fixes anything.",
+            Glyph = "\uE8AB",
+            Repo = "magdy111/MatboHub",
+            Notes = "Installs to Program Files\\MatboHub\\apps\\transfer."
+        },
+        new RegistryEntry
+        {
             Id = "matbo-hub",
             Name = "MatboHub",
             Description = "The hub itself. Keep it current and it keeps everything else current.",

@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Matbo.Design;
+using MatboHub.Models;
+using MatboHub.Services;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+
+namespace MatboHub.Pages;
+
+/// <summary>
+/// The strip at the top of Home: one slide per app that has artwork, a new one every two
+/// seconds, in the Store's manner. It stops while the pointer is over it and while the window
+/// is not in front, a tap anywhere on a slide opens that app's page, and the dots jump to a
+/// slide. Built in code from the rows and the artwork the catalog already carries, so there is
+/// no list here to keep in step with the apps.
+/// </summary>
+public sealed class HeroCarousel : Border
+{
+    private const int HeightPx = 220;
+    private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
+
+    private readonly List<AppRow> _rows;
+    private readonly List<FrameworkElement> _slides = new();
+    private readonly List<Border> _dots = new();
+    private readonly Action<AppRow> _open;
+    private readonly Microsoft.UI.Xaml.DispatcherTimer _timer = new() { Interval = Every };
+    private int _index;
+    private bool _hover;
+
+    /// <summary>Null when no app has anything to show, so the page keeps its single card.</summary>
+    public static HeroCarousel? TryCreate(IEnumerable<AppRow> rows, Action<AppRow> open)
+    {
+        var usable = rows
+            .Where(r => !string.IsNullOrEmpty(r.Id) && (!string.IsNullOrWhiteSpace(r.IconUrl) || r.Screenshots.Count > 0))
+            .ToList();
+        return usable.Count == 0 ? null : new HeroCarousel(usable, open);
+    }
+
+    private HeroCarousel(List<AppRow> rows, Action<AppRow> open)
+    {
+        _rows = rows;
+        _open = open;
+        Height = HeightPx;
+        CornerRadius = new CornerRadius(Tokens.RadiusCard);
+
+        var stack = new Grid();
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            var slide = Slide(_rows[i]);
+            slide.Opacity = i == 0 ? 1 : 0;
+            slide.IsHitTestVisible = i == 0;
+            if (Motion.Enabled) slide.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(380) };
+            _slides.Add(slide);
+            stack.Children.Add(slide);
+        }
+
+        if (_rows.Count > 1)
+        {
+            var dots = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = Tokens.SpaceS,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, Tokens.SpaceXl, Tokens.SpaceM)
+            };
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                var index = i;
+                var dot = new Border
+                {
+                    Width = 8,
+                    Height = 8,
+                    CornerRadius = new CornerRadius(4),
+                    Background = new SolidColorBrush(Microsoft.UI.Colors.White),
+                    Opacity = i == 0 ? 0.95 : 0.4
+                };
+                dot.Tapped += (_, e) =>
+                {
+                    e.Handled = true;
+                    Show(index);
+                };
+                _dots.Add(dot);
+                dots.Children.Add(dot);
+            }
+
+            stack.Children.Add(dots);
+        }
+
+        Child = stack;
+
+        PointerEntered += (_, _) => _hover = true;
+        PointerExited += (_, _) => _hover = false;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        _timer.Tick += (_, _) => Advance();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_rows.Count < 2) return;
+        _timer.Start();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _timer.Stop();
+    }
+
+    private void Advance()
+    {
+        // Nothing moves under the pointer, and nothing runs for a window nobody is looking at.
+        if (_hover) return;
+        if (App.Main is { IsForeground: false }) return;
+        Show((_index + 1) % _slides.Count);
+    }
+
+    private void Show(int index)
+    {
+        if (index == _index || index < 0 || index >= _slides.Count) return;
+
+        _slides[_index].Opacity = 0;
+        _slides[_index].IsHitTestVisible = false;
+        _slides[index].Opacity = 1;
+        _slides[index].IsHitTestVisible = true;
+
+        if (_dots.Count == _slides.Count)
+        {
+            _dots[_index].Opacity = 0.4;
+            _dots[index].Opacity = 0.95;
+        }
+
+        _index = index;
+        if (!Motion.Enabled) return;
+        _timer.Stop();
+        _timer.Start();
+    }
+
+    private FrameworkElement Slide(AppRow row)
+    {
+        var root = new Grid();
+
+        var gradient = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(1, 0.6)
+        };
+        gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xB8, 0x4A, 0x1B), Offset = 0 });
+        gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xD8, 0x62, 0x2A), Offset = 0.5 });
+        gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xE8, 0x8B, 0x4E), Offset = 1 });
+
+        var backdrop = new Border { CornerRadius = new CornerRadius(Tokens.RadiusCard), Background = gradient };
+        var art = row.Screenshots.FirstOrDefault(u => Uri.TryCreate(u, UriKind.Absolute, out _));
+        if (art is not null)
+        {
+            backdrop.Background = new ImageBrush
+            {
+                ImageSource = new BitmapImage { UriSource = new Uri(art), DecodePixelWidth = 1200 },
+                Stretch = Stretch.UniformToFill
+            };
+        }
+
+        root.Children.Add(backdrop);
+
+        // Darkens the side the text sits on so the words stay readable on any picture.
+        var shade = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0.5),
+            EndPoint = new Windows.Foundation.Point(1, 0.5)
+        };
+        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(art is null ? (byte)70 : (byte)215, 0, 0, 0), Offset = 0 });
+        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(art is null ? (byte)0 : (byte)120, 0, 0, 0), Offset = 0.55 });
+        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0, 0, 0), Offset = 1 });
+        root.Children.Add(new Border { CornerRadius = new CornerRadius(Tokens.RadiusCard), Background = shade });
+
+        var content = new Grid { Padding = Tokens.InsetXxl, ColumnSpacing = Tokens.SpaceXl };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var icon = new Border
+        {
+            Width = 72,
+            Height = 72,
+            CornerRadius = new CornerRadius(16),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(60, 255, 255, 255))
+        };
+        AppIcons.Fill(icon, row);
+        content.Children.Add(icon);
+
+        var text = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = Tokens.SpaceS,
+            MaxWidth = 560
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = row.Title,
+            FontSize = Tokens.TypeHeadlineSize,
+            FontWeight = Tokens.TypeHeadlineFontWeight,
+            Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+            TextWrapping = TextWrapping.Wrap
+        });
+        if (!string.IsNullOrWhiteSpace(row.Description))
+        {
+            text.Children.Add(new TextBlock
+            {
+                Text = row.Description,
+                FontSize = Tokens.TypeBodySize,
+                Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+                Opacity = 0.93,
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = 3
+            });
+        }
+
+        var action = new Button
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.White),
+            BorderThickness = new Thickness(0),
+            Margin = Tokens.MarginTopS,
+            Padding = Tokens.ButtonPadding,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = new TextBlock
+            {
+                Text = AppCard.ActionLabel(row),
+                FontSize = Tokens.TypeBodySize,
+                FontWeight = Tokens.TypeTitleFontWeight,
+                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xA8, 0x40, 0x1A))
+            }
+        };
+        action.Click += (_, _) => _open(row);
+        text.Children.Add(action);
+
+        Grid.SetColumn(text, 1);
+        content.Children.Add(text);
+        root.Children.Add(content);
+
+        root.Tapped += (_, _) => _open(row);
+        return root;
+    }
+}
