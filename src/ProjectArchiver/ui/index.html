@@ -1,0 +1,80 @@
+<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>أرشيف المشاريع</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#202020;color:#fff;font:14px 'Segoe UI Variable','Segoe UI','Noto Sans Arabic','Noto Sans',sans-serif;display:flex}
+.rail{width:74px;background:#1c1c1c;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px}
+.rail .t{width:60px;padding:9px 0;border-radius:8px;text-align:center;font-size:11px;color:#c8c8c8;cursor:pointer}
+.rail .t i{display:block;width:16px;height:16px;border-radius:4px;background:#8a8a8a;margin:0 auto 5px}
+.rail .t.on{background:#2d2d2d;color:#fff}.rail .t.on i{background:#c8703d}.sp{flex:1}
+main{flex:1;padding:26px 34px;overflow:auto}
+h1{font-size:26px;margin:0 0 4px}.sub{color:#a8a8a8;font-size:13px;margin-bottom:18px}
+.card{background:#2b2b2b;border:1px solid #363636;border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.btn{background:#383838;border:1px solid #484848;color:#fff;border-radius:8px;padding:8px 18px;font:inherit;cursor:pointer}
+.btn.p{background:#c8703d;border-color:#c8703d;color:#1a1208;font-weight:700}.btn:disabled{opacity:.4;cursor:default}
+.stats{display:flex;gap:12px;margin-bottom:12px}.st{flex:1;background:#2b2b2b;border:1px solid #363636;border-radius:10px;padding:12px 14px}
+.st b{display:block;font-size:24px}.st span{font-size:12px;color:#a8a8a8}.st.bad b{color:#ff8a7a}
+.list{max-height:200px;overflow:auto;font-size:13px}.list div{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid #353535}
+.pill{font-size:11px;padding:2px 9px;border-radius:10px;background:#2f3f2f;color:#9fe29f}.pill.r{background:#4a2a26;color:#ffaa9d}
+label{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:13px}
+input[type=checkbox]{accent-color:#c8703d;width:16px;height:16px}
+input[type=text]{background:#252525;border:1px solid #444;color:#fff;border-radius:8px;padding:8px 10px;font:inherit;width:100%;direction:ltr;text-align:left}
+.bar{height:8px;background:#383838;border-radius:4px;overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;width:0;background:#c8703d;transition:width .15s}
+.msg{font-size:13px;color:#cfcfcf}.ok{color:#9fe29f}.err{color:#ff8a7a}.hide{display:none}
+.path{direction:ltr;text-align:right;color:#a8a8a8;font-size:12px}
+</style></head><body>
+<nav class="rail"><div class="t on" data-p="a"><i></i><span data-k="nav_a"></span></div><div class="t" data-p="r"><i></i><span data-k="nav_r"></span></div><div class="sp"></div><div class="t" id="lang"><i></i><span>EN</span></div></nav>
+<main>
+<section id="pa"><h1 data-k="h_a"></h1><div class="sub" data-k="s_a"></div>
+<div class="card"><div class="row"><div><div id="pname" style="font-weight:700" data-k="nofile"></div><div id="ppath" class="path"></div></div><button class="btn" id="pickp" data-k="choose"></button></div></div>
+<div id="stats" class="hide"><div class="stats"><div class="st"><b id="n1"></b><span data-k="used"></span></div><div class="st"><b id="n2"></b><span data-k="unused"></span></div><div class="st bad"><b id="n3"></b><span data-k="missing"></span></div><div class="st"><b id="n4"></b><span data-k="size"></span></div></div>
+<div class="card list" id="files"></div>
+<div class="card"><label><input type="checkbox" id="ver" checked><span data-k="verify"></span></label><label><input type="checkbox" id="keepm" checked disabled><span data-k="keepmiss"></span></label></div></div>
+<div class="row"><div class="msg" id="eta"></div><button class="btn p" id="go" disabled data-k="start"></button></div>
+<div class="card hide" id="prog"><div class="msg" id="pmsg"></div><div class="bar"><i id="pbar"></i></div><div class="msg" id="pres"></div></div></section>
+<section id="pr" class="hide"><h1 data-k="h_r"></h1><div class="sub" data-k="s_r"></div>
+<div class="card"><div class="row"><div><div id="zname" style="font-weight:700" data-k="noarc"></div><div id="zinfo" class="msg"></div></div><button class="btn" id="pickz" data-k="choosearc"></button></div></div>
+<div class="card"><div class="row"><div style="flex:1"><div class="msg" data-k="dest"></div><div class="path" id="dpath"></div></div><button class="btn" id="pickd" data-k="choosedest"></button></div></div>
+<div class="card hide" id="conf"><div class="err" id="conftxt"></div><div class="list" id="conflist"></div><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn" id="kb" data-k="keepboth"></button><button class="btn" id="rp" data-k="replace"></button><button class="btn" id="cn" data-k="cancel"></button></div></div>
+<div class="row"><div></div><button class="btn p" id="rgo" disabled data-k="restore"></button></div>
+<div class="card hide" id="rprog"><div class="msg" id="rmsg"></div><div class="bar"><i id="rbar"></i></div><div class="msg" id="rres"></div></div></section>
+</main>
+<script>
+const T={ar:{nav_a:'أرشفة',nav_r:'استعادة',h_a:'أرشفة مشروع',s_a:'اختر ملف مشروع Premiere Pro، وسيجمع التطبيق الوسائط المستخدمة فعلًا في أرشيف واحد.',nofile:'لم يُختر ملف بعد',choose:'اختيار ملف المشروع',used:'مقطع مستخدم في التسلسلات',unused:'مقطع غير مستخدم (يُستبعد)',missing:'ملفات مفقودة',size:'حجم الوسائط',verify:'التحقق من كل ملف بعد النسخ',keepmiss:'إبقاء المقاطع المفقودة في المشروع مع تقرير بها',start:'ابدأ الأرشفة',h_r:'استعادة أرشيف',s_r:'اختر الأرشيف ومكان الاستعادة، وسيُعاد ربط المشروع بالوسائط تلقائيًا.',noarc:'لم يُختر أرشيف بعد',choosearc:'اختيار الأرشيف',dest:'مجلد الاستعادة',choosedest:'اختيار المجلد',restore:'ابدأ الاستعادة',keepboth:'الاحتفاظ بالنسختين',replace:'استبدال الموجود',cancel:'إلغاء',eta:'الوقت المتوقع: نحو {m} دقيقة على قرص SSD',conf:'وُجد {n} ملف في الوجهة يختلف عن الأرشيف. لم يُكتب شيء بعد.',reading:'جارٍ القراءة…',arch:'نسخ {i} من {t}: {n}',vf:'تحقق {i} من {t}',rs:'استعادة {i} من {t}',done_a:'اكتملت الأرشفة: {f} ملف، {m} مفقود. التحقق: سليم.',bad_v:'فشل التحقق في {b} ملف.',done_r:'اكتملت الاستعادة: كُتب {w} ملف وتُخطي {s} متطابق. افتح المشروع من: {p}',nospace:'المساحة الفارغة لا تكفي. المطلوب نحو {g} غيغابايت.',corrupt:'الأرشيف تالف: {e}',err:'تعذّر إتمام العملية: {m}',nomedia:'لا مقاطع مستخدمة في هذا المشروع.',gone:'مفقود',here:'موجود'},
+en:{nav_a:'Archive',nav_r:'Restore',h_a:'Archive a project',s_a:'Pick a Premiere Pro project. The media it actually uses goes into one archive.',nofile:'No file chosen',choose:'Choose project file',used:'clips used in sequences',unused:'clips not used (left out)',missing:'missing files',size:'media size',verify:'Verify every file after copying',keepmiss:'Keep missing clips in the project, with a report',start:'Start archiving',h_r:'Restore an archive',s_r:'Pick the archive and where to restore. The project is relinked to the media automatically.',noarc:'No archive chosen',choosearc:'Choose archive',dest:'Restore folder',choosedest:'Choose folder',restore:'Start restoring',keepboth:'Keep both',replace:'Replace existing',cancel:'Cancel',eta:'About {m} min on an SSD',conf:'{n} files at the destination differ from the archive. Nothing has been written.',reading:'Reading…',arch:'Copying {i} of {t}: {n}',vf:'Verifying {i} of {t}',rs:'Restoring {i} of {t}',done_a:'Archive complete: {f} files, {m} missing. Verification: clean.',bad_v:'Verification failed on {b} files.',done_r:'Restore complete: {w} written, {s} identical skipped. Open the project at: {p}',nospace:'Not enough free space. About {g} GB needed.',corrupt:'The archive is damaged: {e}',err:'The operation failed: {m}',nomedia:'No used clips in this project.',gone:'missing',here:'found'}};
+let L=localStorage.lang||'ar';const $=i=>document.getElementById(i),f=(s,o={})=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
+const nf=n=>new Intl.NumberFormat(L==='ar'?'ar-EG':'en').format(n);
+const gb=b=>b>=1e9?nf(+(b/1e9).toFixed(1))+' GB':nf(Math.max(1,Math.round(b/1e6)))+' MB';
+function apply(){document.documentElement.dir=L==='ar'?'rtl':'ltr';document.documentElement.lang=L;document.querySelectorAll('[data-k]').forEach(e=>e.textContent=T[L][e.dataset.k]);$('lang').querySelector('span').textContent=L==='ar'?'EN':'ع';if(S.scan)showScan()}
+const S={};
+$('lang').onclick=()=>{L=L==='ar'?'en':'ar';localStorage.lang=L;apply()};
+document.querySelectorAll('.rail .t[data-p]').forEach(t=>t.onclick=()=>{document.querySelectorAll('.rail .t').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('pa').classList.toggle('hide',t.dataset.p!=='a');$('pr').classList.toggle('hide',t.dataset.p!=='r')});
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+async function pick(kind){return (await post('/api/pick',{kind})).path}
+async function setProject(p){S.project=p;$('pname').textContent=p.split(/[\\/]/).pop();$('ppath').textContent=p;const s=await post('/api/scan',{project:p});if(s.error){$('pname').textContent=s.error;return}S.scan=s;showScan()}
+function showScan(){const s=S.scan;$('stats').classList.remove('hide');$('n1').textContent=nf(s.used);$('n2').textContent=nf(s.notUsed);$('n3').textContent=nf(s.missing);$('n4').textContent=gb(s.bytes);
+$('files').innerHTML='';[...s.files].sort((a,b)=>b.missing-a.missing).slice(0,200).forEach(x=>{const d=document.createElement('div');d.innerHTML='<span style="direction:ltr"></span><span></span>';d.children[0].textContent=x.name;d.children[1].className='pill'+(x.missing?' r':'');d.children[1].textContent=x.missing?T[L].gone:gb(x.size);$('files').appendChild(d)});
+$('eta').textContent=f(T[L].eta,{m:nf(Math.max(1,Math.round(s.estimateSeconds/60)))});$('go').disabled=!s.used}
+$('pickp').onclick=async()=>{const p=await pick('project');if(p)setProject(p)};
+if(location.hash.startsWith('#project='))setProject(decodeURIComponent(location.hash.slice(9)));
+let es;function listen(on){if(es)es.close();es=new EventSource('/events');es.onmessage=m=>on(JSON.parse(m.data))}
+$('go').onclick=async()=>{const out=await pick('save');if(!out)return;$('prog').classList.remove('hide');$('pres').textContent='';$('pmsg').textContent=T[L].reading;$('go').disabled=true;
+listen(e=>{if(e.phase==='archive'){$('pmsg').textContent=f(T[L].arch,{i:nf(e.index),t:nf(e.total),n:e.name});$('pbar').style.width=(e.bytes/e.totalBytes*50)+'%'}
+else if(e.phase==='verify'){$('pmsg').textContent=f(T[L].vf,{i:nf(e.index),t:nf(e.total)});$('pbar').style.width=(50+e.index/e.total*50)+'%'}
+else if(e.phase==='done'){$('go').disabled=false;const r=e.result;$('pbar').style.width='100%';const ok=!r.verified||r.verified.ok;$('pres').className='msg '+(ok?'ok':'err');$('pres').textContent=ok?f(T[L].done_a,{f:nf(r.files),m:nf(r.missing.length)}):f(T[L].bad_v,{b:r.verified.bad.length});es.close()}
+else if(e.phase==='error'){$('go').disabled=false;$('pres').className='msg err';$('pres').textContent=e.code==='NO_SPACE'?f(T[L].nospace,{g:nf(+(e.need/1e9).toFixed(1))}):f(T[L].err,{m:e.message});es.close()}});
+await post('/api/archive',{project:S.project,out,verify:$('ver').checked})};
+// restore
+function rready(){$('rgo').disabled=!(S.zip&&S.dest)}
+async function setZip(z){S.zip=z;$('zname').textContent=z.split(/[\\/]/).pop();const i=await post('/api/inspect',{zip:z});$('zinfo').textContent=i.error?i.error:`${i.project} · ${nf(i.files)} · ${gb(i.bytes)}`;rready()}
+$('pickz').onclick=async()=>{const p=await pick('zip');if(p)setZip(p)};
+$('pickd').onclick=async()=>{const p=await pick('dir');if(p){S.dest=p;$('dpath').textContent=p;rready()}};
+if(location.hash.includes('#zip=')){}
+function rrun(policy){$('conf').classList.add('hide');$('rprog').classList.remove('hide');$('rres').textContent='';$('rmsg').textContent=T[L].reading;$('rgo').disabled=true;
+listen(e=>{if(e.phase==='restore'){$('rmsg').textContent=f(T[L].rs,{i:nf(e.index),t:nf(e.total)});$('rbar').style.width=(e.index/e.total*100)+'%'}
+else if(e.phase==='done'){$('rgo').disabled=false;const r=e.result;if(r.status==='conflicts'){$('rprog').classList.add('hide');$('conf').classList.remove('hide');$('conftxt').textContent=f(T[L].conf,{n:nf(r.conflicts.length)});$('conflist').innerHTML='';r.conflicts.slice(0,50).forEach(c=>{const d=document.createElement('div');d.style.direction='ltr';d.textContent=c;$('conflist').appendChild(d)})}
+else{$('rbar').style.width='100%';$('rres').className='msg ok';$('rres').textContent=f(T[L].done_r,{w:nf(r.written),s:nf(r.skipped),p:r.project})}es.close()}
+else if(e.phase==='error'){$('rgo').disabled=false;$('rres').className='msg err';$('rres').textContent=e.code==='NO_SPACE'?f(T[L].nospace,{g:nf(+(e.need/1e9).toFixed(1))}):e.code==='CORRUPT'?f(T[L].corrupt,{e:e.entry}):f(T[L].err,{m:e.message});es.close()}});
+post('/api/restore',{zip:S.zip,dest:S.dest,onConflict:policy})}
+$('rgo').onclick=()=>rrun('ask');$('kb').onclick=()=>rrun('keep-both');$('rp').onclick=()=>rrun('replace');$('cn').onclick=()=>$('conf').classList.add('hide');
+apply();
+</script></body></html>

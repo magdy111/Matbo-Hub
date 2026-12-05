@@ -1,0 +1,230 @@
+name: release-project-archiver
+
+# Builds Project Archiver (Electron, win-x64) on a Windows runner and publishes it as its own GitHub Release.
+# The Hub reads catalog.json, so the last step here adds this app's entry to it and
+# leaves every other app's entry alone.
+
+on:
+  push:
+    tags:
+      - 'project-archiver-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, without the tag (for example 0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Work out the version
+        id: v
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $version = '${{ inputs.version }}'
+          } else {
+            $version = '${{ github.ref_name }}' -replace '^project-archiver-v', ''
+          }
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            Write-Error 'No version could be worked out'
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=project-archiver-v$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Publishing Project Archiver $version"
+
+      - name: Install and test
+        shell: pwsh
+        working-directory: src/ProjectArchiver
+        run: |
+          npm ci
+          npm test
+
+      - name: Package (win-x64)
+        shell: pwsh
+        working-directory: src/ProjectArchiver
+        run: |
+          npx electron-packager . ProjectArchiver --platform=win32 --arch=x64 --out=dist --overwrite --asar --prune=true --icon=assets/app.ico --app-version=${{ steps.v.outputs.version }} --ignore='^/test' --ignore='^/dist'
+          Move-Item dist/ProjectArchiver-win32-x64 ../../publish
+
+      - name: Check the output is complete
+        shell: pwsh
+        run: |
+          $needed = @('ProjectArchiver.exe', 'resources/app.asar', 'ffmpeg.dll')
+          $missing = $needed | Where-Object { -not (Test-Path "publish/$_") }
+          if ($missing) {
+            Write-Error ('The package is incomplete, so no release was made. Missing: ' + ($missing -join ', '))
+            exit 1
+          }
+          Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum |
+            ForEach-Object { Write-Host ("publish: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
+
+      - name: Zip the output
+        id: zip
+        shell: pwsh
+        run: |
+          $name = "projectarchiver-win-x64-${{ steps.v.outputs.version }}.zip"
+          Compress-Archive -Path publish/* -DestinationPath $name -CompressionLevel Optimal -Force
+          $size = (Get-Item $name).Length
+          Write-Host ("{0}: {1:N1} MB" -f $name, ($size / 1MB))
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "size=$size" >> $env:GITHUB_OUTPUT
+
+      - name: Write the checksums
+        shell: pwsh
+        run: |
+          $name = '${{ steps.zip.outputs.name }}'
+          $hash = (Get-FileHash -Algorithm SHA256 $name).Hash.ToLower()
+          "$hash  $name" | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+
+      - name: Release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $file = "release-notes/project-archiver-${{ steps.v.outputs.version }}.md"
+          if (Test-Path $file) {
+            "file=$file" >> $env:GITHUB_OUTPUT
+            Write-Host "Using $file"
+          } else {
+            Write-Host 'No notes file for this version'
+          }
+
+      - name: Stage the icon and the screenshots
+        id: icon
+        shell: pwsh
+        run: |
+          $extra = @()
+
+          $source = 'assets/icons/project-archiver-256.png'
+          if (Test-Path $source) {
+            Copy-Item $source 'project-archiver-icon-256.png'
+            $extra += 'project-archiver-icon-256.png'
+            Write-Host "Icon staged from $source"
+          }
+
+          if (Test-Path 'assets/screenshots') {
+            foreach ($s in @(Get-ChildItem 'assets/screenshots/project-archiver-*.png' | Sort-Object Name)) {
+              Copy-Item $s.FullName $s.Name -Force
+              $extra += $s.Name
+            }
+          }
+
+          "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
+          Write-Host "Staged $($extra.Count) file(s)"
+
+      - name: Create the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ steps.v.outputs.tag }}'
+          $zip = '${{ steps.zip.outputs.name }}'
+          $notes = '${{ steps.notes.outputs.file }}'
+          $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
+          $files = @($zip, 'SHA256SUMS.txt') + $extra
+          if ($notes) {
+            gh release create $tag @files --title "Project Archiver ${{ steps.v.outputs.version }}" --notes-file $notes
+          } else {
+            gh release create $tag @files --title "Project Archiver ${{ steps.v.outputs.version }}" --generate-notes
+          }
+
+      - name: Publish the catalog entry
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $appId = 'project-archiver'
+          $version = '${{ steps.v.outputs.version }}'
+          $tag = '${{ steps.v.outputs.tag }}'
+          $zipName = '${{ steps.zip.outputs.name }}'
+
+          git fetch origin main --depth=1
+          git checkout -B catalog FETCH_HEAD
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          $size = (Get-Item $zipName).Length
+          $sha = ((Get-Content SHA256SUMS.txt) -split '\s+')[0].ToLower()
+          $notes = "Project Archiver $version"
+          $notesAr = ""
+          if ('${{ steps.notes.outputs.file }}') {
+            $raw = Get-Content '${{ steps.notes.outputs.file }}' -Raw
+            $parts = $raw -split '(?m)^##\s*العربية\s*$'
+            $notes = ($parts[0] -replace '(?m)^##\s*English\s*$', '').Trim()
+            if ($parts.Count -gt 1) { $notesAr = ($parts[1..($parts.Count - 1)] -join "`n").Trim() }
+          }
+
+          # Keep every other app's entry exactly as it is; replace only this one.
+          $apps = @()
+          if (Test-Path catalog.json) {
+            $existing = Get-Content catalog.json -Raw | ConvertFrom-Json
+            if ($existing.apps) {
+              $apps = @($existing.apps | Where-Object { $_.id -ne $appId })
+            }
+          }
+
+          $iconUrl = ''
+          if (Test-Path 'project-archiver-icon-256.png') {
+            $iconUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/project-archiver-icon-256.png"
+          }
+
+          $shots = @('${{ steps.icon.outputs.files }}' -split ',' |
+            Where-Object { $_ -like 'project-archiver-[0-9]*.png' } |
+            ForEach-Object { "https://github.com/${{ github.repository }}/releases/download/$tag/$_" })
+
+          $apps += [ordered]@{
+            id = $appId
+            version = $version
+            tag = $tag
+            asset = $zipName
+            icon = $iconUrl
+            screenshots = $shots
+            size = $size
+            sha256 = $sha
+            prerelease = ($version -match '-')
+            published = (Get-Date).ToUniversalTime().ToString('o')
+            notes = $notes
+            notesAr = $notesAr
+          }
+
+          $catalog = [ordered]@{
+            generated = (Get-Date).ToUniversalTime().ToString('o')
+            apps = $apps
+          }
+          Set-Content catalog.json -Value (ConvertTo-Json -InputObject $catalog -Depth 6) -Encoding utf8
+
+          Write-Host "catalog.json now lists $($apps.Count) app(s)"
+          Get-Content catalog.json
+
+          git add catalog.json
+          if (git diff --cached --quiet) {
+            Write-Host 'catalog.json was already up to date'
+          } else {
+            git commit -m "catalog: $appId $version"
+            git push origin HEAD:main
+            Write-Host 'catalog.json committed to main'
+          }
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-archiver-build-log
+          path: src/ProjectArchiver/npm-debug.log
+          if-no-files-found: ignore
