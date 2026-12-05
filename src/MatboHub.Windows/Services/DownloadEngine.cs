@@ -58,13 +58,16 @@ public static class DownloadEngine
     public const int MaxParts = 8;
 
     /// <summary>How many times one part is tried before the download is called failed.</summary>
-    public const int PartAttempts = 6;
+    public static int PartAttempts { get; set; } = 6;
 
     /// <summary>How many times a server that cannot do ranges is tried from the beginning.</summary>
     public const int SingleAttempts = 3;
 
-    /// <summary>No bytes for this long counts as a dead connection, and that part retries.</summary>
-    public static readonly TimeSpan Idle = TimeSpan.FromSeconds(20);
+    /// <summary>
+    /// No bytes for this long counts as a dead connection, and that part retries. Settable so a
+    /// test can wait two seconds instead of twenty.
+    /// </summary>
+    public static TimeSpan Idle { get; set; } = TimeSpan.FromSeconds(20);
 
     /// <summary>The window the speed is measured over. Short enough to show a stall.</summary>
     public static readonly TimeSpan SpeedWindow = TimeSpan.FromSeconds(4);
