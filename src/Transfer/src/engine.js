@@ -218,6 +218,10 @@ class Transfer {
 
   async clear() {
     const j = this.state.job;
+    // A worker that is still alive - a copy in flight, or a job waiting for the drive -
+    // would go on writing into a job that is no longer there, and its part file would be
+    // left behind with nothing tracking it. Refuse until the workers are idle.
+    if (this.workers > 0) return false;
     if (j && j.state === 'running') return false;
     if (j) await this.cleanupParts(j);
     this.state = { job: null };
