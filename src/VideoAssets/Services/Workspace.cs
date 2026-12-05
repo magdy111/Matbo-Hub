@@ -20,6 +20,7 @@ public static class Workspace
     private static DispatcherQueue? _ui;
     private static CancellationTokenSource? _scan;
     private static bool _dirty;
+    private static bool _again;
 
     public static AppSettings Settings { get; private set; } = new();
     public static ProjectIndex? Current { get; private set; }
@@ -167,6 +168,7 @@ public static class Workspace
         var project = Settings.Projects.FirstOrDefault(p => p.Id == id);
         if (project is null) return;
 
+        _scan?.Cancel(); // the walk belongs to the project leaving the screen
         Settings.CurrentId = id;
         Current = IndexService.Load(id) ?? new ProjectIndex { Id = id, Name = project.Name, Folder = project.Folder };
         Save();
@@ -200,9 +202,16 @@ public static class Workspace
     public static async Task RescanAsync()
     {
         var index = Current;
-        if (index is null || Busy) return;
+        if (index is null) return;
 
-        Busy = true;
+        lock (Gate)
+        {
+            // A folder added while a walk is running used to be dropped: the new project
+            // stayed empty until he switched away and back. The running walk now hands over
+            // to one more when it finishes.
+            if (Busy) { _again = true; return; }
+            Busy = true;
+        }
         SetStatus("Reading the folder\u2026");
 
         _scan?.Cancel();
@@ -240,8 +249,15 @@ public static class Workspace
         }
         finally
         {
-            Busy = false;
+            bool again;
+            lock (Gate)
+            {
+                Busy = false;
+                again = _again;
+                _again = false;
+            }
             Post(() => StatusChanged?.Invoke(null, EventArgs.Empty));
+            if (again) _ = RescanAsync();
         }
     }
 
