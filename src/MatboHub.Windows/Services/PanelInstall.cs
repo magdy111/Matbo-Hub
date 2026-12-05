@@ -14,15 +14,14 @@ namespace MatboHub.Services;
 /// <summary>
 /// Puts the Premiere Pro panel where Premiere looks for it, and keeps it there.
 ///
-/// Nothing here asks the user anything: the panel folder is written by the Hub, the UXP
-/// plugin cache is refreshed only when it has actually lost our panel, and the whole pass
-/// runs again on every Hub start. A Premiere update, a wiped cache or a user who deleted
-/// the folder is repaired by the next start.
+/// Nothing here asks the user anything: the panel folder is written by the Hub and the whole
+/// pass runs again on every Hub start.
 ///
 /// What this cannot do: make Premiere load a folder that Adobe's UXP decides to ignore.
-/// The folder-drop path is unsupported by Adobe, so the repair below (drop the stale
-/// cache so the host rescans) is the strongest lever available. Every step is logged and
-/// every destructive step keeps a backup.
+/// Copying a plugin folder into UXP's External folder is not a way Adobe documents; the
+/// documented ones are a .ccx installed by Creative Cloud or by Adobe's UPIA tool. The Hub
+/// does not touch Adobe's plugin cache to work around that: it belongs to Adobe and every
+/// other plugin depends on it.
 /// </summary>
 public static class PanelInstall
 {
@@ -51,10 +50,6 @@ public static class PanelInstall
 
     public static string PanelFolder => Path.Combine(ExternalRoot, PanelId);
 
-    /// <summary>%APPDATA%\Adobe\UXP\PluginsInfo\v1 - UXP's own cache of what it loaded last time.</summary>
-    private static string PluginsInfoRoot =>
-        Path.Combine(AppData, "Adobe", "UXP", "PluginsInfo", "v1");
-
     /// <summary>The panel files that ship next to the Hub exe.</summary>
     private static string SourceFolder => Path.Combine(AppContext.BaseDirectory, "Panel");
 
@@ -66,7 +61,7 @@ public static class PanelInstall
 
     /// <summary>
     /// The whole pass: detect Premiere, mirror the panel files, hand the panel its library,
-    /// repair the cache if the panel is missing from it. Never throws.
+    /// and note what Adobe's own cache says about it. Never throws.
     /// </summary>
     public static void Ensure()
     {
@@ -95,25 +90,23 @@ public static class PanelInstall
                 // the panel survives this pass.
                 var dataChanged = WriteLibrary();
 
-                var lostFromCache = !CacheKnowsPanel();
                 var hostChanged = stamp is not null && !string.Equals(stamp.Value.Host, hostVersion, StringComparison.OrdinalIgnoreCase);
 
-                if (filesChanged || lostFromCache || hostChanged)
-                {
-                    var repaired = RepairCache(filesChanged, lostFromCache, hostChanged);
-                    _state = repaired ? "repaired" : "installed";
-                }
-                else
-                {
-                    _state = "installed";
-                }
+                // Adobe's plugin cache is not ours. The one thing done is to undo what an
+                // earlier Hub did to it, and only when Adobe has no cache at all right now.
+                var root = UxpCache.RootFor(AppData);
+                UxpCache.RestoreOurBackup(root);
+                var known = UxpCache.KnowsPlugin(root, PanelId);
+
+                _state = "installed";
 
                 if (filesChanged || hostChanged || stamp is null)
                 {
                     WriteStamp(hostVersion);
                 }
 
-                Log.Info($"Panel: {_state} (files changed: {filesChanged}, cache repaired: {(filesChanged || lostFromCache || hostChanged)}, data changed: {dataChanged}, host {hostVersion})");
+                Log.Info($"Panel: {_state} (files changed: {filesChanged}, data changed: {dataChanged}, host {hostVersion}, " +
+                         $"Adobe's cache lists the panel: {(known is null ? "unknown" : known.ToString())}). The Hub does not edit Adobe's plugin cache.");
             }
             catch (Exception ex)
             {
@@ -261,83 +254,6 @@ public static class PanelInstall
         catch (Exception ex)
         {
             Log.Warn($"Panel: {folder} could not be deleted ({ex.GetType().Name}: {ex.Message})");
-        }
-    }
-
-    /// <summary>
-    /// Does UXP's own cache mention our panel? When the cache exists and has no trace of
-    /// the id, Premiere starts with a plugin list that does not include it and the folder on
-    /// disk is ignored - the failure the repair below exists for.
-    /// </summary>
-    private static bool CacheKnowsPanel()
-    {
-        try
-        {
-            if (!Directory.Exists(PluginsInfoRoot)) return true; // no cache yet: Premiere builds it from disk
-            var files = Directory.GetFiles(PluginsInfoRoot, "*.json", SearchOption.TopDirectoryOnly);
-            if (files.Length == 0) return false;
-
-            foreach (var file in files)
-            {
-                try
-                {
-                    if (new FileInfo(file).Length > 4 * 1024 * 1024) continue;
-                    if (File.ReadAllText(file).Contains(PanelId, StringComparison.OrdinalIgnoreCase)) return true;
-                }
-                catch (Exception)
-                {
-                    // an unreadable cache file is not evidence either way
-                }
-            }
-            return false;
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Panel: the UXP cache could not be inspected ({ex.GetType().Name}: {ex.Message})");
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// Move UXP's cache aside so Premiere rescans the folders on disk and finds the panel
-    /// again. The previous cache is kept as a backup rather than deleted.
-    /// </summary>
-    private static bool RepairCache(bool filesChanged, bool lostFromCache, bool hostChanged)
-    {
-        if (!Directory.Exists(PluginsInfoRoot)) return false;
-
-        var backup = PluginsInfoRoot + ".matbo-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        try
-        {
-            Directory.Move(PluginsInfoRoot, backup);
-            PruneBackups();
-            Log.Info($"Panel: UXP's plugin cache was moved aside to {backup} so Premiere rescans it (files changed: {filesChanged}, panel missing from cache: {lostFromCache}, host changed: {hostChanged})");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Panel: UXP's plugin cache could not be moved aside ({ex.GetType().Name}: {ex.Message}). If Premiere is open, the panel shows up after it is closed and the Hub runs again.");
-            return false;
-        }
-    }
-
-    private static void PruneBackups()
-    {
-        try
-        {
-            var parent = Path.GetDirectoryName(PluginsInfoRoot);
-            if (parent is null || !Directory.Exists(parent)) return;
-            var backups = Directory.GetDirectories(parent, "v1.matbo-*")
-                .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase)
-                .Skip(1);
-            foreach (var old in backups)
-            {
-                try { Directory.Delete(old, true); } catch (Exception) { }
-            }
-        }
-        catch (Exception)
-        {
-            // keeping an extra backup is never a problem worth a line in the log
         }
     }
 

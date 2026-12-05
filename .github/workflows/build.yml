@@ -21,6 +21,10 @@ jobs:
         shell: pwsh
         run: node tools/catalog/update-readme.mjs --check
 
+      - name: Panel cache guard
+        shell: bash
+        run: node tests/hub-panel-cache-guard/run.js
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:

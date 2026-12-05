@@ -44,6 +44,10 @@ jobs:
         shell: bash
         run: node tests/worker-limits/run.js
 
+      - name: Panel cache guard
+        shell: bash
+        run: node tests/hub-panel-cache-guard/run.js
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:

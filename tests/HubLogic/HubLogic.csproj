@@ -14,5 +14,6 @@
     <Compile Include="..\..\src\MatboHub.Windows\Services\AutoUpdateGate.cs" Link="Hub\AutoUpdateGate.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\AppActivity.cs" Link="Hub\AppActivity.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\AppRelauncher.cs" Link="Hub\AppRelauncher.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\UxpCache.cs" Link="Hub\UxpCache.cs" />
   </ItemGroup>
 </Project>
