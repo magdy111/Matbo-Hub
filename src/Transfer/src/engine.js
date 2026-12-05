@@ -9,7 +9,7 @@ const C = require('./classify');
 const CHUNK = 1 << 20;
 const PREALLOC_MIN = 4 * 1024 * 1024, PREALLOC_MAX = 64 * 1024 * 1024;
 const PIPE_MIN = 4 * 1024 * 1024;
-const SAVE_MS = 1000;
+const SAVE_MS = 1000, LIST_MAX = 500;
 const SPEED_MS = 2000;
 const PART = '.part';
 
@@ -285,7 +285,7 @@ class Transfer {
         this.reportJob();
       }
     }
-    this.push(true);
+    this.push();
   }
 
   counts() {
@@ -317,7 +317,7 @@ class Transfer {
     const j = this.state.job;
     if (j.state !== 'running' || this.stopped) { f.state = 'pending'; return; }
     f.state = 'copying'; f.cause = null; f.error = null;
-    this.push(true);
+    this.push();
     const destPath = path.join(j.dest, f.rel);
     try {
       const dir = path.dirname(destPath);
@@ -363,11 +363,11 @@ class Transfer {
       if (await exists(target)) {
         const p = this.problem(f, 'conflict', 'keep-both');
         f.state = 'blocked';
-        this.save(true); this.push(true);
+        this.save(); this.push();
         return;
       }
       f.state = 'verifying';
-      this.push(true);
+      this.push();
       if (this.verify) {
         const b = await sha256File(part, () => this.stopped);
         const a = srcHash || await sha256File(f.src, () => this.stopped);
@@ -382,10 +382,10 @@ class Transfer {
       await fsp.rename(part, target);
       j.parts = j.parts.filter(x => x !== part);
       f.state = 'done'; f.done = f.size; f.tries = 0;
-      this.save(true); this.push(true);
+      this.save(); this.push();
       this.log.info(`file copied${this.verify ? ' and verified' : ''}`);
     } catch (e) {
-      if (e.code === 'PAUSED') { f.state = 'pending'; this.save(true); return; }
+      if (e.code === 'PAUSED') { f.state = 'pending'; this.save(); return; }
       const cause = C.causeAt(e, j.dest);
       const prop = C.proposal(e, this.lang());
       f.tries = (f.tries || 0) + 1;
@@ -393,7 +393,7 @@ class Transfer {
       this.log.error(`file failed: ${C.summaryOf(e)} at try ${f.tries}`);
       if (prop.transient && f.tries <= (prop.retries || 0)) {
         f.state = 'pending';
-        this.save(true); this.push(true);
+        this.save(); this.push();
         await new Promise(r => setTimeout(r, Math.min(prop.waitMs || 5000, 20000)));
         return;
       }
@@ -404,7 +404,7 @@ class Transfer {
       if (cause === 'hash' && f.resumedFrom > 0 && !f.rehash) {
         f.rehash = true; f.done = 0; f.resumedFrom = 0; f.state = 'pending';
         this.log.info('a resumed file did not match, copying it again from the start');
-        this.save(true); this.push(true);
+        this.save(); this.push();
         return;
       }
       // One approved retry was the promise, and it did not work: skip the file instead of
@@ -413,12 +413,12 @@ class Transfer {
         f.retryOnce = null;
         f.state = 'skipped'; f.done = 0;
         this.log.info('file skipped after its second failure');
-        this.save(true); this.push(true);
+        this.save(); this.push();
         return;
       }
       f.state = 'failed';
       this.problem(f, cause, prop.action);
-      this.save(true); this.push(true);
+      this.save(); this.push();
     }
   }
 
@@ -649,7 +649,10 @@ class Transfer {
         const size = group.reduce((a, x) => a + (x.size || 0), 0);
         return Object.assign({ id: p.id, file: path.basename(f.rel || ''), size, count, tries: p.tries }, C.proposal({ cause: p.cause }, this.lang(), count), { cause: p.cause, action: p.action });
       }),
-      list: j.files.map(f => ({ name: path.basename(f.rel), rel: f.rel, size: f.size, done: f.done || 0, state: f.state, cause: f.cause }))
+      // The window draws one row per file, so a job of tens of thousands of files would send
+      // megabytes four times a second. The first LIST_MAX travel; the rest are counted.
+      list: j.files.slice(0, LIST_MAX).map(f => ({ name: path.basename(f.rel), rel: f.rel, size: f.size, done: f.done || 0, state: f.state, cause: f.cause })),
+      listTotal: j.files.length
     };
   }
 
