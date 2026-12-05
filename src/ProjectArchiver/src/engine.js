@@ -128,6 +128,17 @@ async function restore(zipFile, destDir, opts = {}) {
   const tr = opts.trace; T(tr, { stage: 'read-archive', op: 'restore', policy });
   const { z, es, man } = await readManifest(zipFile);
   T(tr, { kind: man.kind, app: man.app, stage: 'plan' });
+  // The project file is the one thing that cannot be rebuilt from the media, so it is
+  // checked against the manifest before a single byte is written.
+  const projectEntry = es.find(x => x.fileName === 'project/' + man.project);
+  let projectBytes = null;
+  if (projectEntry) {
+    projectBytes = await readEntry(z, projectEntry);
+    if (crypto.createHash('sha256').update(projectBytes).digest('hex') !== man.projectSha256) {
+      z.close();
+      throw Object.assign(new Error('CORRUPT'), { code: 'CORRUPT', entry: 'project/' + man.project });
+    }
+  }
   const mediaDir = path.join(destDir, 'Media'), plan = [], conflicts = [];
   for (const m of man.media) {
     const target = path.join(mediaDir, m.entry.split('/')[1], baseName(m.original));
@@ -163,8 +174,8 @@ async function restore(zipFile, destDir, opts = {}) {
     progress({ phase: 'restore', index: i, total: plan.length, name: p.m.entry });
   }
   T(tr, { stage: canRelink ? 'relink' : 'write-project' });
-  const pe = es.find(x => x.fileName === 'project/' + man.project);
-  const origBytes = await readEntry(z, pe);
+  const pe = projectEntry;
+  const origBytes = projectBytes || await readEntry(z, pe);
   const put = async (target, bytes) => { let t = target; if (projConflicts.includes(target) && policy === 'keep-both') t = suffix(target); await fsp.mkdir(path.dirname(t), { recursive: true }); await fsp.writeFile(t, bytes); return t; };
   let relinked = null, original;
   if (canRelink) { original = await put(origTarget, origBytes); relinked = await put(relTarget, ad.rewrite(origBytes, finalPaths)); }
