@@ -1,7 +1,8 @@
-# Transfer 1.0.3
+# Transfer 1.0.4
 
 ## English
 
+- Version 1.0.3 was never published: its release failed a timing check in the test before anything went out. 1.0.4 is the same fixes, so go straight from 1.0.2.
 - Adding files while a job runs appends them to that job.
 - One problem card per cause, with a count.
 - A copy that stopped on a conflict no longer leaves a half-copied file.
@@ -16,6 +17,7 @@
 
 ## العربية
 
+- الإصدار 1.0.3 لم يُنشر قط: فشل إصداره في فحص توقيت داخل الاختبار قبل أن يخرج أي شيء. الإصدار 1.0.4 يحمل الإصلاحات نفسها، فالانتقال يكون مباشرة من 1.0.2.
 - إضافة ملفات أثناء عمل مهمة تُلحقها بالمهمة نفسها.
 - بطاقة مشكلة واحدة لكل سبب، مع العدد.
 - النسخ الذي توقف بسبب تعارض لم يعد يترك ملفًا منسوخًا ناقصًا.

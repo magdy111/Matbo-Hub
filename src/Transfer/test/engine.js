@@ -58,10 +58,16 @@ async function waitState(t, want, ms = 30000) {
   console.log('resume from partial: PASS, from byte', t2.state.job.files[0].resumedFrom);
 
   const t3 = new Transfer({ dataDir: path.join(root, 'data3'), log, parallel: 1 });
-  const big = path.join(root, 'big.bin'); fs.writeFileSync(big, crypto.randomBytes(24 * 1024 * 1024));
+  // Big enough that no disk copies it inside the window below, and the pause is taken the moment
+  // the first bytes are seen, not after a fixed sleep: a fast runner disk used to finish the job first.
+  const big = path.join(root, 'big.bin');
+  const chunk = crypto.randomBytes(1024 * 1024);
+  fs.writeFileSync(big, Buffer.concat(Array.from({ length: 96 }, () => chunk)));
   await t3.addSources([big], path.join(root, 'dest3'));
   await t3.start();
-  await sleep(60);
+  const tStart = Date.now();
+  while (!(t3.state.job.files[0].done > 0) && t3.state.job.state === 'running' && Date.now() - tStart < 20000) await sleep(2);
+  assert.equal(t3.state.job.state, 'running', 'still copying when the first bytes were seen');
   t3.pause();
   await sleep(300);
   assert.equal(t3.state.job.state, 'paused');
