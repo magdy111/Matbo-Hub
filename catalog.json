@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T05:44:51.8924867Z",
+  "generated": "2026-12-05T05:47:20.8725078Z",
   "apps": [
     {
       "id": "video-assets",
@@ -10,18 +10,20 @@
       "sha256": "577840c9d04e7bbe945a6d83bf14ffae6bf0ce34f8c241258782481b105bc66c",
       "prerelease": false,
       "published": "2026-12-05T04:41:12.1417227Z",
-      "notes": "# Video Assets 0.1.0\r\n\r\n- **بتفتح مجلد المشروع وتقراه.** كل سين ساب فولدر لوحده، والملفات اللي في المجلد نفسه بتتجمع في \"Unsorted\" بدل ما تضيع.\r\n- **شبكة لكل سين:** الصور والكليبات مع بعض، اسم الملف والتوقيت على الكليب، نجمة على المفضّل، ومربع أخضر على اللي علّمته إنك استخدمته. تقدر تفتح الصورة كبيرة وتكبّرها، والكليب يتشغّل في نفس المكان.\r\n- **السكربت والملاحظة جانب الصور:** بتقرا السطر وتشوف صوره في نفس الشاشة، والملاحظة بتتحفظ لوحدها.\r\n- **المفضلة والـ Used:** كل واحدة بتجمع اللي علّمته من كل السينات، مقسّمة بالسين، وفيه تصدير قائمة نصية.\r\n- **ملفاتك زي ما هي:** مفيش تسمية ولا نقل ولا مسح. الفهرس والملاحظات والمفضلة بيتحفظوا في AppData عندك، ومفيش أي حاجة بتترفع على النت.\r\n"
+      "notes": "# Video Assets 0.1.0\r\n\r\n\n- **It opens the project folder and reads it.** Each scene is its own subfolder, and files sitting loose in the folder go into \"Unsorted\" instead of getting lost.\r\n- **A grid per scene:** images and clips together, the file name and time on the clip, a star on the favourite, and a green box on what you marked as used. You can open an image large and zoom it, and the clip plays in place.\r\n- **The script and the note beside the frames:** you read the line and see its shots on the same screen, and the note saves itself.\r\n- **Favourites and Used:** each gathers what you marked across all scenes, split by scene, with a plain-text list you can export.\r\n- **Your files stay as they are:** no renaming, no moving, no deleting. The index, notes and favourites are kept in AppData on your machine, and nothing is uploaded.",
+      "notesAr": "- **بتفتح مجلد المشروع وتقراه.** كل سين ساب فولدر لوحده، والملفات اللي في المجلد نفسه بتتجمع في \"Unsorted\" بدل ما تضيع.\r\n- **شبكة لكل سين:** الصور والكليبات مع بعض، اسم الملف والتوقيت على الكليب، نجمة على المفضّل، ومربع أخضر على اللي علّمته إنك استخدمته. تقدر تفتح الصورة كبيرة وتكبّرها، والكليب يتشغّل في نفس المكان.\r\n- **السكربت والملاحظة جانب الصور:** بتقرا السطر وتشوف صوره في نفس الشاشة، والملاحظة بتتحفظ لوحدها.\r\n- **المفضلة والـ Used:** كل واحدة بتجمع اللي علّمته من كل السينات، مقسّمة بالسين، وفيه تصدير قائمة نصية.\r\n- **ملفاتك زي ما هي:** مفيش تسمية ولا نقل ولا مسح. الفهرس والملاحظات والمفضلة بيتحفظوا في AppData عندك، ومفيش أي حاجة بتترفع على النت."
     },
     {
       "id": "appshub",
-      "version": "0.1.23",
-      "tag": "v0.1.23",
-      "asset": "appshub-win-x64-0.1.23.zip",
-      "size": 12141936,
-      "sha256": "a698f3263b30422607e823d3cccddb94196285edcc3678d9cd9db60f83a2d249",
+      "version": "0.1.24",
+      "tag": "v0.1.24",
+      "asset": "appshub-win-x64-0.1.24.zip",
+      "size": 12143899,
+      "sha256": "6e526d68171729f43ec36661f098e5e52f0de369d1dc7d69c6d6e03c80b4aabd",
       "prerelease": false,
-      "published": "2026-12-05T05:44:51.8890344Z",
-      "notes": "# 0.1.23\r\n\r\n- **التثبيت أول مرة بيجيب المتطلبات لوحده.** لو .NET 10 Desktop Runtime مش موجود، السطّاب بينزّله ويثبّته من غير ما تفتح أي صفحة ولا تعمل أي خطوة.\r\n- **الجهاز اللي فيه المتطلبات مش بينزّل حاجة زيادة**، والتحديثات بعد كده تفضل زي ما هي لأنها بتستبدل التطبيق بس.\r\n- **لو النت قطع أثناء تنزيل المتطلب**، التثبيت بيقف قبل ما يكتب أي ملف ويقول السبب واللينك، بدل ما يخلص ويطلع تطبيق مش بيفتح.\r\n"
+      "published": "2026-12-05T05:47:20.8517952Z",
+      "notes": "# 0.1.24\r\n\r\n\n- **Every word follows the language you pick now.** The Builder, the helper lines in Settings, the update messages, and the notices kept for the next launch were English in both languages; they switch in place now, with no restart.\r\n- **Release notes arrive in both languages** and the app shows the one that matches the interface.\r\n- **The language you pick is written to the settings file** and read back on the next launch.",
+      "notesAr": "- **كل كلمة تتبع اللغة المختارة الآن.** صفحات Builder، وسطور المساعد في الإعدادات، ورسائل التحديث، والملاحظات المحفوظة للفتحة التالية كانت بالإنجليزية في اللغتين، وصارت تتبدّل في مكانها دون إعادة تشغيل.\r\n- **ملاحظات الإصدار تصل بالعربية والإنجليزية**، ويعرض التطبيق ما يوافق الواجهة.\r\n- **اللغة المختارة تُحفظ في ملف الإعدادات** وتُقرأ عند الفتح التالي."
     }
   ]
 }
