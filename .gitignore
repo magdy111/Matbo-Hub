@@ -9,3 +9,5 @@ dist/
 *.log
 installer/instructions.txt
 installer/instructions.rtf
+
+node_modules/
