@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Text.RegularExpressions;
@@ -8,10 +9,15 @@ using System.Threading;
 namespace AppsHub.Services;
 
 /// <summary>
-/// The elevated side. It runs from the scheduled task with no window, listens on a named
-/// pipe and does the two things that need administrator rights: writing a version folder
-/// under Program Files, and pruning old ones. It verifies a signature before it reads a
-/// request, and it re-checks the download's hash itself.
+/// The elevated side. It runs from the scheduled task with no window and does the things that
+/// need administrator rights: writing a version folder under Program Files, pruning old ones,
+/// removing an app. It verifies a signature before it reads a request, and it re-checks the
+/// download's hash itself.
+///
+/// The pipe belongs to the Hub, not to this side. Through 0.1.26 this process created it and the
+/// unelevated Hub was refused with Win32 5 on every attempt while never getting a single request
+/// through; a pipe created from an elevated process is exactly what a medium-integrity client
+/// cannot open. Connecting to the Hub's pipe instead is a write-down, which Windows allows.
 /// </summary>
 public static class HelperServer
 {
@@ -24,7 +30,7 @@ public static class HelperServer
 
     public static int Run(int idleMinutes)
     {
-        Log.Info($"Helper: starting, idle exit after {idleMinutes} minutes");
+        Log.Info($"Helper: starting as {WhoAmI()}, session {SessionId()}, idle exit after {idleMinutes} minutes");
 
         var key = HelperProtocol.LoadKey();
         if (key is null)
@@ -34,59 +40,33 @@ public static class HelperServer
             return 3;
         }
 
+        PointTaskHere();
+
         var idle = TimeSpan.FromMinutes(Math.Max(1, idleMinutes));
-        var refusals = 0;
+        var deadline = DateTimeOffset.UtcNow.Add(idle);
+
         while (true)
         {
-            using var cts = new CancellationTokenSource(idle);
-            using var server = new NamedPipeServerStream(
-                HelperProtocol.PipeName,
-                PipeDirection.InOut,
-                1,
-                PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous);
-
-            try
-            {
-                server.WaitForConnectionAsync(cts.Token).GetAwaiter().GetResult();
-            }
-            catch (OperationCanceledException)
+            using var pipe = WaitForHub(deadline);
+            if (pipe is null)
             {
                 Log.Info("Helper: nothing to do for a while, exiting until it is needed again");
                 return 0;
             }
-            catch (Exception ex)
-            {
-                // Usually another helper already holds the one instance of this pipe, which
-                // is not an error worth looping on: it means the work is covered.
-                refusals++;
-                Log.Warn($"Helper: could not listen ({ex.Message})");
-
-                if (refusals >= 5)
-                {
-                    Log.Info("Helper: another helper is already listening, exiting");
-                    return 4;
-                }
-
-                Thread.Sleep(1000);
-                continue;
-            }
-
-            refusals = 0;
 
             try
             {
-                var json = HelperProtocol.ReadFrame(server);
+                var json = HelperProtocol.ReadFrame(pipe);
                 if (json is not null)
                 {
                     var reply = Handle(key, json);
-                    HelperProtocol.WriteFrame(server, HelperProtocol.SerializeReply(reply));
-                    server.WaitForPipeDrain();
+                    HelperProtocol.WriteFrame(pipe, HelperProtocol.SerializeReply(reply));
+                    pipe.WaitForPipeDrain();
                 }
             }
             catch (Exception ex)
             {
-                Log.Warn($"Helper: the request failed ({ex.Message})");
+                Log.Warn($"Helper: the request failed ({HelperProtocol.Describe(ex)})");
             }
 
             if (_exitRequested)
@@ -94,6 +74,109 @@ public static class HelperServer
                 Log.Info("Helper: exiting so the new version can take over");
                 return 0;
             }
+        }
+    }
+
+    /// <summary>
+    /// If the task still runs another build - an older folder, or one that was pruned - point it
+    /// at this exe now. This process is already elevated, so it costs nothing, and it means one
+    /// successful start fixes every start after it, including one that had to be started
+    /// directly because the task produced nothing.
+    /// </summary>
+    private static void PointTaskHere()
+    {
+        try
+        {
+            var mine = Environment.ProcessPath ?? "";
+            if (string.IsNullOrEmpty(mine)) return;
+            if (!HelperTask.IsRegistered(out var registered)) return;
+            if (string.IsNullOrEmpty(registered)) return;
+
+            var same = string.Equals(
+                Path.GetFullPath(registered).TrimEnd(Path.DirectorySeparatorChar),
+                Path.GetFullPath(mine).TrimEnd(Path.DirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase);
+
+            if (same) return;
+
+            Log.Info($"Helper: the task runs '{registered}' and this is '{mine}', pointing the task here");
+            var ok = HelperTask.Register(mine, out var message);
+            Log.Info($"Helper: task re-registered ok={ok} {message}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Helper: the task could not be checked ({HelperProtocol.Describe(ex)})");
+        }
+    }
+
+    /// <summary>
+    /// Waits for the Hub to open its pipe. A helper started at logon usually waits here a long
+    /// time, which is why the idle deadline is the only thing that ends it.
+    /// </summary>
+    private static NamedPipeClientStream? WaitForHub(DateTimeOffset deadline)
+    {
+        var attempts = 0;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var candidate = new NamedPipeClientStream(
+                ".",
+                HelperProtocol.PipeName,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous);
+
+            try
+            {
+                candidate.Connect(500);
+                Log.Info("Helper: connected to the Hub");
+                return candidate;
+            }
+            catch (TimeoutException)
+            {
+                // Nothing is waiting for us yet. That is the normal state at logon.
+                candidate.Dispose();
+                Thread.Sleep(250);
+            }
+            catch (Exception ex)
+            {
+                candidate.Dispose();
+                attempts++;
+
+                // Once, then every ten tries: a pipe that keeps refusing is the thing worth
+                // reading in the report, and a line every half second is not.
+                if (attempts <= 3 || attempts % 10 == 0)
+                {
+                    Log.Warn($"Helper: could not reach the Hub's pipe ({HelperProtocol.Describe(ex)})");
+                }
+
+                Thread.Sleep(500);
+            }
+        }
+
+        return null;
+    }
+
+    private static string WhoAmI()
+    {
+        try
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            return identity.Name ?? "unknown account";
+        }
+        catch (Exception)
+        {
+            return "unknown account";
+        }
+    }
+
+    private static int SessionId()
+    {
+        try
+        {
+            return Process.GetCurrentProcess().SessionId;
+        }
+        catch (Exception)
+        {
+            return -1;
         }
     }
 
@@ -128,6 +211,10 @@ public static class HelperServer
 
         var request = HelperProtocol.ParseRequest(envelope.Body);
         if (request is null) return Refuse("The request body could not be read");
+
+        // One line per served request: this is the proof in the report that the helper is
+        // actually doing the work, and which op it did, without reading anything else.
+        Log.Info($"Helper: serving '{request.Op}'");
 
         return request.Op switch
         {

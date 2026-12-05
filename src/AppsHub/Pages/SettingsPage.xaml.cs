@@ -218,6 +218,7 @@ public sealed partial class SettingsPage : Page
             text.AppendLine($"Fallback source: {settings.FallbackSource}");
             text.AppendLine($"Window: {settings.WindowWidth}x{settings.WindowHeight}, maximized={settings.WindowMaximized}");
             text.AppendLine($"Helper: registered={state.Registered}, running={state.Running}, task={state.TaskExe}");
+            text.AppendLine($"Helper task principal: {HelperTask.Principal}");
             text.AppendLine($"Data folder: {Log.DataDirectory}");
             text.AppendLine($"Install root: {InstallService.InstallRoot}");
             text.AppendLine("Installed: " + (installed.Count == 0

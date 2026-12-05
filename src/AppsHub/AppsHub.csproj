@@ -16,7 +16,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.26</Version>
+    <Version>0.1.27</Version>
     <Product>Apps Hub</Product>
     <Company>Apps Hub</Company>
     <FileDescription>Apps Hub</FileDescription>
@@ -50,6 +50,12 @@
     </Content>
     <Content Include="Assets\hub-48.png" Condition="Exists('Assets\hub-48.png')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- The Premiere panel. Written to %APPDATA%\Adobe\UXP\Plugins\External at every
+         start, so these files have to travel with the exe in both build and publish. -->
+    <Content Include="Panel\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
 

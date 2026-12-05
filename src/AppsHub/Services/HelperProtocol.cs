@@ -51,7 +51,13 @@ public sealed class HelperReply
 /// </summary>
 public static class HelperProtocol
 {
-    public const string PipeName = "AppsHub-helper-v1";
+    /// <summary>
+    /// The Hub creates this pipe and the elevated helper connects to it, which is the opposite
+    /// of how it worked through 0.1.26. The name changed with the direction on purpose: the old
+    /// name is held by whatever helper an earlier build left running, and a name nobody holds
+    /// cannot be refused.
+    /// </summary>
+    public const string PipeName = "AppsHub-helper-v2";
 
     /// <summary>Everything this build's helper understands. Advertised in the ping reply.</summary>
     public static readonly string[] SupportedOps = { "ping", "install", "prune", "register-task", "uninstall" };
@@ -117,6 +123,13 @@ public static class HelperProtocol
             return false;
         }
     }
+
+    /// <summary>
+    /// The type, the Windows error code and the message, so a failure in the report names
+    /// exactly what Windows refused instead of only its sentence.
+    /// </summary>
+    public static string Describe(Exception ex) =>
+        $"{ex.GetType().Name} 0x{ex.HResult:X8}: {ex.Message}";
 
     public static string SerializeRequest(HelperRequest request) => JsonSerializer.Serialize(request, Options);
 

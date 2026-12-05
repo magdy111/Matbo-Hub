@@ -27,6 +27,15 @@ public static class HelperTask
 {
     public const string TaskName = "AppsHub\\Helper";
 
+    /// <summary>
+    /// The account, run level and logon type the task was registered with, read from its own XML.
+    /// This is the fact that decides whether an elevated helper can be reached at all, so it goes
+    /// in the report rather than being guessed at from the outside.
+    /// </summary>
+    public static string Principal { get; private set; } = "not read yet";
+
+    private static bool _principalLogged;
+
     public static bool IsElevated()
     {
         try
@@ -48,16 +57,45 @@ public static class HelperTask
             return false;
         }
 
-        // Highest privileges, at logon, for this user: the helper then does the writing
-        // under Program Files without a prompt. /F replaces any earlier registration.
+        // Highest privileges, at logon, for this user, in this user's own session: the helper
+        // then does the writing under Program Files without a prompt. /IT is the part that
+        // matters: without it the task runs with a non-interactive token, where a packaged
+        // runtime app can die before it writes its first line, which is exactly what the log
+        // from 0.1.24 shows - the task "Started" and nothing followed. /F replaces any earlier
+        // registration.
         var arguments =
             $"/Create /TN \"{TaskName}\" /TR \"\\\"{exePath}\\\" --helper-serve\" " +
-            "/SC ONLOGON /RL HIGHEST /F";
+            "/SC ONLOGON /RL HIGHEST /IT /F";
 
         var (code, output) = Run(arguments, unicode: false);
         message = code == 0 ? "Registered" : $"Windows would not create the task ({OneLine(output)})";
         Log.Info($"Helper task: create exited {code}: {OneLine(output)}");
         return code == 0;
+    }
+
+    private static string Field(System.Xml.Linq.XElement? parent, string name)
+    {
+        if (parent is null) return "";
+        var element = parent.Elements()
+            .FirstOrDefault(e => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return (element?.Value ?? "").Trim();
+    }
+
+    /// <summary>
+    /// Used only from an elevated process: the setup exe, the one-time registration, or an
+    /// elevated install. It ends whatever the old task started, deletes the task and creates it
+    /// again. Without the end, a helper left running by an older registration keeps the task from
+    /// starting the new one, because a logon task ignores a second start while one is running.
+    /// </summary>
+    public static bool Replace(string exePath, out string message)
+    {
+        var (endCode, endOutput) = Run($"/End /TN \"{TaskName}\"", unicode: false);
+        Log.Info($"Helper task: end exited {endCode}: {OneLine(endOutput)}");
+
+        var (deleteCode, deleteOutput) = Run($"/Delete /TN \"{TaskName}\" /F", unicode: false);
+        Log.Info($"Helper task: delete exited {deleteCode}: {OneLine(deleteOutput)}");
+
+        return Register(exePath, out message);
     }
 
     public static bool Delete(out string message)
@@ -95,10 +133,27 @@ public static class HelperTask
             var command = document.Descendants()
                 .FirstOrDefault(e => e.Name.LocalName.Equals("Command", StringComparison.OrdinalIgnoreCase));
             exePath = (command?.Value ?? "").Trim().Trim('"');
+
+            // The Principal element, not any UserId: a logon trigger carries a UserId of its own,
+            // and reading that one would answer a different question than the one being asked.
+            var principal = document.Descendants()
+                .FirstOrDefault(e => e.Name.LocalName.Equals("Principal", StringComparison.OrdinalIgnoreCase));
+
+            var user = Field(principal, "UserId");
+            var run = Field(principal, "RunLevel");
+            var logon = Field(principal, "LogonType");
+            Principal = $"{user} run={run} logon={logon}";
+
+            if (!_principalLogged)
+            {
+                _principalLogged = true;
+                Log.Info($"Helper task: principal {Principal}, runs '{exePath}'");
+            }
         }
         catch (Exception ex)
         {
-            Log.Warn($"Helper task: the task exists but its XML could not be read ({ex.Message})");
+            Principal = "unreadable";
+            Log.Warn($"Helper task: the task exists but its XML could not be read ({HelperProtocol.Describe(ex)})");
         }
 
         return true;

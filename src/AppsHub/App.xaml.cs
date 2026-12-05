@@ -113,6 +113,11 @@ public partial class App : Application
             // downloads. Failing here changes nothing about the start.
             _ = Task.Run(() => Housekeeping.Run("appshub"));
 
+            // The Premiere panel: written into the folder Premiere loads from, handed the open
+            // project's scenes and thumbnails, and put back when a Premiere update or a wiped
+            // UXP cache dropped it. Nobody is asked anything, and a failure is only a log line.
+            _ = Task.Run(() => PanelInstall.Ensure());
+
             // A report kept because the machine was offline goes now, once, in the background.
             _ = Task.Run(() => AutoReport.FlushAsync());
 
@@ -333,7 +338,7 @@ public partial class App : Application
         if (args.Any(a => a.Equals("--helper-register", StringComparison.OrdinalIgnoreCase)))
         {
             var exe = Environment.ProcessPath ?? "";
-            var ok = HelperTask.Register(exe, out var message);
+            var ok = HelperTask.Replace(exe, out var message);
             Log.Info($"Helper register: ok={ok} {message}");
 
             if (ok)
@@ -387,7 +392,7 @@ public partial class App : Application
         if (result.Ok && string.Equals(id, "appshub", StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrEmpty(result.ExePath))
         {
-            var registered = HelperTask.Register(result.ExePath, out var message);
+            var registered = HelperTask.Replace(result.ExePath, out var message);
             Log.Info($"Elevated install: helper registration ok={registered} {message}");
 
             if (registered)
