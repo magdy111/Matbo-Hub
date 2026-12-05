@@ -129,11 +129,15 @@ internal static class AppCard
         return border;
     }
 
-    /// <summary>The card surface, so a plain panel can sit next to a card and look the same.</summary>
-    public static Brush Background() => Brush("CardBackgroundFillColorDefaultBrush", "SolidBackgroundFillColorBaseBrush");
+    /// <summary>
+    /// The panel surface, so a plain panel can sit next to a card and look the same. It is the
+    /// neutral the shelf uses, not a theme lookup: the shell is pinned dark, and a looked-up
+    /// card brush came back light on a dark page, which left white text on a pale panel.
+    /// </summary>
+    public static Brush Background() => new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x26, 0x26, 0x26));
 
-    /// <summary>The card edge, matching <see cref="Background"/>.</summary>
-    public static Brush Stroke() => Brush("CardStrokeColorDefaultBrush", "DividerStrokeColorDefaultBrush");
+    /// <summary>The panel edge, matching <see cref="Background"/>.</summary>
+    public static Brush Stroke() => new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x3C, 0x3C, 0x3C));
 
     public static string ActionLabel(AppRow row)
     {
