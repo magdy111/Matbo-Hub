@@ -4,7 +4,7 @@ using AppsHub.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.UI.Text;
+using Microsoft.UI.Text;
 
 namespace AppsHub.Pages;
 
@@ -28,8 +28,8 @@ internal static class AppCard
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(14),
-            Background = Brush("CardBackgroundFillColorDefaultBrush", "SolidBackgroundFillColorBaseBrush"),
-            BorderBrush = Brush("CardStrokeColorDefaultBrush", "DividerStrokeColorDefaultBrush")
+            Background = Background(),
+            BorderBrush = Stroke()
         };
 
         var grid = new Grid { ColumnSpacing = 12 };
@@ -82,6 +82,12 @@ internal static class AppCard
         border.PointerPressed += (_, _) => open(row);
         return border;
     }
+
+    /// <summary>The card surface, so a plain panel can sit next to a card and look the same.</summary>
+    public static Brush Background() => Brush("CardBackgroundFillColorDefaultBrush", "SolidBackgroundFillColorBaseBrush");
+
+    /// <summary>The card edge, matching <see cref="Background"/>.</summary>
+    public static Brush Stroke() => Brush("CardStrokeColorDefaultBrush", "DividerStrokeColorDefaultBrush");
 
     public static string ActionLabel(AppRow row)
     {

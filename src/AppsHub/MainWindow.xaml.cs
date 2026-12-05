@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
-using Windows.UI.Text;
+using Microsoft.UI.Text;
 
 namespace AppsHub;
 
@@ -286,6 +286,21 @@ public sealed partial class MainWindow : Window
         ContentFrame.BackStack.Clear();
         UpdateRail();
     }
+
+    /// <summary>Open the Builder page. On a machine that is not his there is nothing to open.</summary>
+    public void ShowBuilder()
+    {
+        if (!BuilderGate.IsUnlocked())
+        {
+            Navigate("apps");
+            return;
+        }
+
+        Navigate("builder");
+    }
+
+    /// <summary>Open the apps page from anywhere.</summary>
+    public void ShowApps() => Navigate("apps");
 
     private void UpdateRail()
     {
