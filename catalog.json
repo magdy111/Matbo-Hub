@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T06:24:31.6652174Z",
+  "generated": "2026-12-05T06:25:40.3742359Z",
   "apps": [
     {
       "id": "video-assets",
@@ -33,9 +33,27 @@
       "size": 12195303,
       "sha256": "2204c2df20242e4da98bb19d90e7e1cbcfffe42bd607c7454dbaf274c53c0a12",
       "prerelease": false,
-      "published": "2026-12-05T06:24:31.6395700Z",
+      "published": "2026-12-05T06:24:31.63957Z",
       "notes": "# 0.1.27\r\n\r\n\n- The helper answers again, and this time the reason is written down: the Hub opens the pipe and the elevated helper connects to it, instead of the helper opening a pipe the Hub was never allowed to use. Installs, uninstalls and the cleanup of old folders no longer need a Windows permission prompt.\r\n- Old version folders under Program Files are removed at start-up through that helper, so 0.1.17, 0.1.20 and 0.1.22 stop piling up beside the current copy.\r\n- Running the setup again, or taking this update, ends any helper an older version left running and points the scheduled task at this build, so two of them can never get in each other's way.\r\n- The log records what used to be guesswork: the account, run level and logon type of the scheduled task, the account and session the helper runs as, one line for every request it serves, and the exact Windows error with its code when something is refused.\r\n\r\n- A Premiere Pro panel now ships with the Hub. When Premiere is installed, the Hub writes the panel into Premiere's own plugin folder at every start, keeps it up to date with the open project's scenes and their pictures, and puts it back when a Premiere update or a wiped plugin cache drops it. On a machine without Premiere nothing happens at all, and a failure is one line in the log.",
       "notesAr": "- المساعد المرتفع الصلاحيات يجيب من جديد، والسبب مكتوب هذه المرة: الهاب هو من يفتح أنبوب الاتصال والمساعد هو من يتصل به، بدل أن يفتح المساعد أنبوبًا لا يُسمح للهاب باستخدامه. التثبيت والإزالة وحذف المجلدات القديمة لم تعد تحتاج نافذة صلاحيات من ويندوز.\r\n- المجلدات القديمة داخل Program Files تُحذف عند التشغيل عبر المساعد، فلم تعد 0.1.17 و0.1.20 و0.1.22 تتكدس بجانب النسخة الحالية.\r\n- إعادة تشغيل المثبّت أو أخذ هذا التحديث يُنهي أي مساعد تركته نسخة أقدَم ويعيد توجيه المهمة المجدولة إلى هذه النسخة، فلا يتعارض اثنان أبدًا.\r\n- السجل صار يسجّل ما كان تخمينًا: حساب المهمة المجدولة ومستوى تشغيلها ونوع تسجيل الدخول، والحساب والجلسة التي يعمل بها المساعد، وسطرًا لكل طلب يخدمه، ورمز خطأ ويندوز بالضبط عند أي رفض.\r\n- لوحة لـ Premiere Pro تُنشر الآن مع الهاب. إن كان Premiere مثبتًا، يكتب الهاب اللوحة في مجلد إضافات Premiere عند كل تشغيل، ويحدّثها بمشاهد المشروع المفتوح وصورها، ويعيدها إن أسقطها تحديث لـ Premiere أو مسحٌ لذاكرة الإضافات. وعلى جهاز بلا Premiere لا يحدث شيء على الإطلاق، وأي خطأ يبقى سطرًا في السجل."
+    },
+    {
+      "id": "project-archiver",
+      "version": "0.1.0",
+      "tag": "project-archiver-v0.1.0",
+      "asset": "projectarchiver-win-x64-0.1.0.zip",
+      "icon": "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.1.0/project-archiver-icon-256.png",
+      "screenshots": [
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.1.0/project-archiver-1-scan.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.1.0/project-archiver-2-archived.png",
+        "https://github.com/magdy111/Matbo-Hub/releases/download/project-archiver-v0.1.0/project-archiver-3-restore.png"
+      ],
+      "size": 118506260,
+      "sha256": "485dc48bc5732ea0f00abd7be05ff7765ad78e024921dbed074ad4d860ca2258",
+      "prerelease": false,
+      "published": "2026-12-05T06:25:40.3709728Z",
+      "notes": "# Project Archiver 0.1.0\r\n\r\n\n- **Archives a Premiere Pro project with the media it uses.** Pick a .prproj and the app reads which clips the sequences actually reach. Clips that sit in the folder but are not used are left out, and the count is shown before anything is copied.\r\n- **One archive, checked.** The media, the project and a report go into one .zip. Every file is hashed while it is copied and checked again from the finished archive.\r\n- **Missing files do not stop it.** They are listed in the app and in the archive's report, and the rest is archived.\r\n- **Restore relinks the project.** The media is written to a folder you choose and the project's file paths are rewritten to it, so it opens without Media Offline.\r\n- **Nothing is overwritten without asking.** Identical files are skipped. A file that differs is shown to you first: keep both, replace, or cancel. Free space is checked before anything is written.\r\n- **Arabic and English interface, dark.** Your files are only read. Nothing is uploaded.\r\n- **Limits of this first version:** only .prproj. After Effects links, Dynamic Link compositions and image sequences are not followed.",
+      "notesAr": "- **يؤرشف مشروع Premiere Pro مع الوسائط التي يستخدمها.** تختار ملف .prproj فيقرأ التطبيق المقاطع التي تصل إليها التسلسلات فعلًا. المقاطع الموجودة في المجلد وغير المستخدمة تُستبعد، ويظهر عددها قبل نسخ أي شيء.\r\n- **أرشيف واحد مفحوص.** تُجمع الوسائط والمشروع وتقرير في ملف .zip واحد. يُحسب بصمة كل ملف أثناء النسخ ويُفحص مرة أخرى من الأرشيف النهائي.\r\n- **الملفات المفقودة لا توقف العملية.** تُعرض في التطبيق وفي تقرير الأرشيف، ويُؤرشف الباقي.\r\n- **الاستعادة تعيد ربط المشروع.** تُكتب الوسائط في مجلد تختاره وتُعدَّل مسارات المشروع إليه، فيُفتح دون ظهور Media Offline.\r\n- **لا يُستبدل شيء دون سؤالك.** الملفات المتطابقة تُتخطى. والملف المختلف يُعرض عليك أولًا: الاحتفاظ بالنسختين أو الاستبدال أو الإلغاء. وتُفحص المساحة الفارغة قبل الكتابة.\r\n- **واجهة عربية وإنجليزية داكنة.** ملفاتك تُقرأ فقط ولا يُرفع شيء إلى الإنترنت.\r\n- **حدود هذا الإصدار الأول:** ملفات .prproj فقط. روابط After Effects وتركيبات Dynamic Link وتسلسلات الصور لا تُتبع."
     }
   ]
 }
