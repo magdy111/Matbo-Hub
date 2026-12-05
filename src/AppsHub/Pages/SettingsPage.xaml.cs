@@ -20,7 +20,8 @@ public sealed partial class SettingsPage : Page
             LanguageBox.SelectedIndex = Localization.IsArabic ? 1 : 0;
         };
         Load();
-        VersionText.Text = "AppsHub 0.1.19.1 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub " + (typeof(SettingsPage).Assembly.GetName().Version?.ToString() ?? "unknown") +
+                           " · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }
 
@@ -90,6 +91,7 @@ public sealed partial class SettingsPage : Page
         PrimaryBox.Text = settings.PrimarySource;
         FallbackBox.Text = settings.FallbackSource;
         ChannelBox.SelectedIndex = string.Equals(settings.Channel, "beta", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        AutoReportToggle.IsOn = settings.AutoReport;
         FillIntervals(settings.CheckIntervalMinutes);
     }
 
@@ -138,6 +140,7 @@ public sealed partial class SettingsPage : Page
         settings.PrimarySource = PrimaryBox.Text.Trim();
         settings.FallbackSource = FallbackBox.Text.Trim();
         settings.Channel = ChannelBox.SelectedIndex == 1 ? "beta" : "stable";
+        settings.AutoReport = AutoReportToggle.IsOn;
         settings.CheckIntervalMinutes = Intervals[Math.Clamp(IntervalBox.SelectedIndex, 0, Intervals.Length - 1)];
 
         SettingsStore.Save(settings);

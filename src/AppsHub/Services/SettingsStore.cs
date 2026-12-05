@@ -25,6 +25,13 @@ public sealed class HubSettings
     /// </summary>
     public string LogEndpoint { get; set; } = "";
 
+    /// <summary>
+    /// The log goes to the server by itself when something fails: an app that would not install,
+    /// the Hub coming down, or a new build that did not start. On unless it is switched off, and
+    /// what it sends is exactly what the report button sends.
+    /// </summary>
+    public bool AutoReport { get; set; } = true;
+
     /// <summary>The window comes back the size it was left, on the screen it opens on.</summary>
     public int WindowWidth { get; set; } = 1120;
     public int WindowHeight { get; set; } = 740;

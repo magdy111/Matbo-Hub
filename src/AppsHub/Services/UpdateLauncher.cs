@@ -122,6 +122,9 @@ public static class UpdateLauncher
             return;
         }
 
+        // A release that will not start is the failure worth hearing about before anyone asks.
+        AutoReport.Failure("startup", id, $"{newVersion} did not start, {previousVersion} was put back", waitForSend: true);
+
         HealthWatch.Clear();
         InstallService.SetPointer(id, previousVersion);
         ShortcutService.PointAt(previousExe);

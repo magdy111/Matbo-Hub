@@ -55,6 +55,11 @@ public static class Log
             // ignore
         }
 
+        // The report goes by itself for this one. A process on its way out cannot wait for a
+        // background task, so the queue entry is written first and the send gets a short
+        // deadline; anything left over goes on the next start.
+        AutoReport.Failure("crash", "appshub", context + detail, waitForSend: true);
+
         if (showBox)
         {
             NativeMessageBox.ShowError(

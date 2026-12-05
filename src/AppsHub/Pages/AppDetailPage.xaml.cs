@@ -227,6 +227,8 @@ public sealed partial class AppDetailPage : Page
 
         if (!install.Ok)
         {
+            // A failed install is one of the things the Hub reports without being asked.
+            AutoReport.Failure("install", _entry.Id, $"Install failed: {install.Message}");
             SetStatus(InfoBarSeverity.Error, Localization.T("detail.installfailed"), install.Message);
             ShowError(install.Message);
             return;

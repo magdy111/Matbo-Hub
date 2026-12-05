@@ -42,6 +42,28 @@ public sealed class LogReportResult
 }
 
 /// <summary>
+/// One POST to the Worker, as it came back. The status matters to the automatic path: 429 is
+/// the server asking everyone to slow down, and anything else is either done or worth a retry.
+/// </summary>
+public sealed class LogReportAttempt
+{
+    public bool Ok { get; init; }
+
+    /// <summary>The HTTP status, or 0 when the server was never reached.</summary>
+    public int Status { get; init; }
+
+    /// <summary>What the server asked to wait, in seconds. Zero when it did not say.</summary>
+    public int RetryAfterSeconds { get; init; }
+
+    public int Number { get; init; }
+
+    public string IssueUrl { get; init; } = "";
+
+    /// <summary>Short text for the log: the issue number, or why it did not go.</summary>
+    public string Message { get; init; } = "";
+}
+
+/// <summary>
 /// One click on the report button: the log goes to the Worker, the Worker opens an issue in
 /// the logs repository. If the Worker is unreachable the pre-filled GitHub page opens instead,
 /// and if the text does not fit in a URL it goes to the clipboard. The button never does nothing.
@@ -96,8 +118,16 @@ public static class LogReport
         var endpoint = Endpoint();
         if (endpoint.Length > 0)
         {
-            var sent = await PostAsync(endpoint, appId, appVersion, title, summary, log).ConfigureAwait(false);
-            if (sent is not null) return sent;
+            var attempt = await PostAsync(endpoint, appId, appVersion, "log", title, summary, log).ConfigureAwait(false);
+            if (attempt.Ok)
+            {
+                return new LogReportResult
+                {
+                    Outcome = LogReportOutcome.Sent,
+                    Message = attempt.Number > 0 ? $"#{attempt.Number}" : "sent",
+                    IssueUrl = attempt.IssueUrl
+                };
+            }
         }
         else
         {
@@ -107,8 +137,26 @@ public static class LogReport
         return Fallback(title, summary, log);
     }
 
-    private static async Task<LogReportResult?> PostAsync(string endpoint, string appId, string appVersion,
-        string title, string summary, string log)
+    /// <summary>
+    /// The server only, for the automatic path: no browser, no clipboard, nothing on screen and
+    /// nothing that waits for a person. The status comes back so the caller can tell "the
+    /// machine is offline, keep it for later" from "the server asked to slow down".
+    /// </summary>
+    public static async Task<LogReportAttempt> PostOnlyAsync(string appId, string appVersion, string kind,
+        string summary, string log)
+    {
+        var endpoint = Endpoint();
+        if (endpoint.Length == 0)
+        {
+            return new LogReportAttempt { Message = "no endpoint is set" };
+        }
+
+        var title = $"Report from {appId} {appVersion}";
+        return await PostAsync(endpoint, appId, appVersion, kind, title, summary, log).ConfigureAwait(false);
+    }
+
+    private static async Task<LogReportAttempt> PostAsync(string endpoint, string appId, string appVersion,
+        string kind, string title, string summary, string log)
     {
         try
         {
@@ -118,7 +166,7 @@ public static class LogReport
                 appVersion = appVersion,
                 hubVersion = HubVersion(),
                 os = $"{Environment.OSVersion.VersionString} ({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})",
-                kind = "log",
+                kind = kind,
                 summary = summary,
                 log = log
             });
@@ -134,10 +182,20 @@ public static class LogReport
             using var response = await client.SendAsync(request, CancellationToken.None).ConfigureAwait(false);
             var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
+            var status = (int)response.StatusCode;
+            var retryAfter = response.Headers.RetryAfter?.Delta is { } delta
+                ? (int)delta.TotalSeconds
+                : 0;
+
             if (!response.IsSuccessStatusCode)
             {
-                Log.Warn($"Report: the server answered {(int)response.StatusCode} {Shorten(body, 160)}");
-                return null;
+                Log.Warn($"Report: the server answered {status} {Shorten(body, 160)}");
+                return new LogReportAttempt
+                {
+                    Status = status,
+                    RetryAfterSeconds = retryAfter,
+                    Message = $"the server answered {status}"
+                };
             }
 
             using var document = JsonDocument.Parse(body);
@@ -152,21 +210,23 @@ public static class LogReport
                     : 0;
 
                 Log.Info($"Report: sent to the server, issue {number}");
-                return new LogReportResult
+                return new LogReportAttempt
                 {
-                    Outcome = LogReportOutcome.Sent,
-                    Message = number > 0 ? $"#{number}" : "sent",
-                    IssueUrl = url
+                    Ok = true,
+                    Status = status,
+                    Number = number,
+                    IssueUrl = url,
+                    Message = number > 0 ? $"#{number}" : "sent"
                 };
             }
 
             Log.Warn("Report: the server answered without ok");
-            return null;
+            return new LogReportAttempt { Status = status, Message = "the server answered without ok" };
         }
         catch (Exception ex)
         {
             Log.Warn($"Report: the server could not be reached ({ex.GetType().Name}: {ex.Message})");
-            return null;
+            return new LogReportAttempt { Message = $"{ex.GetType().Name}: {ex.Message}" };
         }
     }
 
@@ -263,6 +323,19 @@ public static class LogReport
     private static string BuildUrl(string title, string body) =>
         $"{IssuesNewUrl}?title={Uri.EscapeDataString(title)}&body={Uri.EscapeDataString(body)}";
 
+    /// <summary>The block the button sends, reused by a report that goes by itself.</summary>
+    internal static string SummaryBlock(string appId, string appName) => Summary(appId, appName, Version(appId));
+
+    internal static string HubVersionText() => HubVersion();
+
+    internal static string AppVersionText(string appId) => Version(appId);
+
+    /// <summary>The log tail as it would be sent, already cleaned.</summary>
+    internal static string TailForReport() => Tail(LogLines);
+
+    /// <summary>Takes the user's folder, the machine name and any token out of a piece of text.</summary>
+    internal static string Sanitise(string text) => SanitiseText(text);
+
     private static string Summary(string appId, string appName, string appVersion)
     {
         var installed = InstallService.CurrentVersion(appId);
@@ -323,7 +396,7 @@ public static class LogReport
         }
     }
 
-    private static string Sanitise(string text)
+    private static string SanitiseText(string text)
     {
         if (string.IsNullOrEmpty(text)) return "";
 

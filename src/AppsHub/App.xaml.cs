@@ -113,6 +113,9 @@ public partial class App : Application
             // downloads. Failing here changes nothing about the start.
             _ = Task.Run(() => Housekeeping.Run("appshub"));
 
+            // A report kept because the machine was offline goes now, once, in the background.
+            _ = Task.Run(() => AutoReport.FlushAsync());
+
             Log.Info("OnLaunched: creating the window");
             Main = new MainWindow();
             Log.Info("OnLaunched: window created");

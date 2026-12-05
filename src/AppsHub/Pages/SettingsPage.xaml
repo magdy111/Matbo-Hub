@@ -39,6 +39,15 @@
             </StackPanel>
 
             <StackPanel Spacing="6">
+                <TextBlock Tag="loc:settings.autoreport" Text="Send a report by itself when something fails"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <ToggleSwitch x:Name="AutoReportToggle" OnContent="" OffContent="" />
+                <TextBlock Tag="loc:settings.autoreport.hint" TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
+                           Text="Only when an app fails to install, or the Hub stops, or a new build does not start. One report per problem, three a day at most, and the same log the button sends: no file names, nothing about your work." />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
                 <TextBlock Tag="loc:settings.helper" Text="Elevated helper" Style="{StaticResource BodyStrongTextBlockStyle}" />
                 <TextBlock x:Name="HelperText" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75"
                            TextWrapping="Wrap" />
