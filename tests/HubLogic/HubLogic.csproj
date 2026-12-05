@@ -21,5 +21,9 @@
     <Compile Include="..\..\src\MatboHub.Windows\Services\AutoAttempts.cs" Link="Hub\AutoAttempts.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\PanelFolderSync.cs" Link="Hub\PanelFolderSync.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\SceneOverrides.cs" Link="Hub\SceneOverrides.cs" />
+    <!-- Video Assets' own key, to prove the Hub computes the same one. -->
+    <Compile Include="..\..\src\VideoAssets\Services\ThumbKey.cs" Link="VideoAssets\ThumbKey.cs" />
+    <Compile Include="..\..\src\VideoAssets\Models\Project.cs" Link="VideoAssets\Project.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\PanelThumbKeys.cs" Link="Hub\PanelThumbKeys.cs" />
   </ItemGroup>
 </Project>

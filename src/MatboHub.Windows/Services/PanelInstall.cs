@@ -550,11 +550,15 @@ public static class PanelInstall
             try { stamp = new FileInfo(fullPath).LastWriteTimeUtc.Ticks.ToString(); }
             catch (Exception) { /* a file that cannot be read still gets a key from its name */ }
 
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(relative + "|" + bytes + "|" + stamp));
-            var name = Convert.ToHexString(hash, 0, 10).ToLowerInvariant() + ".jpg";
-
+            // The app's current key first; pictures cached by an older app version use the old one.
+            var name = PanelThumbKeys.Current(fullPath, relative, bytes, stamp) + ".jpg";
             var source = Path.Combine(LocalData, "thumbs", name);
-            if (!File.Exists(source)) return "";
+            if (!File.Exists(source))
+            {
+                name = PanelThumbKeys.Legacy(relative, bytes, stamp) + ".jpg";
+                source = Path.Combine(LocalData, "thumbs", name);
+                if (!File.Exists(source)) return "";
+            }
 
             var folder = Path.Combine(dataFolder, "thumbs");
             Directory.CreateDirectory(folder);
