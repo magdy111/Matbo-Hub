@@ -183,6 +183,7 @@ public static class Workspace
     /// </summary>
     public static void Remove(string id)
     {
+        var leaving = Current is not null && Current.Id == id ? Current : null;
         Settings.Projects.RemoveAll(p => p.Id == id);
 
         if (Settings.CurrentId == id)
@@ -191,6 +192,9 @@ public static class Workspace
             Current = string.IsNullOrEmpty(Settings.CurrentId) ? null : IndexService.Load(Settings.CurrentId);
         }
 
+        // Whatever was typed into the project being removed is written before it leaves the
+        // screen, otherwise the last edit is lost.
+        if (leaving is not null) IndexService.Save(leaving);
         Save();
         Changed?.Invoke(null, EventArgs.Empty);
     }
