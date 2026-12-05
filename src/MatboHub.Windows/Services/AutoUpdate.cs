@@ -78,7 +78,21 @@ public static class AutoUpdate
             return;
         }
 
-        var row = updates.Rows.FirstOrDefault(r => r.HasUpdate && r.CanInstall && !Attempted(settings, r));
+        // An app that is in the middle of work is never closed for an update. It is skipped
+        // here and looked at again on the next check, once it is idle.
+        var candidates = updates.Rows.ToList();
+        AppRow? row = null;
+        foreach (var candidate in candidates)
+        {
+            row = await Task.Run(() => AutoUpdateGate.PickRow(
+                new[] { candidate },
+                r => r.HasUpdate && r.CanInstall && !Attempted(settings, r),
+                r => string.Equals(r.Id, "matbo-hub", StringComparison.OrdinalIgnoreCase),
+                r => AppActivity.CheckAsync(r.Id, CurrentFolder(r.Id)).GetAwaiter().GetResult(),
+                (r, why) => Log.Info($"Auto: {r.Id} {r.AvailableVersion} is waiting, the app is busy ({why})")));
+            if (row is not null) break;
+        }
+
         if (row is null) return;
 
         var entry = AppRegistry.All.FirstOrDefault(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
@@ -163,13 +177,32 @@ public static class AutoUpdate
         InstalledAppsService.Sync();
 
         var oldFolder = System.IO.Path.Combine(InstallService.AppRoot(row.Id), previous);
-        if (!string.IsNullOrEmpty(previous) && AppRelauncher.IsRunningUnder(oldFolder))
+        if (!string.IsNullOrEmpty(previous))
         {
-            AppRelauncher.CloseUnder(oldFolder, TimeSpan.FromSeconds(5));
-            AppRelauncher.Start(install.ExePath);
+            // Looked at again now: the download took time, and the app may have started work.
+            var now = await AppActivity.CheckAsync(row.Id, oldFolder);
+            switch (AutoUpdateGate.DecideAfterInstall(now))
+            {
+                case AutoUpdateGate.AfterInstall.LeaveRunning:
+                    Log.Info($"Auto: {row.Id} is busy ({now.Reason}), the new version is installed and it keeps running; it starts on the new version next time");
+                    break;
+                case AutoUpdateGate.AfterInstall.Relaunch:
+                    // No kill: a copy that does not close on request keeps running.
+                    if (AppRelauncher.CloseUnder(oldFolder, TimeSpan.FromSeconds(10), allowKill: false))
+                        AppRelauncher.Start(install.ExePath);
+                    else
+                        Log.Info($"Auto: {row.Id} did not close, it keeps running on the old version");
+                    break;
+            }
         }
 
         Status = "";
+    }
+
+    private static string CurrentFolder(string id)
+    {
+        var version = InstallService.CurrentVersion(id);
+        return string.IsNullOrEmpty(version) ? "" : System.IO.Path.Combine(InstallService.AppRoot(id), version);
     }
 
     private static bool Attempted(HubSettings settings, AppRow row) =>

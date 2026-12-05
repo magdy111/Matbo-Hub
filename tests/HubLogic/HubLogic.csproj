@@ -12,5 +12,7 @@
     <Compile Include="..\..\src\MatboHub.Windows\Services\Log.cs" Link="Hub\Log.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\PendingMarker.cs" Link="Hub\PendingMarker.cs" />
     <Compile Include="..\..\src\MatboHub.Windows\Services\AutoUpdateGate.cs" Link="Hub\AutoUpdateGate.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\AppActivity.cs" Link="Hub\AppActivity.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\AppRelauncher.cs" Link="Hub\AppRelauncher.cs" />
   </ItemGroup>
 </Project>

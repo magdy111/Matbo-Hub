@@ -45,16 +45,54 @@ public static class AppRelauncher
         return false;
     }
 
-    /// <summary>Asks each copy to close, then ends the ones that ignored it.</summary>
-    public static void CloseUnder(string versionFolder, TimeSpan grace)
+    /// <summary>The processes running from this version folder. The caller disposes them.</summary>
+    public static System.Collections.Generic.List<Process> FindUnder(string versionFolder)
     {
-        if (string.IsNullOrEmpty(versionFolder)) return;
+        var found = new System.Collections.Generic.List<Process>();
+        if (string.IsNullOrEmpty(versionFolder)) return found;
 
         var root = Path.GetFullPath(versionFolder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var names = ExeNamesIn(versionFolder);
-        if (names.Length == 0) return;
+        if (names.Length == 0) return found;
+
+        foreach (var process in Process.GetProcesses())
+        {
+            var keep = false;
+            try
+            {
+                if (NameMatches(process, names))
+                {
+                    var path = process.MainModule?.FileName ?? "";
+                    keep = path.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (Exception)
+            {
+                // Not ours to judge.
+            }
+
+            if (keep) found.Add(process);
+            else process.Dispose();
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// Asks each copy to close. With allowKill, the ones that ignored the request are ended;
+    /// without it nothing is ever ended, and a copy that did not close counts as still running.
+    /// Returns true when nothing is left running from the folder.
+    /// </summary>
+    public static bool CloseUnder(string versionFolder, TimeSpan grace, bool allowKill = true)
+    {
+        if (string.IsNullOrEmpty(versionFolder)) return true;
+
+        var root = Path.GetFullPath(versionFolder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var names = ExeNamesIn(versionFolder);
+        if (names.Length == 0) return true;
 
         var closed = 0;
+        var left = 0;
 
         foreach (var process in Process.GetProcesses())
         {
@@ -76,6 +114,13 @@ public static class AppRelauncher
                     continue;
                 }
 
+                if (!allowKill)
+                {
+                    left++;
+                    Log.Info($"Update: {Path.GetFileName(path)} (pid {process.Id}) did not close, leaving it running");
+                    continue;
+                }
+
                 process.Kill(entireProcessTree: true);
                 process.WaitForExit(5000);
                 closed++;
@@ -83,6 +128,7 @@ public static class AppRelauncher
             }
             catch (Exception ex)
             {
+                left++;
                 Log.Warn($"Update: a running copy could not be closed ({ex.Message})");
             }
             finally
@@ -91,7 +137,8 @@ public static class AppRelauncher
             }
         }
 
-        if (closed == 0) Log.Info("Update: nothing was running from the old folder");
+        if (closed == 0 && left == 0) Log.Info("Update: nothing was running from the old folder");
+        return left == 0;
     }
 
     /// <summary>

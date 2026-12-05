@@ -339,6 +339,18 @@ public sealed partial class AppDetailPage : Page
                             !string.Equals(_entry.Id, "matbo-hub", StringComparison.OrdinalIgnoreCase) &&
                             AppRelauncher.IsRunningUnder(oldFolder);
 
+        // A running app that is in the middle of work is not closed without asking.
+        var agreedToClose = false;
+        if (appWasRunning)
+        {
+            var activity = await AppActivity.CheckAsync(_entry.Id, oldFolder);
+            if (activity.Busy)
+            {
+                if (!await AskToCloseBusyAsync(_entry.Name, activity.Reason)) return;
+                agreedToClose = true;
+            }
+        }
+
         // In the profile rather than %TEMP%, so a download that stops can resume on the
         // next attempt instead of being cleaned up by Windows.
         var temp = Path.Combine(Log.DataDirectory, "downloads", $"{_entry.Id}-{_release.Version}");
@@ -430,6 +442,16 @@ public sealed partial class AppDetailPage : Page
         // window in front of him is the new build and not the old one.
         if (appWasRunning)
         {
+            // Looked at again: the download took time, and work may have started since the
+            // first look. Only a person who said yes to closing it has closed a busy app.
+            var now = agreedToClose ? default : await AppActivity.CheckAsync(_entry.Id, oldFolder);
+            if (!agreedToClose && now.Busy)
+            {
+                SetStatus(InfoBarSeverity.Success, string.Format(Localization.T("detail.installed"), _entry.Name, _release.Version),
+                    string.Format(Localization.T("detail.busywarn.waiting"), _entry.Name));
+                return;
+            }
+
             SetStatus(InfoBarSeverity.Success, string.Format(Localization.T("detail.installed"), _entry.Name, _release.Version),
                 Localization.T("detail.installed.relaunching"));
             AppRelauncher.CloseUnder(oldFolder, TimeSpan.FromSeconds(5));
@@ -487,6 +509,26 @@ public sealed partial class AppDetailPage : Page
                 SetStatus(InfoBarSeverity.Warning, Localization.T("detail.reportfailed"), result.Message);
                 break;
         }
+    }
+
+    /// <summary>True when he chose to close the busy app and update anyway.</summary>
+    private async Task<bool> AskToCloseBusyAsync(string appName, string reason)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = string.Format(Localization.T("detail.busywarn.title"), appName),
+            Content = new TextBlock
+            {
+                Text = string.Format(Localization.T("detail.busywarn.body"), appName, reason),
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = Localization.T("detail.busywarn.update"),
+            CloseButtonText = Localization.T("detail.busywarn.wait"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
     }
 
     private async Task ShowReportDialog(string title, string body, string? linkText, string linkUrl)

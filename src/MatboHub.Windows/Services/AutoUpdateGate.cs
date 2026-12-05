@@ -23,4 +23,43 @@ public static class AutoUpdateGate
         if (!windowQuiet) return "the window is in use";
         return null;
     }
+
+    /// <summary>
+    /// The first row the updater may install now. An app that is running and busy is skipped,
+    /// and not marked as attempted, so the next check looks at it again. The Hub itself is
+    /// never judged by this: it has its own handoff.
+    /// </summary>
+    public static T? PickRow<T>(
+        System.Collections.Generic.IEnumerable<T> rows,
+        Func<T, bool> eligible,
+        Func<T, bool> isHub,
+        Func<T, AppActivity.Activity> activity,
+        Action<T, string> deferred) where T : class
+    {
+        foreach (var row in rows)
+        {
+            if (!eligible(row)) continue;
+            if (isHub(row)) return row;
+
+            var state = activity(row);
+            if (state.Busy)
+            {
+                deferred(row, state.Reason);
+                continue;
+            }
+
+            return row;
+        }
+
+        return null;
+    }
+
+    public enum AfterInstall { Nothing, Relaunch, LeaveRunning }
+
+    /// <summary>
+    /// What to do with a running copy once its update is installed. A copy that turned busy
+    /// while the download ran is left alone; it picks up the new version the next time it starts.
+    /// </summary>
+    public static AfterInstall DecideAfterInstall(AppActivity.Activity now) =>
+        !now.Running ? AfterInstall.Nothing : now.Busy ? AfterInstall.LeaveRunning : AfterInstall.Relaunch;
 }
