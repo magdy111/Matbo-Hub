@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the Matbo's Hub log Worker with the Cloudflare API.
+# Deploy the MatboHub log Worker with the Cloudflare API.
 #
 #   ./deploy-api.sh <cf-token-file> <github-token-file>
 #

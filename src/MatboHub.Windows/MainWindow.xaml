@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="Matbo's Hub">
+    Title="MatboHub">
 
     <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
@@ -20,7 +20,7 @@
                     <Image x:Name="AppLogo" Stretch="Uniform" Visibility="Collapsed" />
                     <FontIcon x:Name="AppLogoGlyph" Glyph="&#xE71D;" FontSize="{StaticResource IconS}" />
                 </Grid>
-                <TextBlock Text="Matbo's Hub" Style="{StaticResource TextCaptionStyle}" VerticalAlignment="Center" />
+                <TextBlock Text="MatboHub" Style="{StaticResource TextCaptionStyle}" VerticalAlignment="Center" />
             </StackPanel>
         </Grid>
 

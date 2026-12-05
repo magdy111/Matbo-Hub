@@ -34,7 +34,7 @@ public static class AppRegistry
             Name = "Video Assets",
             Description = "A project folder, scene by scene, with a note and the script beside the frames, favourites, and the shots you already used.",
             Glyph = "\uE714",
-            Repo = "magdy111/Matbo-Hub",
+            Repo = "magdy111/MatboHub",
             DataFolder = "VideoAssets",
             Notes = "The first real Windows app. Installs to Program Files\\MatboHub\\apps\\video-assets."
         },
@@ -44,16 +44,16 @@ public static class AppRegistry
             Name = "Project Archiver",
             Description = "Archive finished projects and the media they use, then restore them later.",
             Glyph = "\uE7B8",
-            Repo = "magdy111/Matbo-Hub",
+            Repo = "magdy111/MatboHub",
             Notes = "Public repository, created by the user on 2026-12-04. No Windows build yet."
         },
         new RegistryEntry
         {
             Id = "matbo-hub",
-            Name = "Matbo's Hub",
+            Name = "MatboHub",
             Description = "The hub itself. Keep it current and it keeps everything else current.",
             Glyph = "\uE80F",
-            Repo = "magdy111/Matbo-Hub",
+            Repo = "magdy111/MatboHub",
             Notes = "The Hub releases live in the same repository as Project Archiver, one release per app version."
         }
     };

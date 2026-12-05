@@ -217,7 +217,7 @@ public static class Localization
 
         // detail page
         ["detail.back"] = ("Apps", "التطبيقات"),
-        ["detail.publisher"] = ("Matbo's Hub", "Matbo's Hub"),
+        ["detail.publisher"] = ("MatboHub", "MatboHub"),
         ["detail.whatsnew"] = ("What's new", "ما الجديد"),
         ["detail.shots"] = ("Screenshots", "لقطات الشاشة"),
         ["detail.shots.empty"] = ("No screenshots for this app yet.", "لا توجد لقطات لهذا التطبيق بعد."),
@@ -321,7 +321,7 @@ public static class Localization
         // builder page status lines
         ["builder.notbuilt"] = ("Not built yet", "لم يُبنَ بعد"),
         ["builder.builtlocal"] = ("Built locally, {0}", "بُني محليًا، {0}"),
-        ["shell.tray"] = ("Matbo's Hub is still running in the tray. Exit from the tray icon stops it.", "لا يزال Matbo's Hub يعمل في شريط المهام. الإنهاء من أيقونة الشريط هو ما يوقفه."),
+        ["shell.tray"] = ("MatboHub is still running in the tray. Exit from the tray icon stops it.", "لا يزال MatboHub يعمل في شريط المهام. الإنهاء من أيقونة الشريط هو ما يوقفه."),
 
         // updates page
         ["updates.title"] = ("Updates", "التحديثات"),

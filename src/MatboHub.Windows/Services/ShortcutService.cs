@@ -19,7 +19,7 @@ public static class ShortcutService
         Environment.GetFolderPath(Environment.SpecialFolder.Programs);
 
     /// <summary>The Hub's own entry.</summary>
-    public static string ShortcutPath => Path.Combine(ProgramsFolder, "Matbo's Hub.lnk");
+    public static string ShortcutPath => Path.Combine(ProgramsFolder, "MatboHub.lnk");
 
     /// <summary>An app's entry, named after what the catalog calls it.</summary>
     public static string AppShortcutPath(string displayName) =>
@@ -145,10 +145,10 @@ public static class ShortcutService
                 return;
             }
 
-            // The entry used to be called "Matbo's Hub". Drop that one so there are not two.
-            try { File.Delete(Path.Combine(ProgramsFolder, "Matbo's Hub.lnk")); } catch (Exception) { }
+            // The build called Apps Hub put a shortcut with that name here. Drop it so there are not two.
+            try { File.Delete(Path.Combine(ProgramsFolder, "Apps Hub.lnk")); } catch (Exception) { }
 
-            Write(ShortcutPath, exePath, "Matbo's Hub");
+            Write(ShortcutPath, exePath, "MatboHub");
         }
         catch (Exception ex)
         {

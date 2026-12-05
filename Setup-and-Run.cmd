@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title Matbo's Hub - setup and run
+title MatboHub - setup and run
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
@@ -9,7 +9,7 @@ set "OUT=%ROOT%\publish"
 set "LOG=%ROOT%\setup-log.txt"
 
 type nul >>"%LOG%" 2>nul
-if not exist "%LOG%" set "LOG=%TEMP%\matbo-hub-setup-log.txt"
+if not exist "%LOG%" set "LOG=%TEMP%\matbohub-setup-log.txt"
 
 rem Keep one previous run for reference and start this run with a clean log,
 rem so the errors printed at the end belong to this run only.
@@ -21,7 +21,7 @@ type nul >>"%LOG%" 2>nul
 >>"%LOG%" echo Folder: %ROOT%
 
 echo.
-call :say "Matbo's Hub - setup and run"
+call :say "MatboHub - setup and run"
 call :say "========================"
 call :say ""
 
@@ -85,8 +85,8 @@ call :say "      Windows App Runtime 2.7: already present."
 :runtime_ok2
 call :say ""
 
-call :say "[4/4] Starting Matbo's Hub in this window."
-call :say "      This window stays busy until Matbo's Hub closes."
+call :say "[4/4] Starting MatboHub in this window."
+call :say "      This window stays busy until MatboHub closes."
 call :say "      If nothing appears after a minute, close this window and send me the log."
 call :say ""
 
@@ -94,12 +94,12 @@ call :say ""
 set "APPCODE=%ERRORLEVEL%"
 
 call :say ""
-call :say "Matbo's Hub exited with code %APPCODE%."
+call :say "MatboHub exited with code %APPCODE%."
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\explain-exit.ps1" -Code %APPCODE%
 call :say ""
 if not "%APPCODE%"=="0" goto :fail_launch
 
-call :say "If you did not see the Matbo's Hub window and its icon near the clock,"
+call :say "If you did not see the MatboHub window and its icon near the clock,"
 call :say "send me these two files:"
 call :say "  %LOG%"
 call :say "  %LOCALAPPDATA%\MatboHub\logs\hub.log"
@@ -194,7 +194,7 @@ exit /b 1
 
 :fail_runtime
 call :say ""
-call :say "ERROR: Matbo's Hub cannot start without the Windows App Runtime 2.7."
+call :say "ERROR: MatboHub cannot start without the Windows App Runtime 2.7."
 call :say "It is a one-time download of about 120 MB. Automatic, not smaller."
 call :say "If you are offline, run this again when you have a connection. Or get it by hand:"
 call :say "  %RTURL%"
@@ -216,17 +216,17 @@ goto :end_fail
 :fail_build
 call :say ""
 call :say "ERROR: the build failed. The first compiler errors are below."
-findstr /i /c:"error CS" /c:"error WMC" /c:"error MSB" "%LOG%" > "%TEMP%\matbo-hub-errors.txt" 2>nul
-if exist "%TEMP%\matbo-hub-errors.txt" type "%TEMP%\matbo-hub-errors.txt"
+findstr /i /c:"error CS" /c:"error WMC" /c:"error MSB" "%LOG%" > "%TEMP%\matbohub-errors.txt" 2>nul
+if exist "%TEMP%\matbohub-errors.txt" type "%TEMP%\matbohub-errors.txt"
 call :say ""
 call :say "Send me setup-log.txt and I will fix it."
 goto :end_fail
 
 :fail_launch
-call :say "Matbo's Hub closed with an error, so something went wrong."
+call :say "MatboHub closed with an error, so something went wrong."
 call :say ""
 if exist "%LOCALAPPDATA%\MatboHub\startup-error.txt" (
-  call :say "Matbo's Hub wrote this error report:"
+  call :say "MatboHub wrote this error report:"
   echo ------------------------------------------------------------
   type "%LOCALAPPDATA%\MatboHub\startup-error.txt"
   echo ------------------------------------------------------------
@@ -238,7 +238,7 @@ if exist "%LOCALAPPDATA%\MatboHub\logs\hub.log" (
   powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath '%LOCALAPPDATA%\MatboHub\logs\hub.log' -Tail 25"
   echo ------------------------------------------------------------
 ) else (
-  call :say "No app log exists, so Matbo's Hub stopped before it could write anything."
+  call :say "No app log exists, so MatboHub stopped before it could write anything."
 )
 call :say ""
 call :say "Send me setup-log.txt, plus startup-error.txt and hub.log if they exist."

@@ -249,7 +249,7 @@ public static class AutoReport
             // the registry is compiled in; this cannot really fail
         }
 
-        return string.IsNullOrWhiteSpace(appId) ? "Matbo's Hub" : appId;
+        return string.IsNullOrWhiteSpace(appId) ? "MatboHub" : appId;
     }
 
     private static string BuildSummary(string appId, string detail)

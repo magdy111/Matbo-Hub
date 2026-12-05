@@ -1,5 +1,5 @@
 /**
- * Matbo's Hub log intake.
+ * MatboHub log intake.
  *
  * One file. Cloudflare Workers module syntax. No dependencies. The owner's own build posts to
  * GitHub issues as before. The public build (header x-report-channel: public) is stored in KV
@@ -374,7 +374,7 @@ function buildTitle(report) {
 
 function buildBody(report) {
   const lines = [];
-  lines.push("### Matbo's Hub report");
+  lines.push("### MatboHub report");
   lines.push("");
   lines.push("| | |");
   lines.push("|---|---|");
@@ -403,7 +403,7 @@ function buildBody(report) {
     lines.push("");
   }
 
-  lines.push("_Sent by the Matbo's Hub report button. The Windows account name, the machine name, e-mail addresses and tokens are removed before it is sent, and again here._");
+  lines.push("_Sent by the MatboHub report button. The Windows account name, the machine name, e-mail addresses and tokens are removed before it is sent, and again here._");
   return lines.join("\n");
 }
 

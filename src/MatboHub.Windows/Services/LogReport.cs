@@ -379,7 +379,7 @@ public static class LogReport
     {
         var installed = InstallService.CurrentVersion(appId);
         var text = new StringBuilder();
-        text.AppendLine($"Matbo's Hub report - {appName}");
+        text.AppendLine($"MatboHub report - {appName}");
         text.AppendLine($"App: {appName} ({appId}) {appVersion}");
         text.AppendLine($"Hub version: {HubVersion()}");
         text.AppendLine($"App on disk: {(string.IsNullOrEmpty(installed) ? "not installed" : installed)}");

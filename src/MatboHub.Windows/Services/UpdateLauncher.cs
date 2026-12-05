@@ -153,6 +153,6 @@ public static class UpdateLauncher
         // here: which version he is on now, and nothing to do about it.
         NativeMessageBox.ShowError(
             $"{newVersion} did not start, so you are still on {previousVersion}.",
-            "Matbo's Hub");
+            "MatboHub");
     }
 }

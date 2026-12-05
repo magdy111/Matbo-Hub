@@ -1,11 +1,11 @@
-# Matbo's Hub: التعليمات / Instructions
+# MatboHub: التعليمات / Instructions
 
 ## العربية
 
 ### أول تشغيل
-1. شغّل ملف التثبيت. يثبّت Matbo's Hub في C:\Program Files\MatboHub ويضيف اختصارًا في قائمة ابدأ.
-2. إن لم يكن Windows App Runtime موجودًا على الجهاز، ينزّله Matbo's Hub بنفسه عند أول تشغيل.
-3. يفتح Matbo's Hub على صفحة التطبيقات.
+1. شغّل ملف التثبيت. يثبّت MatboHub في C:\Program Files\MatboHub ويضيف اختصارًا في قائمة ابدأ.
+2. إن لم يكن Windows App Runtime موجودًا على الجهاز، ينزّله MatboHub بنفسه عند أول تشغيل.
+3. يفتح MatboHub على صفحة التطبيقات.
 
 ### نافذة SmartScreen
 النسخ غير موقّعة بعد، فقد يعرض ويندوز تحذيرًا أزرق. اضغط «مزيد من المعلومات» (More info) ثم «تشغيل على أي حال» (Run anyway). يظهر هذا مرة واحدة لكل ملف تنزّله.
@@ -14,11 +14,11 @@
 يطلب التثبيت موافقة المسؤول مرة واحدة لأن البرنامج يُثبَّت داخل Program Files. اضغط «نعم».
 
 ### المساعد (Helper)
-المساعد مهمة صغيرة بصلاحيات المسؤول تعمل في الخلفية. وجودها يجعل تثبيت التطبيقات وتحديثها لا يطلب موافقة في كل مرة. إن توقفت، افتح الإعدادات واضغط «استعادة» (Put it back) في قسم المساعد، أو «التحقق مرة أخرى» لمعرفة حالته. لا يعمل المساعد إلا لتثبيت تطبيقات Matbo's Hub وتحديثها.
+المساعد مهمة صغيرة بصلاحيات المسؤول تعمل في الخلفية. وجودها يجعل تثبيت التطبيقات وتحديثها لا يطلب موافقة في كل مرة. إن توقفت، افتح الإعدادات واضغط «استعادة» (Put it back) في قسم المساعد، أو «التحقق مرة أخرى» لمعرفة حالته. لا يعمل المساعد إلا لتثبيت تطبيقات MatboHub وتحديثها.
 
 ### تثبيت تطبيق
 1. افتح صفحة التطبيقات واختر تطبيقًا.
-2. اضغط «تثبيت». ينزّل Matbo's Hub الملف ويتحقق من سلامته ببصمة SHA-256، ولا يثبّت ملفًا لا تطابق بصمته.
+2. اضغط «تثبيت». ينزّل MatboHub الملف ويتحقق من سلامته ببصمة SHA-256، ولا يثبّت ملفًا لا تطابق بصمته.
 3. عند ظهور تحديث تضغط «تحديث» بالطريقة نفسها. يمكنك الرجوع إلى النسخة السابقة تلقائيًا إن لم تبدأ النسخة الجديدة.
 
 ### النسخة العامة والنسخة الشخصية
@@ -36,9 +36,9 @@
 ## English
 
 ### First run
-1. Run the setup file. It installs Matbo's Hub into C:\Program Files\MatboHub and adds a Start menu shortcut.
-2. If Windows App Runtime is missing on the PC, Matbo's Hub downloads it by itself on first launch.
-3. Matbo's Hub opens on the Apps page.
+1. Run the setup file. It installs MatboHub into C:\Program Files\MatboHub and adds a Start menu shortcut.
+2. If Windows App Runtime is missing on the PC, MatboHub downloads it by itself on first launch.
+3. MatboHub opens on the Apps page.
 
 ### The SmartScreen prompt
 Builds are not signed yet, so Windows may show a blue warning. Click "More info", then "Run anyway". You see this once per downloaded file.
@@ -47,11 +47,11 @@ Builds are not signed yet, so Windows may show a blue warning. Click "More info"
 Setup asks for administrator approval once, because it installs into Program Files. Click "Yes".
 
 ### The helper
-The helper is a small background task with administrator rights. It lets apps install and update without a permission prompt each time. If it stops, open Settings and press "Put it back" in the helper section, or "Check again" to see its state. It only installs and updates Matbo's Hub apps.
+The helper is a small background task with administrator rights. It lets apps install and update without a permission prompt each time. If it stops, open Settings and press "Put it back" in the helper section, or "Check again" to see its state. It only installs and updates MatboHub apps.
 
 ### Installing an app
 1. Open the Apps page and pick an app.
-2. Press "Install". Matbo's Hub downloads the file and checks it against its SHA-256 hash. A file whose hash does not match is never installed.
+2. Press "Install". MatboHub downloads the file and checks it against its SHA-256 hash. A file whose hash does not match is never installed.
 3. When an update appears, press "Update" the same way. If the new version does not start, the previous one is put back automatically.
 
 ### The public build and the personal build

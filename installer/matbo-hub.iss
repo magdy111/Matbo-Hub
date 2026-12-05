@@ -1,4 +1,4 @@
-; Matbo's Hub installer.
+; MatboHub installer.
 ;
 ; It writes the app into the same layout the Hub uses for its own updates:
 ;   C:\Program Files\MatboHub\apps\matbo-hub\<version>\
@@ -26,21 +26,21 @@
 #if Variant == "public"
   #define BuildSrc "..\publish-public"
   #define BuildOut "..\dist-public"
-  #define OutName "Matbo-Hub-Public-Setup-" + MyVersion
+  #define OutName "MatboHub-Public-Setup-" + MyVersion
 #else
   #define BuildSrc "..\publish"
   #define BuildOut "..\dist"
-  #define OutName "Matbo-Hub-Setup-" + MyVersion
+  #define OutName "MatboHub-Setup-" + MyVersion
 #endif
 
 [Setup]
 AppId={{6C4A3E52-9F1B-4C77-9D3E-2B0A5E8F71C4}
-AppName=Matbo's Hub
+AppName=MatboHub
 AppVersion={#MyVersion}
-AppVerName=Matbo's Hub {#MyVersion}
-AppPublisher=Matbo's Hub
+AppVerName=MatboHub {#MyVersion}
+AppPublisher=MatboHub
 DefaultDirName={code:HubDir}
-DefaultGroupName=Matbo's Hub
+DefaultGroupName=MatboHub
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 UsePreviousAppDir=no
@@ -57,7 +57,7 @@ OutputDir={#BuildOut}
 OutputBaseFilename={#OutName}
 SetupIconFile=..\src\MatboHub.Windows\Assets\hub.ico
 UninstallDisplayIcon={app}\MatboHub.exe
-UninstallDisplayName=Matbo's Hub {#MyVersion}
+UninstallDisplayName=MatboHub {#MyVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -70,7 +70,7 @@ Source: "instructions.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildSrc}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Matbo's Hub"; Filename: "{app}\MatboHub.exe"; WorkingDir: "{app}"; IconFilename: "{app}\MatboHub.exe"; Comment: "Matbo's Hub"
+Name: "{userprograms}\MatboHub"; Filename: "{app}\MatboHub.exe"; WorkingDir: "{app}"; IconFilename: "{app}\MatboHub.exe"; Comment: "MatboHub"
 
 [Run]
 ; curl.exe ships with Windows 10 1803 and later. No script block here on purpose:
@@ -80,7 +80,7 @@ Filename: "{tmp}\WindowsAppRuntimeInstall-x64.exe"; Parameters: "--quiet"; Statu
 ; Registering the helper here is what makes the first update quiet: the setup is already
 ; elevated, so the task is created with no extra prompt, and Settings can put it back later.
 Filename: "{app}\MatboHub.exe"; Parameters: "--helper-register --quiet"; StatusMsg: "Setting up quiet updates..."; Flags: runhidden waituntilterminated
-Filename: "{app}\MatboHub.exe"; Description: "Start Matbo's Hub"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\MatboHub.exe"; Description: "Start MatboHub"; Flags: nowait postinstall skipifsilent
 
 [InstallDelete]
 ; This setup keeps the AppId of the build called AppsHub, so it upgrades that installation in
@@ -101,7 +101,7 @@ Type: filesandordirs; Name: "{localappdata}\MatboHub"
 Type: filesandordirs; Name: "{localappdata}\AppsHub"
 
 [Messages]
-UninstalledAll=Matbo's Hub was removed.%n%nFolders that Matbo's Hub created for other apps were left in place.
+UninstalledAll=MatboHub was removed.%n%nFolders that MatboHub created for other apps were left in place.
 
 [Code]
 // Pascal Script: semicolons end statements here, so every comment in this section is a
@@ -207,7 +207,7 @@ begin
   if (not Exec('curl.exe', Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
      (ResultCode <> 0) or (not FileExists(Target)) then
   begin
-    MsgBox('Matbo''s Hub needs the .NET 10 Desktop Runtime, and it could not be downloaded.' + #13#10#13#10 +
+    MsgBox('MatboHub needs the .NET 10 Desktop Runtime, and it could not be downloaded.' + #13#10#13#10 +
            'Check the connection and run this setup again, or install the runtime once from:' + #13#10 +
            DotNetUrl + #13#10#13#10 +
            'Nothing was installed.', mbError, MB_OK);
@@ -256,10 +256,10 @@ begin
   begin
     if NeedRuntime() then
     begin
-      MsgBox('Matbo''s Hub was installed, but the Windows App Runtime is still missing, so it will not open yet.' + #13#10#13#10 +
+      MsgBox('MatboHub was installed, but the Windows App Runtime is still missing, so it will not open yet.' + #13#10#13#10 +
              'Install it once from:' + #13#10 +
              'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' + #13#10#13#10 +
-             'Then open Matbo''s Hub again.', mbError, MB_OK);
+             'Then open MatboHub again.', mbError, MB_OK);
     end;
   end;
 end;

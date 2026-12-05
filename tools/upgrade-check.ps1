@@ -7,6 +7,7 @@ param(
   [Parameter(Mandatory)] [string] $NewSetup,
   [string] $NewExeName = 'MatboHub.exe',
   [string] $NewDisplayNameLike = 'Matbo*',
+  [string] $NewShortcutName = 'MatboHub',
   [string] $OldDisplayNameLike = 'Apps Hub*'
 )
 $ErrorActionPreference = 'Stop'
@@ -70,7 +71,7 @@ Check ($leftoverOld.Count -eq 0) 'no old uninstall entry is left' "found $($left
 $newFolder = if ($newEntries) { $newEntries[0].InstallLocation } else { '' }
 Check ($newFolder -and (Test-Path (Join-Path $newFolder $NewExeName))) 'new exe is present' "$newFolder\$NewExeName"
 Check (-not (Test-Path $oldExe)) 'old exe is gone' $oldExe
-$newShortcut = ShortcutPaths 'Matbo''s Hub' | Where-Object { Test-Path $_ }
+$newShortcut = ShortcutPaths $NewShortcutName | Where-Object { Test-Path $_ }
 Check ($newShortcut.Count -ge 1) 'new Start menu shortcut is present' ($newShortcut -join ', ')
 $staleShortcut = ShortcutPaths 'Apps Hub' | Where-Object { Test-Path $_ }
 Check ($staleShortcut.Count -eq 0) 'old Start menu shortcut is gone' ($staleShortcut -join ', ')

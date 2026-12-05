@@ -63,7 +63,7 @@ public sealed class TrayIcon : IDisposable
     public event EventHandler? CheckRequested;
     public event EventHandler? ExitRequested;
 
-    public string Tooltip { get; private set; } = "Matbo's Hub";
+    public string Tooltip { get; private set; } = "MatboHub";
 
     public void Show(string tooltip)
     {
@@ -294,7 +294,7 @@ public sealed class TrayIcon : IDisposable
         if (menu == IntPtr.Zero) return;
         try
         {
-            AppendMenu(menu, MF_STRING, ID_OPEN, "Open Matbo's Hub");
+            AppendMenu(menu, MF_STRING, ID_OPEN, "Open MatboHub");
             AppendMenu(menu, MF_STRING, ID_CHECK, "Check for updates");
             AppendMenu(menu, MF_SEPARATOR, 0, null);
             AppendMenu(menu, MF_STRING, ID_EXIT, "Exit");

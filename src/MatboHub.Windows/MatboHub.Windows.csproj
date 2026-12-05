@@ -20,9 +20,9 @@
     <!-- false = the owner's own build (auto-update and auto-report as always).
          dotnet publish -p:PublicBuild=true makes the build handed to other people. -->
     <PublicBuild Condition="'$(PublicBuild)' == ''">false</PublicBuild>
-    <Product>Matbo's Hub</Product>
-    <Company>Matbo's Hub</Company>
-    <FileDescription>Matbo's Hub</FileDescription>
+    <Product>MatboHub</Product>
+    <Company>MatboHub</Company>
+    <FileDescription>MatboHub</FileDescription>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ApplicationIcon>Assets\hub.ico</ApplicationIcon>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>

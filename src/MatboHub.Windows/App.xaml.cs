@@ -157,18 +157,18 @@ public partial class App : Application
             Tray.OpenRequested += (_, _) => ShowMainWindow();
             Tray.CheckRequested += async (_, _) => await Updates.CheckAsync(force: true);
             Tray.ExitRequested += (_, _) => Shutdown();
-            Tray.Show("Matbo's Hub - Windows apps");
+            Tray.Show("MatboHub - Windows apps");
             Log.Info("OnLaunched: tray icon done");
 
             Updates.StateChanged += (_, _) =>
             {
                 var tooltip = Updates.IsOffline
                     ? (Updates.LastGoodCheck is { } when
-                        ? $"Matbo's Hub - offline, last check {when:HH:mm}"
-                        : "Matbo's Hub - offline")
+                        ? $"MatboHub - offline, last check {when:HH:mm}"
+                        : "MatboHub - offline")
                     : Updates.UpdateCount > 0
-                        ? $"Matbo's Hub - {Updates.UpdateCount} update(s) available"
-                        : $"Matbo's Hub - {Updates.StatusText}";
+                        ? $"MatboHub - {Updates.UpdateCount} update(s) available"
+                        : $"MatboHub - {Updates.StatusText}";
 
                 Tray?.SetTooltip(tooltip);
                 Tray?.SetUpdateAvailable(Updates.UpdateCount > 0);

@@ -24,7 +24,7 @@ public static class InstalledAppsService
 {
     private const string UninstallRoot = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
     private const string KeyPrefix = "MatboHub.";
-    private const string PublisherName = "Matbo's Hub";
+    private const string PublisherName = "MatboHub";
 
     private static readonly IntPtr HkeyCurrentUser = new(unchecked((int)0x80000001));
     private const uint KeyAllAccess = 0xF003F;

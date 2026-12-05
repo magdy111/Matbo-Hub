@@ -33,7 +33,7 @@ public static class ProblemReport
             Directory.CreateDirectory(temp);
 
             var stamp = DateTimeOffset.Now.ToString("yyyyMMdd-HHmm");
-            var zipPath = Path.Combine(Folder, $"matbo-hub-{Slug(appId)}-{stamp}.zip");
+            var zipPath = Path.Combine(Folder, $"matbohub-{Slug(appId)}-{stamp}.zip");
 
             File.WriteAllText(Path.Combine(temp, "summary.txt"), Summary(appId, appName));
             CopyTail(Log.LogFile, Path.Combine(temp, "hub.log"), 500);
@@ -69,7 +69,7 @@ public static class ProblemReport
     {
         var version = InstallService.CurrentVersion(appId);
         var text = new StringBuilder();
-        text.AppendLine("Matbo's Hub problem report");
+        text.AppendLine("MatboHub problem report");
         text.AppendLine($"Created: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
         text.AppendLine($"Hub version: {HubVersion()}");
         text.AppendLine($"App: {appName} ({appId})");

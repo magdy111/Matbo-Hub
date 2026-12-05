@@ -16,7 +16,7 @@ public static class NativeMessageBox
     private const uint MB_YESNO = 0x00000004;
     private const int IdYes = 6;
 
-    public static void ShowError(string text, string caption = "Matbo's Hub")
+    public static void ShowError(string text, string caption = "MatboHub")
     {
         try
         {
@@ -32,7 +32,7 @@ public static class NativeMessageBox
     /// A yes/no question with no window behind it, for the modes that run without the Hub's
     /// UI - a removal started from Settings > Apps, where there is nothing to host a dialog.
     /// </summary>
-    public static bool Confirm(string text, string caption = "Matbo's Hub")
+    public static bool Confirm(string text, string caption = "MatboHub")
     {
         try
         {
@@ -44,7 +44,7 @@ public static class NativeMessageBox
         }
     }
 
-    public static void ShowInfo(string text, string caption = "Matbo's Hub")
+    public static void ShowInfo(string text, string caption = "MatboHub")
     {
         try
         {

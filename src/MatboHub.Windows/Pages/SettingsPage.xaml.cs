@@ -20,7 +20,7 @@ public sealed partial class SettingsPage : Page
             LanguageBox.SelectedIndex = Localization.IsArabic ? 1 : 0;
         };
         Load();
-        VersionText.Text = "Matbo's Hub " + (typeof(SettingsPage).Assembly.GetName().Version?.ToString() ?? "unknown") +
+        VersionText.Text = "MatboHub " + (typeof(SettingsPage).Assembly.GetName().Version?.ToString() ?? "unknown") +
                            " · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }
@@ -274,7 +274,7 @@ public sealed partial class SettingsPage : Page
             var state = await Task.Run(() => HelperTask.Query());
 
             var text = new System.Text.StringBuilder();
-            text.AppendLine("Matbo's Hub settings");
+            text.AppendLine("MatboHub settings");
             text.AppendLine($"Hub version: {typeof(SettingsPage).Assembly.GetName().Version}");
             text.AppendLine($"Channel: {settings.Channel}");
             text.AppendLine($"Check every: {settings.CheckIntervalMinutes} min");
