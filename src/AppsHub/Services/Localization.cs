@@ -214,6 +214,7 @@ public static class Localization
         ["detail.publisher"] = ("AppsHub", "AppsHub"),
         ["detail.whatsnew"] = ("What's new", "ما الجديد"),
         ["detail.shots"] = ("Screenshots", "لقطات الشاشة"),
+        ["detail.shots.empty"] = ("No screenshots for this app yet.", "لا توجد لقطات لهذا التطبيق بعد."),
         ["detail.shot"] = ("screenshot", "صورة"),
         ["detail.reqs"] = ("System requirements", "متطلبات النظام"),
         ["detail.details"] = ("Details", "التفاصيل"),

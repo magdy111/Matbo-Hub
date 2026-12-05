@@ -129,7 +129,7 @@ internal static class AppCard
     {
         var look = Looks[(row.Id.GetHashCode() & 0x7FFFFFFF) % Looks.Length];
 
-        return new Border
+        var host = new Border
         {
             Width = 46,
             Height = 46,
@@ -143,6 +143,10 @@ internal static class AppCard
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
             }
         };
+
+        // The drawn glyph stays until a real icon arrives, and stays for good if there is none.
+        AppIcons.Fill(host, row);
+        return host;
     }
 
     private static LinearGradientBrush Gradient(string from, string to)

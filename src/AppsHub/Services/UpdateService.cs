@@ -317,6 +317,8 @@ public sealed class UpdateService
             {
                 row.Notes = (release.Notes ?? "").Trim();
                 row.NotesAr = (release.NotesAr ?? "").Trim();
+                row.Screenshots = release.Screenshots ?? new List<string>();
+                row.IconUrl = release.IconUrl ?? "";
             }
 
             _rows.Add(row);

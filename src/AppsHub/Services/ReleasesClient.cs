@@ -253,6 +253,8 @@ public static class ReleasesClient
                     Tag = tag,
                     Notes = entry.Notes,
                     NotesAr = entry.NotesAr,
+                    Screenshots = entry.Screenshots ?? new List<string>(),
+                    IconUrl = entry.Icon ?? "",
                     Prerelease = entry.Prerelease,
                     PublishedAt = ParseDate(entry.Published),
                     Assets = new List<ReleaseAsset>
@@ -551,5 +553,11 @@ public static class ReleasesClient
 
         /// <summary>The same changelog in Arabic. Empty means the English one is shown.</summary>
         public string NotesAr { get; set; } = "";
+
+        /// <summary>Image URLs published with the release, in the order they should be shown.</summary>
+        public List<string> Screenshots { get; set; } = new();
+
+        /// <summary>The icon published with the release, used before the app is installed.</summary>
+        public string IconUrl { get; set; } = "";
     }
 }

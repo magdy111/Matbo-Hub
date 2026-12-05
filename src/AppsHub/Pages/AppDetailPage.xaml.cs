@@ -92,6 +92,7 @@ public sealed partial class AppDetailPage : Page
 
             var knownNotes = Localization.Pick(known.Notes, known.NotesAr);
             NotesText.Text = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
+            FillShots(known.Screenshots);
             NotesPanel.Visibility = Visibility.Visible;
         }
 
@@ -151,6 +152,7 @@ public sealed partial class AppDetailPage : Page
         // The changelog is a pair in the catalog, and the panel shows the one the switch is on.
         var notes = Localization.Pick(_release.Notes, _release.NotesAr);
         NotesText.Text = string.IsNullOrWhiteSpace(notes) ? Localization.T("detail.nonotes") : notes;
+        FillShots(_release.Screenshots);
         NotesPanel.Visibility = Visibility.Visible;
 
         var installed = InstalledStore.Load();
@@ -567,5 +569,55 @@ public sealed partial class AppDetailPage : Page
             unit++;
         }
         return $"{value:0.#} {units[unit]}";
+    }
+
+    /// <summary>
+    /// The screenshots published with the release. They are drawn only on this page and only
+    /// for this app, decoded small so a phone-sized screen does not pull a full image for a
+    /// thumbnail, and capped at six. An app with none yet gets one quiet line in place of the
+    /// strip, never an empty row.
+    /// </summary>
+    private void FillShots(System.Collections.Generic.IEnumerable<string>? urls)
+    {
+        ShotsStrip.Children.Clear();
+
+        var list = new System.Collections.Generic.List<string>();
+        foreach (var url in urls ?? System.Array.Empty<string>())
+        {
+            if (string.IsNullOrWhiteSpace(url) || list.Count >= 6) continue;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out _)) continue;
+            list.Add(url.Trim());
+        }
+
+        if (list.Count == 0)
+        {
+            ShotsPanel.Visibility = Visibility.Collapsed;
+            ShotsEmpty.Visibility = Visibility.Visible;
+            return;
+        }
+
+        foreach (var url in list)
+        {
+            var image = new Image
+            {
+                Width = 320,
+                Height = 180,
+                Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill,
+                Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
+                {
+                    UriSource = new Uri(url),
+                    DecodePixelWidth = 480
+                }
+            };
+
+            ShotsStrip.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                Child = image
+            });
+        }
+
+        ShotsEmpty.Visibility = Visibility.Collapsed;
+        ShotsPanel.Visibility = Visibility.Visible;
     }
 }
