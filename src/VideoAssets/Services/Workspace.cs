@@ -96,6 +96,10 @@ public static class Workspace
         }
 
         Changed?.Invoke(null, EventArgs.Empty);
+
+        // An index that is missing or empty is read again: opening the app on an empty grid
+        // with no message is not something he should have to work out.
+        if (Current is not null && Current.Items.Count == 0) _ = RescanAsync();
     }
 
     public static void Save()
