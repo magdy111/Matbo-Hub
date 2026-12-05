@@ -58,7 +58,7 @@ function section(block, rtl) {
 
 const arRtf = section(arText, true);
 const enRtf = section(enText, false);
-const title = `\\pard\\rtlpar\\qr\\sa200 \\rtlch\\b\\fs36 ${esc("AppsHub: التعليمات")}\\b0\\fs22\\par\n`;
+const title = `\\pard\\rtlpar\\qr\\sa200 \\rtlch\\b\\fs36 ${esc("Matbo's Hub: التعليمات")}\\b0\\fs22\\par\n`;
 const divider = `\\pard\\ltrpar\\ql\\sb300\\sa200 \\ltrch\\b\\fs36 English\\b0\\fs22\\par\n`;
 const rtf = "{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl{\\f0\\fnil\\fcharset0 Segoe UI;}}\\fs22\n" +
   title + arRtf + divider + enRtf + "}";

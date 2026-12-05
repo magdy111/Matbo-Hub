@@ -1,6 +1,6 @@
 # Public reports: what to click
 
-The Worker you already deployed (`appshub-logs`) now also takes reports from the public build and
+The Worker you already deployed (`matbo-hub-logs`) now also takes reports from the public build and
 keeps them in Cloudflare. Reports from your own build still become GitHub issues, as before.
 About five minutes, no command line.
 
@@ -8,16 +8,16 @@ Replace the Worker's code first, then add the store, the secret and the three nu
 
 ## 1. The code
 
-1. <https://dash.cloudflare.com> -> **Workers & Pages** -> `appshub-logs` -> **Edit code**.
-2. `Ctrl+A`, `Delete`, paste the whole of `worker/appshub-logs-worker.js` from this payload.
+1. <https://dash.cloudflare.com> -> **Workers & Pages** -> `matbo-hub-logs` -> **Edit code**.
+2. `Ctrl+A`, `Delete`, paste the whole of `worker/matbo-hub-logs-worker.js` from this payload.
 3. **Deploy**.
 
 ## 2. The store (KV)
 
-4. Left sidebar: **Storage & Databases** -> **KV** -> **Create** -> name it `appshub-reports` -> **Add**.
+4. Left sidebar: **Storage & Databases** -> **KV** -> **Create** -> name it `matbo-hub-reports` -> **Add**.
 5. Back on the Worker: **Settings** -> **Bindings** -> **Add** -> **KV namespace**.
    - Variable name: `REPORTS` (exactly, capitals)
-   - KV namespace: `appshub-reports`
+   - KV namespace: `matbo-hub-reports`
    - **Deploy**.
 
 ## 3. The secret only you hold
@@ -41,13 +41,13 @@ Each distinct problem from one device is stored once; sending it again changes n
 
 In a browser (replace `YOUR_KEY`):
 
-- Newest 20, readable: `https://appshub-logs.magdy-matbouly.workers.dev/reports?format=text&limit=20&key=YOUR_KEY`
+- Newest 20, readable: `https://matbo-hub-logs.magdy-matbouly.workers.dev/reports?format=text&limit=20&key=YOUR_KEY`
 - As JSON: `.../reports?limit=50&key=YOUR_KEY`
 - Counts and the limits now in force: `.../stats?key=YOUR_KEY`
 
 Or with curl, which keeps the key out of the address bar and the browser history:
 
-    curl -H "Authorization: Bearer YOUR_KEY" "https://appshub-logs.magdy-matbouly.workers.dev/reports?format=text"
+    curl -H "Authorization: Bearer YOUR_KEY" "https://matbo-hub-logs.magdy-matbouly.workers.dev/reports?format=text"
 
 The app's own key cannot read anything. Without `OWNER_KEY` set, reading answers 503.
 

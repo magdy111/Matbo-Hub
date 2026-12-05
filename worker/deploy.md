@@ -1,7 +1,7 @@
 # The log Worker: what to click
 
 > **Done, 5 December 2026.** The Worker is live at
-> https://appshub-logs.magdy-matbouly.workers.dev, both secrets are set, and the
+> https://matbo-hub-logs.magdy-matbouly.workers.dev, both secrets are set, and the
 > app's report button points at it. This page stays as the record of how it was
 > set up and as the manual path if it ever has to be rebuilt. For a redeploy from
 > a machine with curl, `worker/deploy-api.sh` does the whole thing in one command.
@@ -20,7 +20,7 @@ Do not put it in a chat message, a file in the repository, or an app setting.
 
 1. Open <https://github.com/settings/personal-access-tokens/new>.
 2. Fill in:
-   - **Token name**: `appshub-logs-worker`
+   - **Token name**: `matbo-hub-logs-worker`
    - **Expiration**: 1 year
    - **Repository access**: *Only select repositories* -> `magdy111/appshub-logs`
    - **Permissions** -> *Repository permissions* -> **Issues: Read and write**.
@@ -33,20 +33,20 @@ Do not put it in a chat message, a file in the repository, or an app setting.
 
 4. Sign in at <https://dash.cloudflare.com>.
 5. In the left sidebar open **Compute (Workers)** -> **Workers & Pages** -> **Create** ->
-   **Start with Hello World!** -> name it `appshub-logs` -> **Deploy**.
+   **Start with Hello World!** -> name it `matbo-hub-logs` -> **Deploy**.
    If Cloudflare asks for a `workers.dev` subdomain at this point, pick one (for example
    `magdy111`); it becomes part of the address in step 8.
 6. On the Worker's page click **Edit code** (top right).
 7. In the editor press `Ctrl+A` then `Delete`, so the hello-world code is gone, and paste the
-   whole contents of `worker/appshub-logs-worker.js`. Click **Deploy** (top right) and wait for
+   whole contents of `worker/matbo-hub-logs-worker.js`. Click **Deploy** (top right) and wait for
    "Deployed".
 8. Back on the Worker's page open the **Settings** tab -> **Variables and Secrets** -> **Add**:
    - Type: **Secret**, Name: `SHARED_KEY`, Value: the key that is also in
-     `src/AppsHub/Services/LogReport.cs`.
+     `src/MatboHub.Windows/Services/LogReport.cs`.
    - **Add** again: Type: **Secret**, Name: `GITHUB_TOKEN`, Value: the token from step 3.
    Cloudflare asks you to deploy once more after adding secrets. Accept it.
 9. Copy the address shown at the top of the Worker's page, for example
-   `https://appshub-logs.magdy111.workers.dev`. That address goes into the app.
+   `https://matbo-hub-logs.magdy111.workers.dev`. That address goes into the app.
 
 ## Checking it is alive
 

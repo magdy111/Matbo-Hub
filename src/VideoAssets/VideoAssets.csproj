@@ -18,7 +18,7 @@
     <LangVersion>latest</LangVersion>
     <Version>0.1.0</Version>
     <Product>Video Assets</Product>
-    <Company>Apps Hub</Company>
+    <Company>Matbo's Hub</Company>
     <FileDescription>Video Assets</FileDescription>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ApplicationIcon>Assets\video.ico</ApplicationIcon>

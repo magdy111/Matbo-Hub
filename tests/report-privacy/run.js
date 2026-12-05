@@ -19,7 +19,7 @@ const check = (name, ok, detail) => {
 };
 
 // ---- 1. the Worker ------------------------------------------------------------------
-const workerSrc = read('worker/appshub-logs-worker.js');
+const workerSrc = read('worker/matbo-hub-logs-worker.js');
 const sandbox = { module: { exports: {} }, console };
 vm.createContext(sandbox);
 vm.runInContext(
@@ -35,25 +35,25 @@ const samples = [
   'Helper task: principal CONTOSO\\alice.smith run=HighestAvailable',
   'Helper task: principal WORKGROUP\\carol$ run=Highest',
   'owner bob@example.com asked',
-  'path C:\\Users\\bob\\AppData\\Local\\AppsHub\\log.txt',
+  'path C:\\Users\\bob\\AppData\\Local\\MatboHub\\log.txt',
 ];
 const banned = [/\bbob\b/i, /\balice/i, /\bcarol/i, /example\.com/i, /<pc>\\[^\s]/, /DESKTOP-AB12CD\\/, /CONTOSO\\/];
 const log = samples.join('\n');
 const body = buildBody({
-  app: 'appshub', appVersion: '0.1.29', hubVersion: '0.1.29', os: 'Windows 11', kind: 'log',
+  app: 'matbo-hub', appVersion: '0.1.29', hubVersion: '0.1.29', os: 'Windows 11', kind: 'log',
   summary: clean(samples[0], 2000), log: clean(log, 24000),
 });
-const title = buildTitle({ app: 'appshub', appVersion: '0.1.29', summary: clean(samples[2], 2000) });
+const title = buildTitle({ app: 'matbo-hub', appVersion: '0.1.29', summary: clean(samples[2], 2000) });
 for (const re of banned) {
   check('worker body has no ' + re, !re.test(body), (body.match(re) || [])[0]);
   check('worker title has no ' + re, !re.test(title), (title.match(re) || [])[0]);
 }
-const keep = clean('Startup: HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run and task AppsHub\\Helper', 500);
-check('registry hive and task name are left readable', /HKCU\\Software/.test(keep) && /AppsHub\\Helper/.test(keep), keep);
+const keep = clean('Startup: HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run and task MatboHub\\Helper', 500);
+check('registry hive and task name are left readable', /HKCU\\Software/.test(keep) && /MatboHub\\Helper/.test(keep), keep);
 check('footer does not claim more than is done', /removed before it is sent/.test(body) && !/No machine name, no user name/.test(body));
 
 // ---- 2. the two patterns are one pattern -------------------------------------------
-const cs = read('src/AppsHub/Services/LogReport.cs');
+const cs = read('src/MatboHub.Windows/Services/LogReport.cs');
 const m = cs.match(/AccountPattern = new\(\s*@"((?:[^"]|"")*)"/);
 check('the app has an account pattern', !!m);
 if (m) {
@@ -81,15 +81,15 @@ check('the browser fallback sanitises title, summary and log',
 
 // No line may print an account or machine name unless it is on this short list.
 const allowed = new Set([
-  'src/AppsHub/Services/LogReport.cs',      // the sanitiser itself
-  'src/AppsHub/Services/ProblemReport.cs',  // a file made on the machine, never uploaded
-  'src/AppsHub/Services/BuilderGate.cs',    // hashed into a fingerprint, never printed
-  'src/AppsHub/Services/HelperTask.cs',     // compares the account, never prints it
+  'src/MatboHub.Windows/Services/LogReport.cs',      // the sanitiser itself
+  'src/MatboHub.Windows/Services/ProblemReport.cs',  // a file made on the machine, never uploaded
+  'src/MatboHub.Windows/Services/BuilderGate.cs',    // hashed into a fingerprint, never printed
+  'src/MatboHub.Windows/Services/HelperTask.cs',     // compares the account, never prints it
 ]);
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? (['obj', 'bin'].includes(e.name) ? [] : walk(path.join(d, e.name))) :
   e.name.endsWith('.cs') ? [path.join(d, e.name)] : []);
-for (const f of walk(path.join(root, 'src', 'AppsHub'))) {
+for (const f of walk(path.join(root, 'src', 'MatboHub.Windows'))) {
   const rel = path.relative(root, f).split(path.sep).join('/');
   if (allowed.has(rel)) continue;
   fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
@@ -98,9 +98,9 @@ for (const f of walk(path.join(root, 'src', 'AppsHub'))) {
     }
   });
 }
-const ht = read('src/AppsHub/Services/HelperTask.cs');
+const ht = read('src/MatboHub.Windows/Services/HelperTask.cs');
 check('HelperTask never logs the account name', !/Log\.\w+\([^)]*(identity\.Name|\{user\})/.test(ht) && !/Principal = \$"\{user\}/.test(ht));
-const hs = read('src/AppsHub/Services/HelperServer.cs');
+const hs = read('src/MatboHub.Windows/Services/HelperServer.cs');
 check('HelperServer does not print the account name', !/WhoAmI|identity\.Name/.test(hs));
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');

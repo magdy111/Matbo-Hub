@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="MatboHub.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="Matbo's Hub">
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="AppTitleBar" Height="48" Padding="{StaticResource TitleBarPadding}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="{StaticResource SpaceM}">
+                <Grid x:Name="AppLogoHost" Width="20" Height="20" VerticalAlignment="Center">
+                    <Image x:Name="AppLogo" Stretch="Uniform" Visibility="Collapsed" />
+                    <FontIcon x:Name="AppLogoGlyph" Glyph="&#xE71D;" FontSize="{StaticResource IconS}" />
+                </Grid>
+                <TextBlock Text="Matbo's Hub" Style="{StaticResource TextCaptionStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="Rail" BorderThickness="0,0,1,0"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                <Grid>
+                    <StackPanel x:Name="RailTop" Spacing="{StaticResource SpaceXs}" Margin="{StaticResource NavMarginTop}" VerticalAlignment="Top">
+                        <Button x:Name="HomeNav" Tag="home" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="{StaticResource SpaceXs}">
+                                <FontIcon x:Name="HomeIcon" Glyph="&#xE80F;" FontSize="{StaticResource IconS}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="HomeLabel" Tag="loc:nav.home" Text="Home" FontSize="{StaticResource TypeCaptionSize}"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="AppsNav" Tag="apps" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="{StaticResource SpaceXs}">
+                                <FontIcon x:Name="AppsIcon" Glyph="&#xE71D;" FontSize="{StaticResource IconS}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="AppsLabel" Tag="loc:nav.apps" Text="Apps" FontSize="{StaticResource TypeCaptionSize}"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="UpdatesNav" Tag="updates" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="{StaticResource SpaceXs}">
+                                <FontIcon x:Name="UpdatesIcon" Glyph="&#xE895;" FontSize="{StaticResource IconS}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="UpdatesLabel" Tag="loc:nav.updates" Text="Updates" FontSize="{StaticResource TypeCaptionSize}"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BuilderNav" Tag="builder" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="{StaticResource SpaceXs}">
+                                <FontIcon x:Name="BuilderIcon" Glyph="&#xE7B8;" FontSize="{StaticResource IconS}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="BuilderLabel" Tag="loc:nav.builder" Text="Builder" FontSize="{StaticResource TypeCaptionSize}"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel x:Name="RailBottom" Spacing="{StaticResource SpaceXs}" Margin="{StaticResource NavMargin}" VerticalAlignment="Bottom">
+                        <Button x:Name="SettingsNav" Tag="settings" Click="Nav_Click" Background="Transparent"
+                                BorderThickness="0" Padding="0" Height="56" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center">
+                            <StackPanel Spacing="{StaticResource SpaceXs}">
+                                <FontIcon x:Name="SettingsIcon" Glyph="&#xE713;" FontSize="{StaticResource IconS}" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="SettingsLabel" Tag="loc:nav.settings" Text="Settings" FontSize="{StaticResource TypeCaptionSize}"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="LangButton" Click="Lang_Click" Background="Transparent" BorderThickness="0"
+                                Padding="0" Height="30" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXs}">
+                                <FontIcon Glyph="&#xE774;" FontSize="{StaticResource IconXs}" />
+                                <TextBlock x:Name="LangLabel" Text="العربية" FontSize="{StaticResource TypeCaptionSize}" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- The search box is centred in the header and the check state sits at the end,
+                     both in the same cell, so the box stays in the middle whatever the text on the
+                     right is wide. Page content starts directly under it at the same left edge. -->
+                <Grid Margin="{StaticResource PageHeaderMargin}">
+                    <TextBox x:Name="SearchBox" Tag="loc:shell.search" PlaceholderText="Search apps"
+                             Width="400" Height="34" HorizontalAlignment="Center"
+                             TextChanged="SearchBox_TextChanged" />
+
+                    <TextBlock x:Name="CheckStateText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                               Style="{StaticResource TextCaptionStyle}" Opacity="0.75" />
+                </Grid>
+
+                <Frame x:Name="ContentFrame" Grid.Row="1" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

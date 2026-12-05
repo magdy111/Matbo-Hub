@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>MatboHub</RootNamespace>
+    <AssemblyName>MatboHub</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <WindowsAppSdkBootstrapInitialize>true</WindowsAppSdkBootstrapInitialize>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.32</Version>
+    <!-- false = the owner's own build (auto-update and auto-report as always).
+         dotnet publish -p:PublicBuild=true makes the build handed to other people. -->
+    <PublicBuild Condition="'$(PublicBuild)' == ''">false</PublicBuild>
+    <Product>Matbo's Hub</Product>
+    <Company>Matbo's Hub</Company>
+    <FileDescription>Matbo's Hub</FileDescription>
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
+    <ApplicationIcon>Assets\hub.ico</ApplicationIcon>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PublicBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);PUBLIC_BUILD</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\hub.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\hub-update.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Icon files the tray and the title bar use. Each is optional so a late asset
+         cannot break the build; the code falls back when one is missing. -->
+    <Content Include="Assets\tray-light.ico" Condition="Exists('Assets\tray-light.ico')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\tray-dark.ico" Condition="Exists('Assets\tray-dark.ico')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\hub-32.png" Condition="Exists('Assets\hub-32.png')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\hub-48.png" Condition="Exists('Assets\hub-48.png')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- The Premiere panel. Written to %APPDATA%\Adobe\UXP\Plugins\External at every
+         start, so these files have to travel with the exe in both build and publish. -->
+    <Content Include="Panel\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!--
+    Known Windows App SDK bug (microsoft/WindowsAppSDK#6720): for an unpackaged app,
+    "dotnet publish" never copies the app's PRI file, and the app then dies at startup
+    with a XamlParseException because it cannot load its own compiled XAML.
+    This wires the PRI into the publish list. Harmless once the SDK fixes it.
+  -->
+  <Target Name="MatboHubCopyPriToPublish"
+          BeforeTargets="ComputeResolvedFilesToPublishList"
+          DependsOnTargets="$(GenerateProjectPriFile)">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(ProjectPriFullPath)" Condition="Exists('$(ProjectPriFullPath)')">
+        <RelativePath>resources.pri</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
+</Project>

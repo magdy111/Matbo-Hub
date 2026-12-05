@@ -1,15 +1,15 @@
 @echo off
 setlocal EnableExtensions
-title AppsHub - setup and run
+title Matbo's Hub - setup and run
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
-set "PROJ=%ROOT%\src\AppsHub\AppsHub.csproj"
+set "PROJ=%ROOT%\src\MatboHub.Windows\MatboHub.Windows.csproj"
 set "OUT=%ROOT%\publish"
 set "LOG=%ROOT%\setup-log.txt"
 
 type nul >>"%LOG%" 2>nul
-if not exist "%LOG%" set "LOG=%TEMP%\appshub-setup-log.txt"
+if not exist "%LOG%" set "LOG=%TEMP%\matbo-hub-setup-log.txt"
 
 rem Keep one previous run for reference and start this run with a clean log,
 rem so the errors printed at the end belong to this run only.
@@ -21,12 +21,12 @@ type nul >>"%LOG%" 2>nul
 >>"%LOG%" echo Folder: %ROOT%
 
 echo.
-call :say "AppsHub - setup and run"
+call :say "Matbo's Hub - setup and run"
 call :say "========================"
 call :say ""
 
 if not exist "%PROJ%" (
-  call :say "ERROR: AppsHub.csproj was not found next to this file."
+  call :say "ERROR: MatboHub.Windows.csproj was not found next to this file."
   call :say "Extract the whole zip first, then double-click this file inside the folder."
   goto :end_fail
 )
@@ -45,7 +45,7 @@ call :say ""
 call :say "[2/4] Building. The first build downloads packages, so give it a few minutes..."
 "%DOTNET%" publish "%PROJ%" -c Release -o "%OUT%" >>"%LOG%" 2>&1
 if errorlevel 1 goto :fail_build
-if not exist "%OUT%\AppsHub.exe" goto :fail_build
+if not exist "%OUT%\MatboHub.exe" goto :fail_build
 call :say "      Build finished."
 call :say ""
 set "DLLCOUNT=0"
@@ -55,10 +55,10 @@ call :say "      Publish folder: %DLLCOUNT% dll files."
 rem Known Windows App SDK bug: dotnet publish forgets the app PRI for unpackaged apps,
 rem and without it the app dies at startup. Copy it over from the build output.
 if not exist "%OUT%\resources.pri" (
-  for /f "delims=" %%f in ('dir /s /b "%ROOT%\src\AppsHub\bin\resources.pri" 2^>nul') do copy /y "%%f" "%OUT%\resources.pri" >nul 2>&1
+  for /f "delims=" %%f in ('dir /s /b "%ROOT%\src\MatboHub.Windows\bin\resources.pri" 2^>nul') do copy /y "%%f" "%OUT%\resources.pri" >nul 2>&1
 )
 if not exist "%OUT%\resources.pri" (
-  for /f "delims=" %%f in ('dir /s /b "%ROOT%\src\AppsHub\bin\AppsHub.pri" 2^>nul') do copy /y "%%f" "%OUT%\resources.pri" >nul 2>&1
+  for /f "delims=" %%f in ('dir /s /b "%ROOT%\src\MatboHub.Windows\bin\MatboHub.pri" 2^>nul') do copy /y "%%f" "%OUT%\resources.pri" >nul 2>&1
 )
 if exist "%OUT%\resources.pri" (
   call :say "      resources.pri: present."
@@ -85,24 +85,24 @@ call :say "      Windows App Runtime 2.7: already present."
 :runtime_ok2
 call :say ""
 
-call :say "[4/4] Starting AppsHub in this window."
-call :say "      This window stays busy until AppsHub closes."
+call :say "[4/4] Starting Matbo's Hub in this window."
+call :say "      This window stays busy until Matbo's Hub closes."
 call :say "      If nothing appears after a minute, close this window and send me the log."
 call :say ""
 
-"%OUT%\AppsHub.exe"
+"%OUT%\MatboHub.exe"
 set "APPCODE=%ERRORLEVEL%"
 
 call :say ""
-call :say "AppsHub exited with code %APPCODE%."
+call :say "Matbo's Hub exited with code %APPCODE%."
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\explain-exit.ps1" -Code %APPCODE%
 call :say ""
 if not "%APPCODE%"=="0" goto :fail_launch
 
-call :say "If you did not see the AppsHub window and its icon near the clock,"
+call :say "If you did not see the Matbo's Hub window and its icon near the clock,"
 call :say "send me these two files:"
 call :say "  %LOG%"
-call :say "  %LOCALAPPDATA%\AppsHub\logs\hub.log"
+call :say "  %LOCALAPPDATA%\MatboHub\logs\hub.log"
 goto :end_ok
 
 :install
@@ -150,7 +150,7 @@ exit /b %ERRORLEVEL%
 
 :install_runtime
 set "RTURL=https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe"
-set "RTEXE=%LOCALAPPDATA%\AppsHub\cache\WindowsAppRuntimeInstall-x64.exe"
+set "RTEXE=%LOCALAPPDATA%\MatboHub\cache\WindowsAppRuntimeInstall-x64.exe"
 where winget >nul 2>&1
 if errorlevel 1 goto :runtime_download
 call :say "      Trying winget first. This can take a few minutes..."
@@ -159,7 +159,7 @@ call :runtime_ready
 if not errorlevel 1 exit /b 0
 call :say "      winget did not finish it. Downloading the installer instead..."
 :runtime_download
-if not exist "%LOCALAPPDATA%\AppsHub\cache" mkdir "%LOCALAPPDATA%\AppsHub\cache" >nul 2>&1
+if not exist "%LOCALAPPDATA%\MatboHub\cache" mkdir "%LOCALAPPDATA%\MatboHub\cache" >nul 2>&1
 set "RTSIZE="
 if exist "%RTEXE%" for %%s in ("%RTEXE%") do set "RTSIZE=%%~zs"
 if "%RTSIZE%"=="125486904" (
@@ -194,7 +194,7 @@ exit /b 1
 
 :fail_runtime
 call :say ""
-call :say "ERROR: AppsHub cannot start without the Windows App Runtime 2.7."
+call :say "ERROR: Matbo's Hub cannot start without the Windows App Runtime 2.7."
 call :say "It is a one-time download of about 120 MB. Automatic, not smaller."
 call :say "If you are offline, run this again when you have a connection. Or get it by hand:"
 call :say "  %RTURL%"
@@ -216,29 +216,29 @@ goto :end_fail
 :fail_build
 call :say ""
 call :say "ERROR: the build failed. The first compiler errors are below."
-findstr /i /c:"error CS" /c:"error WMC" /c:"error MSB" "%LOG%" > "%TEMP%\appshub-errors.txt" 2>nul
-if exist "%TEMP%\appshub-errors.txt" type "%TEMP%\appshub-errors.txt"
+findstr /i /c:"error CS" /c:"error WMC" /c:"error MSB" "%LOG%" > "%TEMP%\matbo-hub-errors.txt" 2>nul
+if exist "%TEMP%\matbo-hub-errors.txt" type "%TEMP%\matbo-hub-errors.txt"
 call :say ""
 call :say "Send me setup-log.txt and I will fix it."
 goto :end_fail
 
 :fail_launch
-call :say "AppsHub closed with an error, so something went wrong."
+call :say "Matbo's Hub closed with an error, so something went wrong."
 call :say ""
-if exist "%LOCALAPPDATA%\AppsHub\startup-error.txt" (
-  call :say "AppsHub wrote this error report:"
+if exist "%LOCALAPPDATA%\MatboHub\startup-error.txt" (
+  call :say "Matbo's Hub wrote this error report:"
   echo ------------------------------------------------------------
-  type "%LOCALAPPDATA%\AppsHub\startup-error.txt"
+  type "%LOCALAPPDATA%\MatboHub\startup-error.txt"
   echo ------------------------------------------------------------
   call :say ""
 )
-if exist "%LOCALAPPDATA%\AppsHub\logs\hub.log" (
+if exist "%LOCALAPPDATA%\MatboHub\logs\hub.log" (
   call :say "Last lines of the app log:"
   echo ------------------------------------------------------------
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath '%LOCALAPPDATA%\AppsHub\logs\hub.log' -Tail 25"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -LiteralPath '%LOCALAPPDATA%\MatboHub\logs\hub.log' -Tail 25"
   echo ------------------------------------------------------------
 ) else (
-  call :say "No app log exists, so AppsHub stopped before it could write anything."
+  call :say "No app log exists, so Matbo's Hub stopped before it could write anything."
 )
 call :say ""
 call :say "Send me setup-log.txt, plus startup-error.txt and hub.log if they exist."

@@ -19,8 +19,8 @@ class KV {
 }
 
 (async () => {
-  const src = fs.readFileSync(path.join(__dirname, "../../worker/appshub-logs-worker.js"), "utf8");
-  const tmp = path.join(os.tmpdir(), "appshub-worker-test.mjs");
+  const src = fs.readFileSync(path.join(__dirname, "../../worker/matbo-hub-logs-worker.js"), "utf8");
+  const tmp = path.join(os.tmpdir(), "matbo-hub-worker-test.mjs");
   fs.writeFileSync(tmp, src);
   const worker = (await import(pathToFileURL(tmp).href)).default;
 
@@ -29,7 +29,7 @@ class KV {
     headers: { "x-report-key": "k", "x-report-channel": "public", "x-device-id": device, "cf-connecting-ip": ip, "content-type": "application/json" },
     body: JSON.stringify(body),
   }), env);
-  const mk = (n) => ({ app: "appshub", appVersion: "0.1.30", hubVersion: "0.1.30", os: "Win", kind: "install", summary: "problem number " + n });
+  const mk = (n) => ({ app: "matbo-hub", appVersion: "0.1.30", hubVersion: "0.1.30", os: "Win", kind: "install", summary: "problem number " + n });
 
   let env = { SHARED_KEY: "k", OWNER_KEY: "owner", REPORTS: new KV(), PER_DEVICE_PER_DAY: "3", PER_IP_PER_DAY: "5" };
   let codes = [];

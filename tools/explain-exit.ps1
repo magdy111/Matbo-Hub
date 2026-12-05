@@ -1,14 +1,14 @@
-# Turns an AppsHub exit code into something readable.
+# Turns an MatboHub exit code into something readable.
 param([Parameter(Mandatory = $true)][int]$Code)
 
 $u = [uint32]([int64]$Code -band 0xFFFFFFFF)
 Write-Host ("Hex: 0x{0:X8}" -f $u)
 
 if ($Code -eq 0) {
-    Write-Host "AppsHub closed normally. If you never saw its window or tray icon, that is the problem."
+    Write-Host "MatboHub closed normally. If you never saw its window or tray icon, that is the problem."
 }
 elseif ($Code -eq 1) {
-    Write-Host "AppsHub reported a failure. The message box or startup-error.txt says why."
+    Write-Host "MatboHub reported a failure. The message box or startup-error.txt says why."
 }
 elseif ($Code -eq -1073741515) {
     Write-Host "A required DLL was not found. The Windows App SDK files are missing from the publish folder,"

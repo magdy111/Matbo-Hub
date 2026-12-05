@@ -34,4 +34,14 @@ check("no entry is ever lost", out.length === 4);
 execFileSync("node", [path.join(__dirname, "../../tools/catalog/rebuild.mjs"), "--repo", "o/r", "--existing", path.join(d, "o.json"), "--releases", path.join(d, "r.json"), "--out", path.join(d, "o2.json"), "--nofetch"]);
 const again = JSON.parse(fs.readFileSync(path.join(d, "o2.json"), "utf8")).apps;
 check("running it twice changes nothing", JSON.stringify(again) === JSON.stringify(out));
-process.exit(failed ? 1 : 0);
+const { pathToFileURL } = require("node:url");
+(async () => {
+  const mod = await import(pathToFileURL(path.join(__dirname, "../../tools/catalog/rebuild.mjs")).href);
+  const t = mod.parseTag("matbo-hub-v0.1.32");
+  check("matbo-hub-v tag is the matbo-hub app", t && t.id === "matbo-hub" && t.version === "0.1.32");
+  check("a plain v tag is still the frozen legacy entry", mod.parseTag("v0.1.31").id === "appshub");
+  const e = mod.entryFromRelease({ tag_name: "matbo-hub-v0.1.32", assets: [{ name: "matbo-hub-win-x64-0.1.32.zip", size: 7, digest: "sha256:" + "ab".repeat(32) }] }, "o/r", "");
+  check("rebuilt entry keeps top-level fields", e.asset === "matbo-hub-win-x64-0.1.32.zip" && e.size === 7);
+  check("rebuilt entry carries the windows-x64 download", e.downloads["windows-x64"].asset === e.asset && e.platforms[0] === "windows-x64");
+  process.exit(failed ? 1 : 0);
+})();

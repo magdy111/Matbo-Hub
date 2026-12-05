@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+
+namespace MatboHub.Services;
+
+public sealed class HubSettings
+{
+    public string PrimarySource { get; set; } = "";
+    public string FallbackSource { get; set; } = "";
+    public string Channel { get; set; } = "stable";
+    /// <summary>Kept only so an older settings file still reads; the Hub now counts minutes.</summary>
+    public int CheckIntervalHours { get; set; }
+
+    /// <summary>How often the Hub checks in the background. One of 1, 5, 10, 30, 60.</summary>
+    public int CheckIntervalMinutes { get; set; } = 5;
+
+    /// <summary>"en" or "ar". The interface switches in place and remembers the choice.</summary>
+    public string Language { get; set; } = "en";
+
+    /// <summary>
+    /// Where the report button sends its log. Empty means the address compiled into the app is
+    /// used. Kept in settings so a dead endpoint can be pointed somewhere else by editing one
+    /// file, without waiting for a build.
+    /// </summary>
+    public string LogEndpoint { get; set; } = "";
+
+    /// <summary>
+    /// The log goes to the server by itself when something fails: an app that would not install,
+    /// the Hub coming down, or a new build that did not start. On unless it is switched off, and
+    /// what it sends is exactly what the report button sends.
+    /// </summary>
+    public bool AutoReport { get; set; } = true;
+
+    /// <summary>
+    /// Updates install themselves while the Hub is idle. On unless it is switched off, and the
+    /// install only ever happens when the elevated helper answers, so it never raises a prompt.
+    /// </summary>
+    public bool AutoUpdate { get; set; } = true;
+
+    /// <summary>
+    /// The releases the Hub already tried to install by itself, as "id@version". One download
+    /// attempt per release: a release that failed is not tried again until the next one.
+    /// </summary>
+    public List<string> AutoAttempted { get; set; } = new();
+
+    /// <summary>The first-run line was shown once. It never comes back, and it is also gone
+    /// as soon as an app exists on the machine.</summary>
+    public bool FirstRunHintSeen { get; set; }
+
+    /// <summary>The window comes back the size it was left, on the screen it opens on.</summary>
+    public int WindowWidth { get; set; } = 1120;
+    public int WindowHeight { get; set; } = 740;
+    public bool WindowMaximized { get; set; }
+}
+
+public static class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    private static string FilePath => Path.Combine(Log.DataDirectory, "settings.json");
+
+    public static HubSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+            {
+                var json = File.ReadAllText(FilePath);
+                var loaded = JsonSerializer.Deserialize<HubSettings>(json, Options);
+                if (loaded is not null)
+                {
+                    // A file written before the interval was counted in minutes still works:
+                    // its hours become minutes, and anything silly falls back to five.
+                    if (loaded.CheckIntervalMinutes <= 0)
+                    {
+                        loaded.CheckIntervalMinutes = loaded.CheckIntervalHours > 0
+                            ? loaded.CheckIntervalHours * 60
+                            : 5;
+                    }
+
+                    loaded.CheckIntervalMinutes = Math.Clamp(loaded.CheckIntervalMinutes, 1, 60);
+                    if (string.IsNullOrWhiteSpace(loaded.Channel)) loaded.Channel = "stable";
+                    return loaded;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not read settings, using defaults", ex);
+        }
+        return new HubSettings();
+    }
+
+    public static void Save(HubSettings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(Log.DataDirectory);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+            Log.Info("Settings saved");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not save settings", ex);
+        }
+    }
+}

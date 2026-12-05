@@ -1,6 +1,6 @@
 # Panel smoke test
 
-Runs the real panel (`src/AppsHub/Panel`) in Chrome against a fake Premiere
+Runs the real panel (`src/MatboHub/Panel`) in Chrome against a fake Premiere
 (`fake-host.js`) and checks what the panel actually did: the import call, the insert
 action, the undo transaction, the outbox it writes for the Hub, and the Arabic messages
 when there is no project or no sequence open.

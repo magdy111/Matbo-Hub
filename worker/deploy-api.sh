@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the Apps Hub log Worker with the Cloudflare API.
+# Deploy the Matbo's Hub log Worker with the Cloudflare API.
 #
 #   ./deploy-api.sh <cf-token-file> <github-token-file>
 #
@@ -8,10 +8,10 @@
 set -euo pipefail
 
 CF_TOKEN_FILE="${1:?path to a file holding the Cloudflare API token}"
-GH_TOKEN_FILE="${2:?path to a file holding the GitHub token for appshub-logs}"
+GH_TOKEN_FILE="${2:?path to a file holding the GitHub token for matbo-hub-logs}"
 
-SCRIPT_NAME="appshub-logs"
-WORKER_JS="$(dirname "$0")/appshub-logs-worker.js"
+SCRIPT_NAME="matbo-hub-logs"
+WORKER_JS="$(dirname "$0")/matbo-hub-logs-worker.js"
 SHARED_KEY="3c78af211d33a70c879309d379ab8fbc2dfed1e4"
 COMPAT_DATE="2026-01-01"
 API="https://api.cloudflare.com/client/v4"

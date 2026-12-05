@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer-core');
 
-const panelDir = path.resolve(__dirname, '../../src/AppsHub/Panel');
+const panelDir = path.resolve(__dirname, '../../src/MatboHub.Windows/Panel');
 const buildDir = '/tmp/panel-smoke-build';
 const shotIndex = process.argv.indexOf('--shot');
 const shotPath = shotIndex > 0 ? process.argv[shotIndex + 1] : '';

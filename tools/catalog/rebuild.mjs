@@ -44,56 +44,27 @@ export function splitNotes(body) {
   return { notes: en, notesAr: ar };
 }
 
-function shaOf(asset, sums) {
-  let sha = String((asset && asset.digest) || "").replace(/^sha256:/, "").toLowerCase();
-  if (!sha && sums && asset) {
-    const line = sums.split("\n").find((l) => l.includes(asset.name));
-    if (line) sha = line.trim().split(/\s+/)[0].toLowerCase();
-  }
-  return /^[0-9a-f]{64}$/.test(sha) ? sha : "";
-}
-
-// The platform keys are the vocabulary the Hub app reads, so they are fixed here rather
-// than guessed from asset names. Windows stays the platform a release must carry: without
-// it there is nothing to offer the Hub that is running today.
-const PLATFORMS = [
-  { key: "windows-x64", file: (n) => /win-x64/i.test(n) && /\.zip$/i.test(n) && !/public/i.test(n) },
-  { key: "macos-arm64", file: (n) => /mac/i.test(n) && /\.(dmg|zip|pkg)$/i.test(n) && !/public/i.test(n) },
-];
-
 export function entryFromRelease(rel, repo, sums) {
   const info = parseTag(rel.tag_name || "");
   if (!info || rel.draft) return null;
-  const A = rel.assets || [];
+  const zip = (rel.assets || []).find((a) => /\.zip$/i.test(a.name) && /win-x64/i.test(a.name) && !/public/i.test(a.name));
+  if (!zip) return null;
   const url = (n) => `https://github.com/${repo}/releases/download/${rel.tag_name}/${n}`;
-  const downloads = {};
-  for (const p of PLATFORMS) {
-    const main = A.find((a) => p.file(a.name));
-    if (!main) continue;
-    const d = { asset: main.name, size: main.size || 0, sha256: shaOf(main, sums) };
-    if (p.key === "windows-x64") {
-      const setup = A.find((a) => /\.exe$/i.test(a.name) && /setup/i.test(a.name) && !/public/i.test(a.name));
-      const pub = A.find((a) => /win-x64/i.test(a.name) && /\.zip$/i.test(a.name) && /public/i.test(a.name));
-      const pubSetup = A.find((a) => /\.exe$/i.test(a.name) && /setup/i.test(a.name) && /public/i.test(a.name));
-      if (setup) { d.setup = setup.name; d.setupSize = setup.size || 0; d.setupSha256 = shaOf(setup, sums); }
-      if (pub) { d.publicAsset = pub.name; d.publicSize = pub.size || 0; d.publicSha256 = shaOf(pub, sums); }
-      if (pubSetup) { d.publicSetup = pubSetup.name; d.publicSetupSize = pubSetup.size || 0; d.publicSetupSha256 = shaOf(pubSetup, sums); }
-    }
-    downloads[p.key] = d;
+  let sha = String(zip.digest || "").replace(/^sha256:/, "").toLowerCase();
+  if (!sha && sums) {
+    const line = sums.split("\n").find((l) => l.includes(zip.name));
+    if (line) sha = line.trim().split(/\s+/)[0].toLowerCase();
   }
-  const win = downloads["windows-x64"];
-  if (!win) return null;
-  const icon = A.find((a) => /-icon-256\.png$/i.test(a.name));
-  const shots = A.filter((a) => new RegExp("^" + info.id + "-.*\\.(png|jpg)$", "i").test(a.name) && !/icon/i.test(a.name)).map((a) => url(a.name));
+  const icon = (rel.assets || []).find((a) => /-icon-256\.png$/i.test(a.name));
+  const shots = (rel.assets || []).filter((a) => new RegExp("^" + info.id + "-.*\\.(png|jpg)$", "i").test(a.name) && !/icon/i.test(a.name)).map((a) => url(a.name));
   const { notes, notesAr } = splitNotes(rel.body);
   return {
-    id: info.id, version: info.version, tag: rel.tag_name,
-    platforms: Object.keys(downloads), downloads,
-    // Kept for clients written before the platform split: they read these and nothing else.
-    asset: win.asset, size: win.size, sha256: win.sha256,
-    publicAsset: win.publicAsset || "", publicSize: win.publicSize || 0, publicSha256: win.publicSha256 || "",
+    id: info.id, version: info.version, tag: rel.tag_name, asset: zip.name, size: zip.size || 0, sha256: sha,
     prerelease: !!rel.prerelease || info.version.includes("-"), published: rel.published_at || "",
     notes: notes || `${info.id} ${info.version}`, notesAr, screenshots: shots, icon: icon ? url(icon.name) : "",
+    // The top-level asset/size/sha256 stay: an installed 0.1.31 reads only those.
+    platforms: ["windows-x64"],
+    downloads: { "windows-x64": { asset: zip.name, size: zip.size || 0, sha256: sha } },
   };
 }
 
@@ -106,18 +77,6 @@ export function merge(existing, rebuilt) {
     const c = cmp(r.version, have.version);
     if (c > 0) { byId.set(r.id, Object.assign({}, r)); continue; }
     if (c === 0) for (const k of Object.keys(r)) {
-      if (k === "downloads" && have.downloads && typeof have.downloads === "object") {
-        for (const p of Object.keys(r.downloads || {})) {
-          const cur = have.downloads[p];
-          if (!cur) { have.downloads[p] = r.downloads[p]; continue; }
-          for (const f of Object.keys(r.downloads[p])) {
-            const cv = cur[f];
-            if (cv === undefined || cv === "" || cv === 0) cur[f] = r.downloads[p][f];
-          }
-        }
-        have.platforms = Object.keys(have.downloads);
-        continue;
-      }
       const v = have[k];
       if (v === undefined || v === "" || v === 0 || (Array.isArray(v) && v.length === 0)) have[k] = r[k];
     }
