@@ -67,6 +67,23 @@ public static class IndexService
         }
     }
 
+    /// <summary>
+    /// Points a project at the same folder at a new path - renamed or moved outside the app.
+    /// The id and the index stay, so notes, scripts and favourites survive; only the root and
+    /// every item's full path change.
+    /// </summary>
+    public static ProjectIndex Relink(ProjectIndex index, string folder)
+    {
+        index.Folder = folder;
+        foreach (var item in index.Items)
+        {
+            item.Path = Path.Combine(folder, item.Relative.Replace('/', '\\'));
+        }
+
+        index.RecomputeVariants();
+        return index;
+    }
+
     // One save at a time. The scan thread, the debounce timer and the settings page all
     // reach this, and two saves writing the same file at once would leave one of them
     // half-written.

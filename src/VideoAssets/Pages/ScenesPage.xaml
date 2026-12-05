@@ -149,6 +149,32 @@
                     </Border>
                 </Grid>
 
+                <!-- the folder moved or was renamed: the project is still here, its files are not -->
+                <Grid x:Name="MissingState" Visibility="Collapsed">
+                    <Border MaxWidth="560" Padding="30,28,30,26" CornerRadius="12"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Spacing="10">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="34" Foreground="#C4622B" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="MissingTitle" Text="The folder for this project is not where it was" FontSize="21" FontWeight="SemiBold"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock FontSize="12.2" TextAlignment="Center" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       Text="It was last read at this path:" />
+                            <TextBlock x:Name="MissingPath" FontSize="12" TextAlignment="Center" TextWrapping="Wrap"
+                                       FontFamily="Consolas" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock FontSize="12.2" TextAlignment="Center" TextWrapping="Wrap"
+                                       Text="If you renamed or moved it, point the app at it again: the notes, scripts and favourites you made stay, because they live with the project, not with the path." />
+                            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,6,0,0">
+                                <Button Content="Locate the folder" Style="{StaticResource AccentButtonStyle}"
+                                        Height="30" Padding="14,0,14,0" Click="LocateFolder_Click" />
+                                <Button Content="Remove from the list" Height="30" Padding="14,0,14,0" Click="RemoveMissing_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
                 <Grid x:Name="SceneEmpty" Visibility="Collapsed">
                     <TextBlock Text="This scene has no media in it yet." FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"

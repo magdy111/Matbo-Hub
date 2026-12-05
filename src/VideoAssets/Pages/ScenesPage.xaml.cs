@@ -64,9 +64,26 @@ public sealed partial class ScenesPage : Page, IPageRefresh
         try
         {
             var index = Workspace.Current;
-            var hasProject = index is not null && Workspace.Settings.Projects.Count > 0 && Directory.Exists(index.Folder);
+            var projects = Workspace.Settings.Projects;
+            var project = projects.FirstOrDefault(p => p.Id == Workspace.Settings.CurrentId) ?? projects.FirstOrDefault();
 
-            EmptyState.Visibility = hasProject ? Visibility.Collapsed : Visibility.Visible;
+            // Three states, not two: no project at all (the first-run card), a project whose
+            // folder is not there any more (renamed or moved outside the app), and a project
+            // that can be read. The middle one used to show the first-run card, which told him
+            // to choose a folder as if he had never chosen one.
+            var hasList = project is not null && projects.Count > 0;
+            var missingPath = hasList && !Directory.Exists(project!.Folder) ? project.Folder : null;
+            var missing = missingPath is not null;
+            var hasProject = hasList && !missing && index is not null;
+
+            MissingState.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
+            if (missing)
+            {
+                MissingTitle.Text = "The folder for \"" + (project!.Name ?? "this project") + "\" is not where it was";
+                MissingPath.Text = missingPath;
+            }
+
+            EmptyState.Visibility = hasList ? Visibility.Collapsed : Visibility.Visible;
             SceneList.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
             ScenesHead.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
             SceneHead.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
@@ -447,6 +464,40 @@ public sealed partial class ScenesPage : Page, IPageRefresh
     private async void Rescan_Click(object sender, RoutedEventArgs e)
     {
         await Workspace.RescanAsync();
+        Reload();
+    }
+
+    // The folder moved: point the project at it again, keeping the id, the notes and the
+    // favourites, and read it from the new place.
+    private async void LocateFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Main is null) return;
+
+        var id = Workspace.Settings.CurrentId;
+        var folder = await Pickers.FolderAsync(App.Main);
+        if (string.IsNullOrEmpty(folder)) return;
+
+        await Workspace.RelinkAsync(id, folder);
+        Reload();
+    }
+
+    private async void RemoveMissing_Click(object sender, RoutedEventArgs e)
+    {
+        var id = Workspace.Settings.CurrentId;
+        await Workspace.RemoveConfirmedAsync(id, async project =>
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Remove this project from the list?",
+                Content = "\"" + (project?.Name ?? "This project") + "\" leaves the list. Its index file stays on the disk, "
+                        + "so its notes and favourites are still there if you point the app at that folder again.",
+                PrimaryButtonText = "Remove",
+                CloseButtonText = "Keep it",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        });
         Reload();
     }
 

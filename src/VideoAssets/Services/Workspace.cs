@@ -167,6 +167,34 @@ public static class Workspace
         await RescanAsync();
     }
 
+    /// <summary>
+    /// The folder behind a project was renamed or moved. Point the project at the folder he
+    /// picks and read it again: the id, the notes and the favourites stay, because the index
+    /// file is keyed by the id, not by the path.
+    /// </summary>
+    public static async Task<bool> RelinkAsync(string id, string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return false;
+
+        var project = Settings.Projects.FirstOrDefault(p => p.Id == id);
+        if (project is null) return false;
+
+        project.Folder = folder;
+        if (string.IsNullOrWhiteSpace(project.Name)) project.Name = Path.GetFileName(folder.TrimEnd('\\', '/'));
+        Settings.CurrentId = id;
+
+        _scan?.Cancel(); // the walk belongs to the old path
+        var index = Current is not null && Current.Id == id
+            ? Current
+            : IndexService.Load(id) ?? new ProjectIndex { Id = id, Name = project.Name, Folder = folder };
+
+        Current = IndexService.Relink(index, folder);
+        Save();
+        Changed?.Invoke(null, EventArgs.Empty);
+        await RescanAsync();
+        return true;
+    }
+
     public static void SwitchTo(string id)
     {
         var project = Settings.Projects.FirstOrDefault(p => p.Id == id);
