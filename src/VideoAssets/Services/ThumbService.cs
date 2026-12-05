@@ -41,7 +41,7 @@ public static class ThumbService
             return new ThumbResult { Image = Still(item), Duration = 0 };
         }
 
-        if (Memory.TryGetValue(item.Relative, out var known))
+        if (Memory.TryGetValue(ThumbKey.For(item, "m"), out var known))
         {
             return new ThumbResult { Image = known, Duration = item.Duration };
         }
@@ -62,12 +62,12 @@ public static class ThumbService
 
         if (!File.Exists(cache))
         {
-            Memory[item.Relative] = null;
+            Memory[ThumbKey.For(item, "m")] = null;
             return new ThumbResult { Image = null, Duration = item.Duration };
         }
 
         var image = new BitmapImage(new Uri(cache));
-        Memory[item.Relative] = image;
+        Memory[ThumbKey.For(item, "m")] = image;
         return new ThumbResult { Image = image, Duration = item.Duration };
     }
 
@@ -141,9 +141,7 @@ public static class ThumbService
             // a file that cannot be read still gets a stable key from its name
         }
 
-        var key = item.Relative + "|" + item.Bytes + "|" + stamp;
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(key));
-        return Path.Combine(CacheDirectory, Convert.ToHexString(hash, 0, 10).ToLowerInvariant() + ".jpg");
+        return Path.Combine(CacheDirectory, ThumbKey.For(item, stamp) + ".jpg");
     }
 
     public static long CacheSize()
