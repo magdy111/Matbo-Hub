@@ -74,7 +74,9 @@ public sealed class ProjectIndex
     /// <summary>How many files share this shot, so a variant reads as a variant.</summary>
     public void RecomputeVariants()
     {
-        foreach (var group in Items.GroupBy(i => (i.Scene, i.ShotKey)))
+        // Windows hands the same shot back as DSC_0142 and dsc_0142 after a rename, so the
+        // grouping ignores case: two files of one shot are one variant, not two.
+        foreach (var group in Items.GroupBy(i => ((i.Scene ?? "").ToLowerInvariant(), (i.ShotKey ?? "").ToLowerInvariant())))
         {
             var count = group.Count();
             foreach (var item in group) item.Variants = count;
