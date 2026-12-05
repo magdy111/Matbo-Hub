@@ -185,6 +185,19 @@ public static class Workspace
     /// Takes the folder out of the list. The index file stays where it is, so his notes,
     /// scripts and favourites are still there if he points the app at that folder again.
     /// </summary>
+    /// <summary>
+    /// Asks before taking a project off the list, and only removes it when the answer is yes.
+    /// The question itself is passed in so this stays testable without a window.
+    /// </summary>
+    public static async System.Threading.Tasks.Task<bool> RemoveConfirmedAsync(string id, Func<ProjectRef?, System.Threading.Tasks.Task<bool>> ask)
+    {
+        var project = Settings.Projects.FirstOrDefault(p => p.Id == id);
+        if (project is null) return false;
+        if (ask is not null && !await ask(project).ConfigureAwait(false)) return false;
+        Remove(id);
+        return true;
+    }
+
     public static void Remove(string id)
     {
         var leaving = Current is not null && Current.Id == id ? Current : null;
