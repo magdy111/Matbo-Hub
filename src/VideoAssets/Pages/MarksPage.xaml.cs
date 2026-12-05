@@ -278,7 +278,7 @@ public sealed partial class MarksPage : Page, IPageRefresh
 
             if (App.Main is null) return;
 
-            var name = (used ? "used" : "favourites") + "-" + (Workspace.Current?.Name ?? "project");
+            var name = FileNames.SafeName((used ? "used" : "favourites") + "-" + (Workspace.Current?.Name ?? "project"));
             var path = await Pickers.SaveTextAsync(App.Main, name, text.ToString());
             if (!string.IsNullOrEmpty(path)) Workspace.SetStatus("List saved to " + Path.GetFileName(path));
         }
