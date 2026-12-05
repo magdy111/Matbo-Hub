@@ -20,6 +20,11 @@
   #define MyVersion "0.0.0"
 #endif
 
+; The setup report goes to the same private endpoint the Hub uses. Both values are read from the
+; Hub's own source by the workflow and passed in, so there is one copy of each and none here.
+#define ReportKey GetEnv("MATBOHUB_REPORT_KEY")
+#define ReportEndpoint GetEnv("MATBOHUB_REPORT_ENDPOINT")
+
 ; One installer for everyone.
 #define BuildSrc "..\publish"
 #define BuildOut "..\dist"
@@ -53,11 +58,14 @@ UninstallDisplayName=MatboHub {#MyVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Always write Setup's own log: the report below sends it.
+SetupLogging=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
+Source: "report-setup.ps1"; Flags: dontcopy
 Source: "instructions.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildSrc}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -212,11 +220,82 @@ begin
   Result := RuntimeState() <> 0;
 end;
 
+var
+  SetupCancelled: Boolean;
+  InstallStarted: Boolean;
+  InstallDone: Boolean;
+  FailureReason: String;
+
+// Pressing Cancel at any point is remembered, so a cancelled setup uploads nothing.
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  SetupCancelled := True;
+end;
+
+// Sends Setup's log as a report of kind setup. Best effort and silent: it never changes the
+// result of the install, never runs when the person cancelled, never runs when the build was
+// made without the report address, and sends text only. MATBOHUB_NO_SETUP_REPORT turns it off
+// for the build machine's own checks.
+procedure SendSetupReport();
+var
+  Outcome: String;
+  LogCopy: String;
+  Args: String;
+  ResultCode: Integer;
+begin
+  try
+    if SetupCancelled then
+    begin
+      Log('MatboHub setup report: not sent, setup was cancelled');
+      Exit;
+    end;
+    if GetEnv('MATBOHUB_NO_SETUP_REPORT') <> '' then
+    begin
+      Log('MatboHub setup report: not sent, turned off for this run');
+      Exit;
+    end;
+    if ('{#ReportKey}' = '') or ('{#ReportEndpoint}' = '') then
+    begin
+      Log('MatboHub setup report: not sent, this build has no report address');
+      Exit;
+    end;
+    if InstallDone and (FailureReason = '') then
+      Outcome := 'finished, outcome 0 (ok)'
+    else if FailureReason <> '' then
+      Outcome := 'stopped, outcome 1: ' + FailureReason
+    else if InstallStarted then
+      Outcome := 'did not finish, outcome 2: it stopped during the install, the log says where'
+    else
+      Exit;
+    LogCopy := ExpandConstant('{tmp}\setup-log-copy.txt');
+    if not FileCopy(ExpandConstant('{log}'), LogCopy, False) then
+      LogCopy := '';
+    ExtractTemporaryFile('report-setup.ps1');
+    Args := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\report-setup.ps1') + '"' +
+            ' -LogPath "' + LogCopy + '"' +
+            ' -Version "{#MyVersion}"' +
+            ' -Outcome "' + Outcome + '"' +
+            ' -Windows "' + GetWindowsVersionString() + '"' +
+            ' -Endpoint "{#ReportEndpoint}"' +
+            ' -Key "{#ReportKey}"';
+    Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Log('MatboHub setup report: sent, uploader exit code ' + IntToStr(ResultCode));
+  except
+    Log('MatboHub setup report: failed and ignored');
+  end;
+end;
+
+procedure DeinitializeSetup();
+begin
+  SendSetupReport();
+end;
+
 // Stops the install with a reason. In a silent install there is nobody to answer a dialog,
 // and a message box there waits for ever instead of failing, so silent runs log the reason
 // and exit nonzero, which is what the thing that started the setup can actually see.
 procedure StopInstall(Message: String);
 begin
+  FailureReason := Message;
   Log('MatboHub setup: ' + Message);
   if not WizardSilent() then
     MsgBox(Message, mbError, MB_OK);
@@ -355,6 +434,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
   begin
+    InstallStarted := True;
     InstallDotNetIfNeeded();
   end;
 
@@ -370,6 +450,7 @@ begin
   // plainly when it did not arrive: otherwise the Hub installs and then refuses to open.
   if CurStep = ssDone then
   begin
+    InstallDone := True;
     RuntimeStateCache := 0;
     if NeedRuntime() then
     begin
