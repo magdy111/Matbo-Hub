@@ -61,7 +61,7 @@ public static class AppRegistry
             {
                 "Point it at a project folder and it groups the media by scene, reading what is already there.",
                 "A note for every scene, with the script line beside the frames.",
-                "Favourite any shot, and mark the ones you have already used.",
+                "A search across the whole project, with Favourites and Used pages for the shots you starred or already cut in.",
                 "Read-only: nothing in your folder is renamed, moved or deleted, and the index stays in your own AppData.",
                 "Panels inside Premiere Pro and DaVinci Resolve."
             },
@@ -69,7 +69,7 @@ public static class AppRegistry
             {
                 "وجّهه إلى مجلد مشروع فيجمع الوسائط حسب المشهد من الملفات الموجودة أصلًا.",
                 "ملاحظة لكل مشهد، وسطر السكربت بجانب الصور.",
-                "أضف أي لقطة إلى المفضلة، وحدّد اللقطات التي استخدمتها.",
+                "بحث في المشروع كله، وصفحتا المفضلة والمستخدمة للقطات التي ميّزتها أو استخدمتها.",
                 "للقراءة فقط: لا يُعاد تسمية أي ملف أو نقله أو حذفه، والفهرس يبقى في مجلد بياناتك.",
                 "لوحات داخل Premiere Pro وDaVinci Resolve."
             },
@@ -86,16 +86,16 @@ public static class AppRegistry
             CategoryAr = "أدوات",
             Features = new[]
             {
-                "Reads a Premiere Pro project and works out exactly which media it uses.",
-                "Saves the project and that media as one archive you can keep.",
-                "Restores the archive later, and puts the stored paths back only where it can prove it is safe.",
+                "Reads Premiere Pro, After Effects and DaVinci Resolve projects and works out exactly which media they use.",
+                "Saves a project and that media as one archive you can keep.",
+                "Restores the archive later, and puts stored paths back only for the formats where rewriting is proven safe.",
                 "Nothing outside the project is read, and no project is written that it cannot read back."
             },
             FeaturesAr = new[]
             {
-                "يقرأ مشروع Premiere Pro ويحدد بدقة الوسائط التي يستخدمها.",
+                "يقرأ مشاريع Premiere Pro وAfter Effects وDaVinci Resolve ويحدد بدقة الوسائط التي تستخدمها.",
                 "يحفظ المشروع وتلك الوسائط في أرشيف واحد تحتفظ به.",
-                "يستعيد الأرشيف لاحقًا، ويعيد المسارات المحفوظة فقط حيث يتأكد أنه آمن.",
+                "يستعيد الأرشيف لاحقًا، ويعيد المسارات المحفوظة فقط في الصيغ التي تأكد أن إعادة كتابتها آمنة.",
                 "لا يقرأ شيئًا خارج المشروع، ولا يكتب مشروعًا لا يستطيع قراءته مرة أخرى."
             },
             Notes = "Public repository, created by the user on 2026-12-04. No Windows build yet."
