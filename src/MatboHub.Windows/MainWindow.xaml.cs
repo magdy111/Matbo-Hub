@@ -8,6 +8,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
 using Microsoft.UI.Text;
@@ -57,6 +58,27 @@ public sealed partial class MainWindow : Window
         // The Builder is his own tool. On a machine that never carried Hub history before
         // this version the row is absent rather than greyed out. See Services/BuilderGate.cs.
         BuilderNav.Visibility = BuilderGate.IsUnlocked() ? Visibility.Visible : Visibility.Collapsed;
+
+        // A page that comes in slides from the side it belongs to, over the page's own fade and
+        // rise, so going into an app and coming back out read as two different moves. Windows
+        // drops the slide itself when animations are turned off.
+        try
+        {
+            ContentFrame.ContentTransitions = new TransitionCollection
+            {
+                new NavigationThemeTransition
+                {
+                    DefaultNavigationTransitionInfo = new SlideNavigationTransitionInfo
+                    {
+                        Effect = SlideNavigationTransitionEffect.FromRight
+                    }
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Window: page transitions could not be set ({ex.Message})");
+        }
 
         ContentFrame.Navigated += (_, e) =>
         {

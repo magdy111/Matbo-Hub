@@ -1,5 +1,6 @@
 using System;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -37,8 +38,14 @@ public static class Motion
         }
     }
 
+    // One set of timings for the whole Hub: the same numbers the lift, the reveals, the
+    // carousel and the progress bar all use, so nothing feels like it came from another app.
     public const int Fast = 110;
     public const int Normal = 150;
+    public const int Slow = 260;
+
+    /// <summary>Every tween in the Hub eases out with this, and nothing uses another curve.</summary>
+    public static CubicEase Ease() => new() { EasingMode = EasingMode.EaseOut };
 
     /// <summary>Hover lift and press on anything clickable. Returns the element for chaining.</summary>
     public static T Lift<T>(T element, double scale = 1.012, double rise = 2) where T : FrameworkElement
@@ -145,6 +152,44 @@ public static class Motion
             Log.Warn($"Motion: reveal failed ({ex.Message})");
         }
     }
+
+    /// <summary>
+    /// A download bar that follows the bytes instead of jumping between them. The value is a
+    /// layout property, so the animation is a dependent one and the bar still ends where the
+    /// download actually is if the animation is dropped.
+    /// </summary>
+    public static void Progress(ProgressBar bar, double to)
+    {
+        if (!Enabled || Math.Abs(bar.Value - to) < 0.5)
+        {
+            bar.Value = to;
+            return;
+        }
+
+        try
+        {
+            var story = new Storyboard();
+            var move = new DoubleAnimation
+            {
+                To = to,
+                Duration = new Duration(TimeSpan.FromMilliseconds(Normal)),
+                EasingFunction = Ease(),
+                EnableDependentAnimation = true
+            };
+            Storyboard.SetTarget(move, bar);
+            Storyboard.SetTargetProperty(move, "Value");
+            story.Children.Add(move);
+            story.Begin();
+        }
+        catch (Exception ex)
+        {
+            bar.Value = to;
+            Log.Warn($"Motion: the progress bar did not animate ({ex.Message})");
+        }
+    }
+
+    /// <summary>Something that has just become true lands with the same short fade and rise.</summary>
+    public static void Landed(FrameworkElement element) => Reveal(element);
 
     /// <summary>The panel on the right slides its contents in when the scene changes.</summary>
     public static void SwapIn(FrameworkElement element, bool fromRight = false)

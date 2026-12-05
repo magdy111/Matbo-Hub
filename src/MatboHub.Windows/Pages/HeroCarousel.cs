@@ -19,7 +19,7 @@ namespace MatboHub.Pages;
 /// slide. Built in code from the rows and the artwork the catalog already carries, so there is
 /// no list here to keep in step with the apps.
 /// </summary>
-public sealed class HeroCarousel : Border
+public sealed class HeroCarousel : Grid
 {
     private const int HeightPx = 220;
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(2);
@@ -46,7 +46,6 @@ public sealed class HeroCarousel : Border
         _rows = rows;
         _open = open;
         Height = HeightPx;
-        CornerRadius = new CornerRadius(Tokens.RadiusCard);
 
         var stack = new Grid();
         for (var i = 0; i < _rows.Count; i++)
@@ -54,7 +53,11 @@ public sealed class HeroCarousel : Border
             var slide = Slide(_rows[i]);
             slide.Opacity = i == 0 ? 1 : 0;
             slide.IsHitTestVisible = i == 0;
-            if (Motion.Enabled) slide.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(380) };
+            if (Motion.Enabled)
+            {
+                slide.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(Motion.Slow) };
+                slide.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(Motion.Slow) };
+            }
             _slides.Add(slide);
             stack.Children.Add(slide);
         }
@@ -92,7 +95,12 @@ public sealed class HeroCarousel : Border
             stack.Children.Add(dots);
         }
 
-        Child = stack;
+        // A Grid, because Border is sealed: the rounded frame is the child that holds the slides.
+        Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
+            Child = stack
+        });
 
         PointerEntered += (_, _) => _hover = true;
         PointerExited += (_, _) => _hover = false;
@@ -124,10 +132,38 @@ public sealed class HeroCarousel : Border
     {
         if (index == _index || index < 0 || index >= _slides.Count) return;
 
-        _slides[_index].Opacity = 0;
-        _slides[_index].IsHitTestVisible = false;
-        _slides[index].Opacity = 1;
-        _slides[index].IsHitTestVisible = true;
+        var leaving = _slides[_index];
+        var arriving = _slides[index];
+
+        leaving.IsHitTestVisible = false;
+        arriving.IsHitTestVisible = true;
+
+        if (Motion.Enabled)
+        {
+            // The new slide starts just off its place with the transitions lifted, so the start
+            // is a position and not an animation, then it settles in the same two hundred odd
+            // milliseconds as everything else. The old one fades where it stood.
+            var fade = arriving.OpacityTransition;
+            var move = arriving.TranslationTransition;
+            arriving.OpacityTransition = null;
+            arriving.TranslationTransition = null;
+            arriving.Opacity = 0;
+            arriving.Translation = new System.Numerics.Vector3(56, 0, 0);
+            arriving.OpacityTransition = fade;
+            arriving.TranslationTransition = move;
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                arriving.Translation = System.Numerics.Vector3.Zero;
+                arriving.Opacity = 1;
+            });
+        }
+        else
+        {
+            arriving.Opacity = 1;
+        }
+
+        leaving.Opacity = 0;
 
         if (_dots.Count == _slides.Count)
         {

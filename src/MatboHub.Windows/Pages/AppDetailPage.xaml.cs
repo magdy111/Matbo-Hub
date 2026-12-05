@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Matbo.Design;
 using System.Diagnostics;
 using System.IO;
@@ -21,6 +22,10 @@ public sealed partial class AppDetailPage : Page
     private RegistryEntry? _entry;
     private ReleaseInfo? _release;
     private bool _busy;
+    private bool _descOpen;
+    private bool _notesOpen;
+    private int _factColumns;
+    private bool _topActionPossible;
 
     public AppDetailPage()
     {
@@ -31,46 +36,110 @@ public sealed partial class AppDetailPage : Page
             Motion.Lift(InstallButton, 1.01, 1);
             Motion.Lift(CheckButton, 1.01, 1);
             Motion.Lift(OpenButton, 1.01, 1);
+            Motion.Lift(ShareButton, 1.01, 1);
+            Motion.Lift(TopActionButton, 1.01, 1);
+            ToolTipService.SetToolTip(ShareButton, Localization.T("detail.share"));
+            ToolTipService.SetToolTip(ShotsNextButton, Localization.T("detail.shots.next"));
+            FillDiscover();
+            SyncPrimary();
             Adapt();
         };
         SizeChanged += (_, _) => Adapt();
+        ContentScroller.ViewChanged += (_, _) => UpdateTopBar();
+    }
+
+    /// <summary>
+    /// The bar's one button mirrors the page's primary action, so the two can never say
+    /// different things: install or update when there is a build to take, open when the app is
+    /// on the machine, and nothing at all when neither is true.
+    /// </summary>
+    private void SyncPrimary()
+    {
+        var canInstall = InstallButton.Visibility == Visibility.Visible;
+        var canOpen = OpenButton.IsEnabled;
+
+        _topActionPossible = canInstall || canOpen;
+        TopActionButton.IsEnabled = canInstall ? InstallButton.IsEnabled : canOpen;
+        TopActionButton.Content = canInstall ? InstallButton.Content : Localization.T("action.open");
+        UpdateTopBar();
+    }
+
+    /// <summary>
+    /// The bar's action appears once the hero has scrolled away, the way the Store's header
+    /// does, and disappears again at the top of the page where the hero's own button is.
+    /// </summary>
+    private void UpdateTopBar()
+    {
+        if (!_topActionPossible)
+        {
+            TopActionButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var past = HeroPanel.ActualHeight > 0 && ContentScroller.VerticalOffset > HeroPanel.ActualHeight - 56;
+        TopActionButton.Visibility = past ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void TopAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (InstallButton.Visibility == Visibility.Visible)
+        {
+            await InstallAsync();
+            return;
+        }
+
+        OpenApp();
     }
 
     private bool _narrow;
 
     /// <summary>
-    /// Below this width the buttons drop under the name and the facts card drops under the text,
-    /// so nothing is pushed past the edge. The same numbers apply at any size in between.
+    /// The same page at any width: below 900 px the side column drops under the main column and
+    /// the hero's icon and buttons shrink, and the facts go from three across to two to one.
+    /// Nothing is pushed past the edge at any size, and nothing is hidden.
     /// </summary>
     private void Adapt()
     {
-        var narrow = ActualWidth > 0 && ActualWidth < 860;
-        if (narrow == _narrow) return;
-        _narrow = narrow;
+        var width = ActualWidth;
+        if (width <= 0) return;
 
-        if (narrow)
+        var narrow = width < 900;
+        if (narrow != _narrow)
         {
-            Grid.SetRow(HeaderButtons, 1);
-            Grid.SetColumn(HeaderButtons, 0);
-            Grid.SetColumnSpan(HeaderButtons, 3);
-            HeaderButtons.HorizontalAlignment = HorizontalAlignment.Left;
-            HeaderButtons.Margin = new Thickness(0, Tokens.SpaceM, 0, 0);
-            SideColumn.Width = new GridLength(0);
-            Grid.SetRow(SideCard, 1);
-            Grid.SetColumn(SideCard, 0);
-            SideCard.Margin = new Thickness(0, Tokens.SpaceL, 0, 0);
+            _narrow = narrow;
+
+            if (narrow)
+            {
+                SideColumn.Width = new GridLength(0);
+                Grid.SetRow(SideStack, 1);
+                Grid.SetColumn(SideStack, 0);
+                Grid.SetColumnSpan(SideStack, 2);
+                SideStack.Margin = new Thickness(0, Tokens.SpaceL, 0, 0);
+                IconHost.Width = 64;
+                IconHost.Height = 64;
+                InstallButton.MinWidth = 0;
+            }
+            else
+            {
+                SideColumn.Width = new GridLength(320);
+                Grid.SetRow(SideStack, 0);
+                Grid.SetColumn(SideStack, 1);
+                Grid.SetColumnSpan(SideStack, 1);
+                SideStack.Margin = new Thickness(0);
+                IconHost.Width = 88;
+                IconHost.Height = 88;
+                InstallButton.MinWidth = 160;
+            }
         }
-        else
+
+        // The bar keeps its icon and its button at any width and gives up the name first.
+        TopNameText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
+
+        var columns = width >= 1180 ? 3 : width >= 760 ? 2 : 1;
+        if (columns != _factColumns)
         {
-            Grid.SetRow(HeaderButtons, 0);
-            Grid.SetColumn(HeaderButtons, 2);
-            Grid.SetColumnSpan(HeaderButtons, 1);
-            HeaderButtons.HorizontalAlignment = HorizontalAlignment.Stretch;
-            HeaderButtons.Margin = new Thickness(0);
-            SideColumn.Width = new GridLength(360);
-            Grid.SetRow(SideCard, 0);
-            Grid.SetColumn(SideCard, 1);
-            SideCard.Margin = new Thickness(0);
+            _factColumns = columns;
+            FillFacts();
         }
     }
 
@@ -78,12 +147,15 @@ public sealed partial class AppDetailPage : Page
     private void ShowIcon(string? iconUrl)
     {
         if (_entry is null || string.IsNullOrWhiteSpace(iconUrl)) return;
-        AppIcons.Fill(IconHost, new AppRow
+        var row = new AppRow
         {
             Id = _entry.Id,
             Title = _entry.Name,
             IconUrl = iconUrl
-        });
+        };
+
+        AppIcons.Fill(IconHost, row);
+        AppIcons.Fill(TopIcon, row);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -115,10 +187,22 @@ public sealed partial class AppDetailPage : Page
         }
 
         NameText.Text = _entry.Name;
+        TopNameText.Text = _entry.Name;
         DescText.Text = _entry.Description;
-        RepoText.Text = _entry.HasRepo
-            ? $"Repository: {_entry.Repo}"
-            : "Repository: not set yet. This entry is a placeholder until the repository exists.";
+        ShortDescText.Text = _entry.Description;
+
+        // The Store's Show more, on the description and on the changelog: both are long enough
+        // to push everything else off the screen, and both open with one press.
+        _descOpen = false;
+        _notesOpen = false;
+        DescText.MaxHeight = 96;
+        NotesText.MaxHeight = 260;
+        DescToggle.Content = Localization.T("detail.showmore");
+        NotesToggle.Content = Localization.T("detail.showmore");
+        DescToggle.Visibility = _entry.Description.Length > 220 ? Visibility.Visible : Visibility.Collapsed;
+
+        FillFacts();
+        SubtitleText.Text = Subtitle();
 
         RefreshInstalled();
 
@@ -149,6 +233,9 @@ public sealed partial class AppDetailPage : Page
             FillShots(known.Screenshots);
             ShowIcon(known.IconUrl);
             NotesPanel.Visibility = Visibility.Visible;
+            NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
+            FillFacts();
+            SubtitleText.Text = Subtitle();
         }
 
         await CheckAsync();
@@ -172,6 +259,8 @@ public sealed partial class AppDetailPage : Page
         RollbackButton.IsEnabled = InstallService.CanRollback(_id) && !_busy;
 
         FillPanels();
+        FillDiscover();
+        SyncPrimary();
     }
 
 
@@ -337,6 +426,9 @@ public sealed partial class AppDetailPage : Page
         FillShots(_release.Screenshots);
         ShowIcon(_release.IconUrl);
         NotesPanel.Visibility = Visibility.Visible;
+        NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
+        FillFacts();
+        SubtitleText.Text = Subtitle();
 
         var installed = InstalledStore.Load();
         installed.TryGetValue(_id, out var state);
@@ -376,7 +468,9 @@ public sealed partial class AppDetailPage : Page
         SetBusy(false, "");
     }
 
-    private async void Install_Click(object sender, RoutedEventArgs e)
+    private async void Install_Click(object sender, RoutedEventArgs e) => await InstallAsync();
+
+    private async Task InstallAsync()
     {
         if (_entry is null || _release is null) return;
 
@@ -412,7 +506,7 @@ public sealed partial class AppDetailPage : Page
         var progress = new Progress<double>(value =>
         {
             DownloadBar.IsIndeterminate = false;
-            DownloadBar.Value = Math.Clamp(value * 100, 0, 100);
+            Motion.Progress(DownloadBar, Math.Clamp(value * 100, 0, 100));
             ProgressText.Text = string.Format(Localization.T("detail.progress"), $"{value * 100:0}", FormatSize(asset.Size));
         });
 
@@ -471,6 +565,9 @@ public sealed partial class AppDetailPage : Page
         InstalledAppsService.Sync();
 
         RefreshInstalled();
+
+        // The new state lands rather than appearing: the same fade and rise the rest of the Hub uses.
+        Motion.Landed(InstalledText);
 
         if (isHub)
         {
@@ -710,7 +807,9 @@ public sealed partial class AppDetailPage : Page
         SetStatus(InfoBarSeverity.Success, Localization.T("detail.removed"), result.Message);
     }
 
-    private void Open_Click(object sender, RoutedEventArgs e)
+    private void Open_Click(object sender, RoutedEventArgs e) => OpenApp();
+
+    private void OpenApp()
     {
         var installed = InstalledStore.Load();
         if (!installed.TryGetValue(_id, out var state) || string.IsNullOrEmpty(state.Path) || !File.Exists(state.Path))
@@ -774,6 +873,7 @@ public sealed partial class AppDetailPage : Page
         InstallButton.IsEnabled = !busy && _release is not null;
 
         if (!busy) RefreshInstalled();
+        SyncPrimary();
     }
 
     private void SetStatus(InfoBarSeverity severity, string title, string message)
@@ -788,6 +888,248 @@ public sealed partial class AppDetailPage : Page
     {
         ErrorText.Text = message;
         ErrorText.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// The Store's Discover more column: the other apps in the list, each with its own icon and
+    /// where it stands, and a tap opens that app's page. Built from the rows the Hub already has,
+    /// so it never lists something that is not there.
+    /// </summary>
+    private void FillDiscover()
+    {
+        DiscoverList.Children.Clear();
+
+        foreach (var row in App.Updates.Rows)
+        {
+            if (string.IsNullOrEmpty(row.Id)) continue;
+            if (string.Equals(row.Id, _id, StringComparison.OrdinalIgnoreCase)) continue;
+            DiscoverList.Children.Add(DiscoverRow(row));
+        }
+
+        DiscoverCard.Visibility = DiscoverList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private FrameworkElement DiscoverRow(AppRow row)
+    {
+        var grid = new Grid { ColumnSpacing = Tokens.SpaceM };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var icon = new Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(Tokens.RadiusButton),
+            Background = BrushFrom("CardBackgroundFillColorSecondaryBrush"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AppIcons.Fill(icon, row);
+        grid.Children.Add(icon);
+
+        var name = new TextBlock
+        {
+            Text = row.Title,
+            FontSize = Tokens.TypeBodySize,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(name);
+
+        var state = new TextBlock
+        {
+            Text = row.HasUpdate
+                ? Localization.T("detail.updatelabel")
+                : !string.IsNullOrEmpty(row.InstalledVersion)
+                    ? Localization.T("detail.owned")
+                    : Localization.T("detail.free"),
+            Opacity = 0.65,
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"]
+        };
+        Grid.SetColumn(state, 2);
+        grid.Children.Add(state);
+
+        var host = new Border
+        {
+            Padding = new Thickness(0, 2, 0, 2),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Child = grid
+        };
+
+        var id = row.Id;
+        host.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            Frame.Navigate(typeof(AppDetailPage), id);
+        };
+
+        return host;
+    }
+
+    /// <summary>
+    /// The small facts grid at the bottom of the page, in the Store's manner: a label with its
+    /// value under it, as many to a row as the window has room for. Only what the catalog and
+    /// the release actually carry is shown, so nothing on it is a placeholder.
+    /// </summary>
+    private void FillFacts()
+    {
+        FactsPanel.Children.Clear();
+        FactsPanel.ColumnDefinitions.Clear();
+        FactsPanel.RowDefinitions.Clear();
+
+        var facts = new List<(string Label, string Value)>();
+        if (_entry is not null)
+        {
+            var publisher = Publisher(_entry);
+            if (publisher.Length > 0) facts.Add((Localization.T("detail.publishedby"), publisher));
+
+            var version = _release?.Version ?? Row()?.AvailableVersion ?? "";
+            if (version.Length > 0) facts.Add((Localization.T("detail.version"), version));
+
+            if (_release?.PublishedAt is { } published)
+            {
+                facts.Add((Localization.T("detail.releasedate"), published.LocalDateTime.ToString("d")));
+            }
+
+            var category = Localization.Pick(_entry.Category, _entry.CategoryAr);
+            if (category.Length > 0) facts.Add((Localization.T("detail.category"), category));
+
+            var asset = _release?.AppAsset(_entry.Id);
+            if (asset is not null) facts.Add((Localization.T("detail.approxsize"), FormatSize(asset.Size)));
+
+            facts.Add((Localization.T("detail.install"), @"C:\Program Files\MatboHub\apps\" + _entry.Id));
+            facts.Add((Localization.T("detail.price"), Localization.T("detail.free")));
+
+            if (_entry.HasRepo) facts.Add((Localization.T("detail.source"), "github.com/" + _entry.Repo));
+        }
+
+        if (facts.Count == 0)
+        {
+            FactsCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        FactsCard.Visibility = Visibility.Visible;
+
+        var columns = Math.Max(1, _factColumns);
+        var rows = (facts.Count + columns - 1) / columns;
+
+        for (var c = 0; c < columns; c++)
+        {
+            FactsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        for (var r = 0; r < rows; r++)
+        {
+            FactsPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        for (var i = 0; i < facts.Count; i++)
+        {
+            var cell = FactCell(facts[i].Label, facts[i].Value);
+            Grid.SetColumn(cell, i % columns);
+            Grid.SetRow(cell, i / columns);
+            FactsPanel.Children.Add(cell);
+        }
+    }
+
+    private static FrameworkElement FactCell(string label, string value)
+    {
+        var stack = new StackPanel { Spacing = 2 };
+        stack.Children.Add(new TextBlock
+        {
+            Text = label,
+            Opacity = 0.6,
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"]
+        });
+        stack.Children.Add(new TextBlock
+        {
+            Text = value,
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+            Style = (Style)Application.Current.Resources["BodyTextBlockStyle"]
+        });
+        return stack;
+    }
+
+    private AppRow? Row() => App.Updates.Rows.FirstOrDefault(r => r.Id == _id);
+
+    /// <summary>Who publishes the app: the account the repository lives under.</summary>
+    private static string Publisher(RegistryEntry entry)
+    {
+        if (!entry.HasRepo) return "";
+        var cut = entry.Repo.IndexOf('/');
+        return cut > 0 ? entry.Repo.Substring(0, cut) : entry.Repo;
+    }
+
+    /// <summary>What the Store puts under the name: what kind of app it is, its version and size.</summary>
+    private string Subtitle()
+    {
+        var parts = new List<string>();
+
+        if (_entry is not null)
+        {
+            var category = Localization.Pick(_entry.Category, _entry.CategoryAr);
+            if (category.Length > 0) parts.Add(category);
+        }
+
+        var version = _release?.Version ?? Row()?.AvailableVersion ?? "";
+        if (version.Length > 0) parts.Add("v" + version);
+
+        var asset = _entry is null ? null : _release?.AppAsset(_entry.Id);
+        if (asset is not null)
+        {
+            parts.Add(FormatSize(asset.Size));
+        }
+        else if (Row() is { Size: > 0 } row)
+        {
+            parts.Add(FormatSize(row.Size));
+        }
+
+        parts.Add(Localization.T("detail.free"));
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The control beside the action: the release page on the clipboard, so it can be pasted
+    /// to whoever needs it.
+    /// </summary>
+    private void Share_Click(object sender, RoutedEventArgs e)
+    {
+        if (_entry is null || !_entry.HasRepo) return;
+
+        var url = string.IsNullOrEmpty(_release?.Tag)
+            ? $"https://github.com/{_entry.Repo}/releases"
+            : $"https://github.com/{_entry.Repo}/releases/tag/{_release?.Tag}";
+
+        CopyToClipboard(url);
+        SetStatus(InfoBarSeverity.Success, Localization.T("detail.shared"), Localization.T("detail.shared.body"));
+    }
+
+    /// <summary>The arrow beside the pictures moves the row on by most of a screen, then wraps.</summary>
+    private void ShotsNext_Click(object sender, RoutedEventArgs e)
+    {
+        var step = Math.Max(320, ShotsScroller.ViewportWidth * 0.8);
+        var max = Math.Max(0, ShotsScroller.ScrollableWidth);
+        var target = ShotsScroller.HorizontalOffset >= max - 8 ? 0 : ShotsScroller.HorizontalOffset + step;
+        ShotsScroller.ChangeView(target > max ? max : target, null, null);
+    }
+
+    private void DescToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _descOpen = !_descOpen;
+        DescText.MaxHeight = _descOpen ? double.PositiveInfinity : 96;
+        DescToggle.Content = Localization.T(_descOpen ? "detail.showless" : "detail.showmore");
+    }
+
+    private void NotesToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _notesOpen = !_notesOpen;
+        NotesText.MaxHeight = _notesOpen ? double.PositiveInfinity : 260;
+        NotesToggle.Content = Localization.T(_notesOpen ? "detail.showless" : "detail.showmore");
     }
 
     private static string FormatSize(long bytes)

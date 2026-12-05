@@ -89,7 +89,7 @@ public sealed partial class HomePage : Page
         if (App.Updates.Rows.Count == 0)
         {
             // Nothing known yet: say so instead of showing an empty page that looks broken.
-            Body.Children.Add(Loading());
+            Body.Children.Add(LoadingCard());
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, LogLayout);
             return;
         }
@@ -297,7 +297,7 @@ public sealed partial class HomePage : Page
         return border;
     }
     /// <summary>What the page shows for the moment before the first answer exists.</summary>
-    private FrameworkElement Loading()
+    private FrameworkElement LoadingCard()
     {
         var border = new Border
         {

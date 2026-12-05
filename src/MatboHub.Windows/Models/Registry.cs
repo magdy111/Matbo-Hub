@@ -12,6 +12,15 @@ public sealed class RegistryEntry
     public string Notes { get; init; } = "";
 
     /// <summary>
+    /// What kind of app this is, in the Store's sense: the word under the name on the app page.
+    /// Part of the app's own record here, not something read from anywhere else.
+    /// </summary>
+    public string Category { get; init; } = "";
+
+    /// <summary>The same word in Arabic.</summary>
+    public string CategoryAr { get; init; } = "";
+
+    /// <summary>
     /// The folder this app keeps its own data in, under the user's LocalAppData. Used when the
     /// app is removed and he asks for its data to go too. Empty means the app keeps none.
     /// </summary>
@@ -36,6 +45,8 @@ public static class AppRegistry
             Glyph = "\uE714",
             Repo = "magdy111/MatboHub",
             DataFolder = "VideoAssets",
+            Category = "Video",
+            CategoryAr = "فيديو",
             Notes = "The first real Windows app. Installs to Program Files\\MatboHub\\apps\\video-assets."
         },
         new RegistryEntry
@@ -45,6 +56,8 @@ public static class AppRegistry
             Description = "Archive finished projects and the media they use, then restore them later.",
             Glyph = "\uE7B8",
             Repo = "magdy111/MatboHub",
+            Category = "Utilities",
+            CategoryAr = "أدوات",
             Notes = "Public repository, created by the user on 2026-12-04. No Windows build yet."
         },
         new RegistryEntry
@@ -54,6 +67,8 @@ public static class AppRegistry
             Description = "Copy files and folders with a queue that resumes, verifies every file, and asks before it fixes anything.",
             Glyph = "\uE8AB",
             Repo = "magdy111/MatboHub",
+            Category = "Files",
+            CategoryAr = "ملفات",
             Notes = "Installs to Program Files\\MatboHub\\apps\\transfer."
         },
         new RegistryEntry
@@ -63,6 +78,8 @@ public static class AppRegistry
             Description = "The hub itself. Keep it current and it keeps everything else current.",
             Glyph = "\uE80F",
             Repo = "magdy111/MatboHub",
+            Category = "Utilities",
+            CategoryAr = "أدوات",
             Notes = "The Hub releases live in the same repository as Project Archiver, one release per app version."
         }
     };
