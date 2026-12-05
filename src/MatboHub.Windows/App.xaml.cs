@@ -45,7 +45,8 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Fatal("The application resources could not be loaded", ex);
+            StartupDiagnostics.Write(ex);
+            Log.Fatal("The application resources could not be loaded", ex, reportKind: "startup");
             Environment.Exit(1);
             return;
         }
@@ -143,6 +144,10 @@ public partial class App : Application
 
             // Started by Windows at sign-in: no window at all until he opens one from the tray.
             // A manual launch, which is every other start, opens the window as always.
+            // Once per version, and after any failed start: tests the kinds of XAML the window uses one
+            // by one in a fresh process and logs which one is refused. Skipped on every other start.
+            if (StartupDiagnostics.ShouldProbe()) StartupDiagnostics.Probe("fresh process, before the window");
+
             var startHidden = args.Arguments.Contains("--tray", StringComparison.OrdinalIgnoreCase);
 
             if (startHidden)
@@ -159,6 +164,7 @@ public partial class App : Application
 
                 Main.Activate();
                 Log.Info("OnLaunched: window activated");
+                StartupDiagnostics.ClearFailed();
             }
 
             // An entry that survived an update must name the build that is running now.
@@ -193,7 +199,9 @@ public partial class App : Application
             // The full picture first (exception chain, HRESULT, loaded WinUI files, app folder),
             // then the short line and the message box as before.
             StartupDiagnostics.Write(ex);
-            Log.Fatal("MatboHub could not start", ex);
+            StartupDiagnostics.MarkFailed();
+            StartupDiagnostics.Probe("in the process that failed");
+            Log.Fatal("MatboHub could not start", ex, reportKind: "startup");
             Environment.Exit(1);
         }
     }
