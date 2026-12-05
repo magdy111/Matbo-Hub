@@ -89,8 +89,8 @@ Type: files; Name: "{commondesktop}\Apps Hub.lnk"
 [UninstallDelete]
 Type: filesandordirs; Name: "{autopf}\MatboHub\apps\matbo-hub"
 Type: filesandordirs; Name: "{autopf}\AppsHub\apps\matbo-hub"
-Type: filesandordirs; Name: "{localappdata}\MatboHub"
-Type: filesandordirs; Name: "{localappdata}\AppsHub"
+; The Hub's data folders are not listed here. They are emptied in CurUninstallStepChanged
+; below, which keeps builder.unlock and builder.grant (see the comment there).
 
 [Messages]
 UninstalledAll=MatboHub was removed.%n%nFolders that MatboHub created for other apps were left in place.
@@ -297,6 +297,46 @@ begin
   begin
     StopInstall('The .NET 10 Desktop Runtime reported success, but Windows still does not list it.' + #13#10#13#10 +
                 'Restart Windows and run this setup again. Nothing was installed.');
+  end;
+end;
+
+// builder.unlock and builder.grant are the two files that decide whether the Builder is on for
+// this machine. An uninstall removes everything else in the Hub's data folder as before, but
+// these two stay: removing them would take the owner's Builder away without any message, and a
+// reinstall would then have no way to know it had ever been there.
+procedure EmptyDataFolder(const Dir: String);
+var
+  FindRec: TFindRec;
+  Full: String;
+begin
+  if not DirExists(Dir) then Exit;
+  if FindFirst(Dir + '\*', FindRec) then
+  begin
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        begin
+          Full := Dir + '\' + FindRec.Name;
+          if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+            DelTree(Full, True, True, True)
+          else if (CompareText(FindRec.Name, 'builder.unlock') <> 0) and (CompareText(FindRec.Name, 'builder.grant') <> 0) then
+            DeleteFile(Full);
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+  // RemoveDir only removes an empty folder, so the folder stays while those two are in it.
+  RemoveDir(Dir);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    EmptyDataFolder(ExpandConstant('{localappdata}\MatboHub'));
+    EmptyDataFolder(ExpandConstant('{localappdata}\AppsHub'));
   end;
 end;
 
