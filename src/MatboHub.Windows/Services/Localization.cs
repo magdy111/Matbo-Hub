@@ -392,7 +392,14 @@ public static class Localization
         ["shell.tray"] = ("MatboHub is still running in the tray. Exit from the tray icon stops it.", "لا يزال MatboHub يعمل في شريط المهام. الإنهاء من أيقونة الشريط هو ما يوقفه."),
 
         // updates page
-        ["updates.title"] = ("Updates", "التحديثات"),
+        ["updates.title"] = ("Updates and downloads", "التحديثات والتنزيلات"),
+        ["updates.checkall"] = ("Check for updates", "التحقق من التحديثات"),
+        ["updates.recent"] = ("Recent updates", "أحدث التحديثات"),
+        ["updates.action.moreinfo"] = ("More info", "مزيد من المعلومات"),
+        ["updates.action.checkone"] = ("Check for updates now", "التحقق من التحديثات الآن"),
+        ["updates.action.release"] = ("Open the release page", "فتح صفحة الإصدار"),
+        ["updates.menu"] = ("More options", "خيارات أخرى"),
+        ["updates.modified"] = ("Installed {0}", "مثبّت {0}"),
         ["updates.line"] = ("Updates come straight from the repository's own releases. Nothing is sent anywhere.", "تأتي التحديثات من إصدارات المستودع نفسه. ولا يُرسل أي شيء إلى أي مكان."),
         ["updates.empty"] = ("Nothing to list yet. Once a source is set, the apps from the catalog show up here.", "لا يوجد ما يُعرض بعد. بعد تحديد المصدر، ستظهر تطبيقات الكتالوج هنا."),
         ["updates.nosource"] = ("No update source set yet", "لم يُحدَّد مصدر تحديثات"),

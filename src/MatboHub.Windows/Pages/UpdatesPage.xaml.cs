@@ -1,5 +1,7 @@
 using System;
-using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using MatboHub.Models;
 using MatboHub.Services;
 using Microsoft.UI.Xaml;
@@ -9,14 +11,21 @@ namespace MatboHub.Pages;
 
 public sealed partial class UpdatesPage : Page
 {
-    private readonly ObservableCollection<AppRow> _rows = new();
+    private int _rowsShown;
+    private bool _narrow;
 
     public UpdatesPage()
     {
         InitializeComponent();
-        UpdatesList.ItemsSource = _rows;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += (_, _) =>
+        {
+            var narrow = ActualWidth > 0 && ActualWidth < 900;
+            if (narrow == _narrow) return;
+            _narrow = narrow;
+            FillRows();
+        };
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -45,8 +54,7 @@ public sealed partial class UpdatesPage : Page
 
     private void Refresh()
     {
-        _rows.Clear();
-        foreach (var row in App.Updates.Rows) _rows.Add(row);
+        FillRows();
 
         var state = App.Updates.State;
         StatusText.Text = state == Services.CheckState.Checking
@@ -122,7 +130,7 @@ public sealed partial class UpdatesPage : Page
             CheckBar.IsOpen = false;
         }
 
-        EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = _rowsShown == 0 ? Visibility.Visible : Visibility.Collapsed;
         Busy.Visibility = state == Services.CheckState.Checking ? Visibility.Visible : Visibility.Collapsed;
         CheckButton.IsEnabled = state != Services.CheckState.Checking;
     }
@@ -132,12 +140,96 @@ public sealed partial class UpdatesPage : Page
         await App.Updates.CheckAsync(force: true);
     }
 
-    private void UpdatesList_ItemClick(object sender, ItemClickEventArgs e)
+    /// <summary>
+    /// The list: one row per app, in the Store's columns. Rebuilt rather than patched, because
+    /// every row's action, menu and columns follow the app's state.
+    /// </summary>
+    private void FillRows()
     {
-        if (e.ClickedItem is AppRow row && !string.IsNullOrEmpty(row.Id))
+        if (Rows is null) return;
+
+        Rows.Children.Clear();
+        _rowsShown = 0;
+
+        var installed = InstalledStore.Load();
+
+        foreach (var row in App.Updates.Rows)
         {
-            Frame.Navigate(typeof(AppDetailPage), row.Id);
+            if (string.IsNullOrEmpty(row.Id)) continue;
+
+            var entry = AppRegistry.All.FirstOrDefault(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+            var publisher = Publisher(entry);
+            var category = entry is null ? "" : Localization.Pick(entry.Category, entry.CategoryAr);
+
+            var modified = "";
+            if (installed.TryGetValue(row.Id, out var state) && state.InstalledAt is { } at)
+            {
+                modified = string.Format(Localization.T("updates.modified"), at.LocalDateTime.ToString("d"));
+            }
+
+            Rows.Children.Add(UpdateRow.Build(row, publisher, category, modified, _narrow,
+                Primary, MoreInfo, CheckAll, ReleasePage));
+            _rowsShown++;
         }
+
+        if (EmptyText is not null)
+        {
+            EmptyText.Visibility = _rowsShown == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>The row's button: open the app when it is here and current, otherwise its page.</summary>
+    private void Primary(AppRow row)
+    {
+        if (!row.HasUpdate && !string.IsNullOrEmpty(row.InstalledVersion))
+        {
+            var installed = InstalledStore.Load();
+            if (installed.TryGetValue(row.Id, out var state) && !string.IsNullOrEmpty(state.Path) && File.Exists(state.Path))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo { FileName = state.Path, UseShellExecute = true });
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Services.Log.Warn($"Updates: {row.Id} did not start ({ex.Message})");
+                }
+            }
+        }
+
+        MoreInfo(row);
+    }
+
+    private void MoreInfo(AppRow row)
+    {
+        if (!string.IsNullOrEmpty(row.Id)) Frame.Navigate(typeof(AppDetailPage), row.Id);
+    }
+
+    private async void CheckAll(AppRow row) => await App.Updates.CheckAsync(force: true);
+
+    private async void ReleasePage(AppRow row)
+    {
+        var entry = AppRegistry.All.FirstOrDefault(e => string.Equals(e.Id, row.Id, StringComparison.OrdinalIgnoreCase));
+        if (entry is null || !entry.HasRepo) return;
+
+        var url = Services.ReleasesClient.LatestPageUrl(entry.Repo);
+        try
+        {
+            await Windows.System.Launcher.LaunchUriAsync(new Uri(url));
+        }
+        catch (Exception ex)
+        {
+            Services.Log.Warn($"Could not open {url}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Who publishes the app: the account its repository lives under.</summary>
+    private static string Publisher(RegistryEntry? entry)
+    {
+        if (entry is null || !entry.HasRepo) return "";
+        var cut = entry.Repo.IndexOf('/');
+        return cut > 0 ? entry.Repo.Substring(0, cut) : entry.Repo;
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e)
