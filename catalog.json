@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T13:19:43.093Z",
+  "generated": "2026-12-05T18:58:06.581Z",
   "apps": [
     {
       "id": "appshub",
@@ -39,31 +39,31 @@
     },
     {
       "id": "matbo-hub",
-      "version": "0.1.35",
-      "tag": "matbo-hub-v0.1.35",
+      "version": "0.1.36",
+      "tag": "matbo-hub-v0.1.36",
       "platforms": [
         "windows-x64"
       ],
       "downloads": {
         "windows-x64": {
-          "asset": "matbohub-win-x64-0.1.35.zip",
-          "size": 12255105,
-          "sha256": "97c2940ee37627e07dfca1fe2736c4b1136eb505ffd982319d543439de116f80",
-          "setup": "MatboHub-Setup-0.1.35.exe",
-          "setupSize": 9380195,
-          "setupSha256": "e789a8163a579d27315d6e83349ae334d874ad04cfad77663c423ce1d5937f51"
+          "asset": "matbohub-win-x64-0.1.36.zip",
+          "size": 12258944,
+          "sha256": "d237fbc494027f03e519b45eb2bf665c8e4fdcbbc630907d8c564b56147db7ee",
+          "setup": "MatboHub-Setup-0.1.36.exe",
+          "setupSize": 9389367,
+          "setupSha256": "28aac72442a9cf9a6b1c2ab2c88ab3726f488fe98205f8a71c509cb90018accb"
         }
       },
-      "asset": "matbohub-win-x64-0.1.35.zip",
-      "size": 12255105,
-      "sha256": "97c2940ee37627e07dfca1fe2736c4b1136eb505ffd982319d543439de116f80",
+      "asset": "matbohub-win-x64-0.1.36.zip",
+      "size": 12258944,
+      "sha256": "d237fbc494027f03e519b45eb2bf665c8e4fdcbbc630907d8c564b56147db7ee",
       "publicAsset": "",
       "publicSize": 0,
       "publicSha256": "",
       "prerelease": false,
-      "published": "2026-12-05T13:19:41Z",
-      "notes": "- Updating an app no longer cuts into work: if the app is busy, the update waits and says so.\n- An update that starts slowly gets time to finish starting before it is rolled back.\n- Download that loses the network stops after a minute and tries again, instead of hanging.\n- No automatic update attempts while offline; after a failed download it pauses for half an hour.\n- Setup closes a running MatboHub before replacing it.\n- Update messages in the Hub now follow the app language.\n- The Premiere Pro panel shows its thumbnails again, and the install hint names the right menu (Window > UXP Plugins).\n- The DaVinci Resolve hint says plainly that only the Studio edition loads the panel.\n- Settings and the installed list are saved safely, so a crash cannot leave a broken file.\n- Reinstalling a version no longer deletes the copy you are running first.",
-      "notesAr": "- تحديث أي تطبيق لم يعد يقاطع العمل: إن كان التطبيق مشغولًا ينتظر التحديث ويخبرك بذلك.\n- التحديث البطيء في الإقلاع يُمنح وقتًا كافيًا قبل التراجع عنه.\n- التنزيل الذي ينقطع عنه الاتصال يتوقف بعد دقيقة ويعيد المحاولة بدل أن يعلق.\n- لا محاولات تحديث تلقائي دون اتصال، وبعد فشل التنزيل تتوقف المحاولات نصف ساعة.\n- المثبِّت يغلق MatboHub إن كان يعمل قبل استبداله.\n- رسائل التحديث في الهاب تتبع لغة التطبيق.\n- بانل Premiere Pro يعرض صوره المصغّرة من جديد، وتلميح التثبيت يذكر القائمة الصحيحة (Window > UXP Plugins).\n- تلميح DaVinci Resolve يوضح أن إصدار Studio وحده يحمّل البانل.\n- الإعدادات وقائمة المثبَّت تُحفظ بأمان، فلا يترك أي انهيار ملفًا تالفًا.\n- إعادة تثبيت إصدار لم تعد تحذف النسخة التي تعمل أولًا.",
+      "published": "2026-12-05T18:58:03Z",
+      "notes": "- Setup no longer downloads the Windows App Runtime again when it is already installed and healthy. It checks the real package, and only installs it when it is missing, or repairs it when it is installed but broken.\n- If MatboHub cannot start, startup-error.txt now lists the full error with every inner error, the error code, the Windows App SDK files that were loaded, the app folder and its files.",
+      "notesAr": "- المثبِّت لم يعد ينزّل Windows App Runtime من جديد إن كان مثبّتًا وسليمًا. صار يفحص الحزمة الحقيقية، ولا يثبّته إلا إذا كان مفقودًا، ويصلحه إن كان مثبّتًا لكنه معطوب.\n- إن تعذّر تشغيل MatboHub فإن ملف startup-error.txt يسرد الآن الخطأ كاملًا مع كل الأخطاء الداخلية ورمز الخطأ وملفات Windows App SDK التي حُمّلت ومجلد التطبيق وملفاته.",
       "screenshots": [],
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/matbohub-256.png"
     },
