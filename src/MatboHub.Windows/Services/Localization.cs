@@ -357,6 +357,7 @@ public static class Localization
         ["update.available.one"] = ("{0} update available", "يوجد تحديث واحد"),
         ["update.available.many"] = ("{0} updates available", "توجد {0} تحديثات"),
         ["update.offline.saved"] = ("Offline, showing the catalog the Hub saved", "لا يوجد اتصال، وتُعرض القائمة المحفوظة"),
+        ["builder.sdk.install"] = ("Install the .NET SDK", "تثبيت .NET SDK"),
         ["catalog.trust.signed"] = ("Catalog signed and verified", "الكتالوج موقّع ومُتحقَّق منه"),
         ["catalog.trust.unsigned"] = ("Official catalog, not signed yet", "الكتالوج الرسمي، غير موقّع بعد"),
         ["catalog.trust.pasted"] = ("Your own catalog address, checksums only", "رابط كتالوج خاص بك، التحقق بالبصمات فقط"),

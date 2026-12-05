@@ -101,37 +101,32 @@ public sealed partial class BuilderPage : Page
         var os = string.IsNullOrEmpty(release) ? family : $"{family} {release}";
 
         var arch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
-        var sdk = await Task.Run(FindSdkVersion);
+        var sdk = await Task.Run(DotnetSdk.Version);
         var sdkText = string.IsNullOrEmpty(sdk) ? "no .NET SDK found" : $".NET SDK {sdk} found";
+
+        // The one place the Builder offers to bring the SDK in: only on his machine, only when
+        // there is none, and never as a prompt out of nowhere.
+        SdkButton.Visibility = string.IsNullOrEmpty(sdk) && BuilderGate.IsUnlocked()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
         ThisPcText.Text = string.Format(Localization.T("builder.thispc"), $"{os} \u00B7 {arch} \u00B7 {sdkText}") + " \u00B7 " +
                           string.Format(Localization.T("builder.installroot"), InstallService.InstallRoot);
         FooterText.Text = $"Source: Local projects \u00B7 Logs: {Path.Combine(Log.DataDirectory, "builds")}";
     }
 
-    private static string FindSdkVersion()
+    private async void InstallSdk_Click(object sender, RoutedEventArgs e)
     {
+        SdkButton.IsEnabled = false;
         try
         {
-            var info = new ProcessStartInfo
-            {
-                FileName = "dotnet",
-                Arguments = "--version",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-
-            using var process = Process.Start(info);
-            if (process is null) return "";
-            var text = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit(5000);
-            return process.ExitCode == 0 ? text : "";
+            var ok = await DotnetSdk.EnsureAsync(line => Log.Info($"Builder: {line}"));
+            if (!ok) SdkButton.IsEnabled = true;
         }
-        catch (Exception)
+        finally
         {
-            return "";
+            SdkButton.IsEnabled = true;
+            await LoadThisPcAsync();
         }
     }
 
