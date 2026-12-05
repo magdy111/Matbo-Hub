@@ -129,29 +129,6 @@ jobs:
             Write-Host 'No notes file for this version'
           }
 
-      - name: Stage the icon and the screenshots
-        id: icon
-        shell: pwsh
-        run: |
-          $extra = @()
-
-          $source = 'assets/icons/video-assets-256.png'
-          if (Test-Path $source) {
-            Copy-Item $source 'video-assets-icon-256.png'
-            $extra += 'video-assets-icon-256.png'
-            Write-Host "Icon staged from $source"
-          }
-
-          if (Test-Path 'assets/screenshots') {
-            foreach ($s in @(Get-ChildItem 'assets/screenshots/video-assets-*.png' | Sort-Object Name)) {
-              Copy-Item $s.FullName $s.Name -Force
-              $extra += $s.Name
-            }
-          }
-
-          "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
-          Write-Host "Staged $($extra.Count) file(s)"
-
       - name: Create the release
         shell: pwsh
         env:
@@ -160,8 +137,7 @@ jobs:
           $tag = '${{ steps.v.outputs.tag }}'
           $zip = '${{ steps.zip.outputs.name }}'
           $notes = '${{ steps.notes.outputs.file }}'
-          $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
-          $files = @($zip, 'SHA256SUMS.txt') + $extra
+          $files = @($zip, 'SHA256SUMS.txt')
           if ($notes) {
             gh release create $tag @files --title "Video Assets ${{ steps.v.outputs.version }}" --notes-file $notes
           } else {
@@ -199,14 +175,18 @@ jobs:
             }
           }
 
+          # Pictures are files in the repo, not release assets.
+          $rawBase = "https://raw.githubusercontent.com/${{ github.repository }}/main/"
           $iconUrl = ''
-          if (Test-Path 'video-assets-icon-256.png') {
-            $iconUrl = "https://github.com/${{ github.repository }}/releases/download/$tag/video-assets-icon-256.png"
+          if (Test-Path 'assets/icons/video-assets-256.png') {
+            $iconUrl = $rawBase + 'assets/icons/video-assets-256.png'
           }
 
-          $shots = @('${{ steps.icon.outputs.files }}' -split ',' |
-            Where-Object { $_ -like 'video-assets-[0-9]*.png' } |
-            ForEach-Object { "https://github.com/${{ github.repository }}/releases/download/$tag/$_" })
+          $shots = @()
+          if (Test-Path 'assets/screenshots') {
+            $shots = @(Get-ChildItem 'assets/screenshots/video-assets-[0-9]*.png' | Sort-Object Name |
+              ForEach-Object { $rawBase + 'assets/screenshots/' + $_.Name })
+          }
 
           $apps += [ordered]@{
             id = $appId

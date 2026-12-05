@@ -215,36 +215,6 @@ jobs:
             Write-Host 'No notes file for this version, GitHub will generate them'
           }
 
-      - name: Stage the icon and the screenshots
-        id: icon
-        shell: pwsh
-        run: |
-          # The 256 px icon and the store screenshots the catalog entries point at, so a card
-          # shows a real picture and an app page shows real frames, before any install.
-          $extra = @()
-          $shots = @()
-
-          $source = 'assets/icons/matbohub-256.png'
-          if (Test-Path $source) {
-            Copy-Item $source 'matbohub-icon-256.png'
-            $extra += 'matbohub-icon-256.png'
-            Write-Host "Icon staged from $source"
-          }
-
-          # Every screenshot in the repo rides on this release: the Video Assets entry has no
-          # release of its own that carries pictures, so both entries point at this tag.
-          if (Test-Path 'assets/screenshots') {
-            $shots = @(Get-ChildItem 'assets/screenshots/*.png' | Sort-Object Name)
-            foreach ($s in $shots) {
-              Copy-Item $s.FullName $s.Name -Force
-              $extra += $s.Name
-            }
-          }
-
-          "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
-          "shots=$((@($shots | ForEach-Object { $_.Name })) -join ',')" >> $env:GITHUB_OUTPUT
-          Write-Host "Staged $($extra.Count) file(s)"
-
       - name: Upgrade the real 0.1.31 install and check the result
         timeout-minutes: 20
         shell: pwsh
@@ -322,8 +292,7 @@ jobs:
           $zip = '${{ steps.zip.outputs.name }}'
           $setup = "dist/${{ steps.setup.outputs.name }}"
           $notes = '${{ steps.notes.outputs.file }}'
-          $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
-          $files = @($setup, $zip, 'SHA256SUMS.txt') + $extra
+          $files = @($setup, $zip, 'SHA256SUMS.txt')
           # The release page carries the notes, then the instructions, Arabic first.
           $body = 'release-body.md'
           $head = if ($notes) { Get-Content $notes -Raw -Encoding utf8 } else { "# MatboHub ${{ steps.v.outputs.version }}`n" }

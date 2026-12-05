@@ -14,6 +14,7 @@
 // and makes sure every picture the catalog points at is actually attached to the release.
 
 import fs from 'node:fs';
+import path from 'node:path';
 
 const USAGE = `usage:
   node tools/catalog/check-entry.mjs --catalog catalog.json --id <app id> --tag <release tag> [--assets <file>]
@@ -21,6 +22,14 @@ const USAGE = `usage:
 
 // A GitHub release download URL for a .png: https://github.com/<owner>/<repo>/releases/download/<tag>/<file>.png
 const RELEASE_PNG = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/releases\/download\/[^/\s]+\/[^/\s]+\.png$/;
+
+// A picture committed in the repo, served from raw.githubusercontent.com: .../<owner>/<repo>/main/<path>.png
+const REPO_PNG = /^https:\/\/raw\.githubusercontent\.com\/[^/\s]+\/[^/\s]+\/main\/((?:assets\/)[^\s]+\.png)$/;
+const isRepoPng = u => REPO_PNG.test(String(u || ''));
+function repoFileMissing(u, root) {
+  const m = REPO_PNG.exec(String(u || ''));
+  return m ? !fs.existsSync(path.join(root, m[1])) : false;
+}
 
 function arg(name, def = null) {
   const i = process.argv.indexOf('--' + name);
@@ -106,8 +115,10 @@ export function checkEntry(entry, opts = {}) {
     errors.push('icon is missing, so the Hub has nothing to load');
   } else if (!/^https?:\/\//i.test(icon)) {
     errors.push(`icon "${icon}" is a bare file name, not a full URL, so the Hub cannot load it`);
+  } else if (isRepoPng(icon)) {
+    if (repoFileMissing(icon, opts.repoRoot || '.')) errors.push(`icon "${icon}" is not a file in the repo`);
   } else if (!RELEASE_PNG.test(icon)) {
-    errors.push(`icon "${icon}" is not a GitHub release download URL ending in .png`);
+    errors.push(`icon "${icon}" is not a GitHub release download URL or a repo picture ending in .png`);
   } else {
     if (opts.tag && tagOfUrl(icon) !== opts.tag) {
       errors.push(`icon URL points at release "${tagOfUrl(icon)}", not "${opts.tag}"`);
@@ -123,7 +134,7 @@ export function checkEntry(entry, opts = {}) {
   // The screenshots: the Hub shows an empty area when this is missing.
   const shots = entry.screenshots;
   if (!Array.isArray(shots) || shots.length === 0) {
-    errors.push('screenshots is missing or empty, so the Hub shows an empty picture area');
+    warnings.push('no screenshots yet, so the app page shows its "no screenshots yet" line');
   } else {
     shots.forEach((u, i) => {
       const n = i + 1;
@@ -131,8 +142,12 @@ export function checkEntry(entry, opts = {}) {
         errors.push(`screenshot ${n} "${u}" is a bare file name, not a full URL`);
         return;
       }
+      if (isRepoPng(u)) {
+        if (repoFileMissing(u, opts.repoRoot || '.')) errors.push(`screenshot ${n} "${u}" is not a file in the repo`);
+        return;
+      }
       if (!RELEASE_PNG.test(u)) {
-        errors.push(`screenshot ${n} "${u}" is not a GitHub release download URL ending in .png`);
+        errors.push(`screenshot ${n} "${u}" is not a GitHub release download URL or a repo picture ending in .png`);
         return;
       }
       if (opts.tag && tagOfUrl(u) !== opts.tag) {
@@ -157,7 +172,7 @@ export function checkEntry(entry, opts = {}) {
       if (!have.has(f)) errors.push(`"${f}" is named in the catalog's downloads but is not attached to the release`);
     }
     const refs = [icon, ...(Array.isArray(shots) ? shots : [])]
-      .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u));
+      .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u) && !isRepoPng(u));
     for (const u of refs) {
       const f = fileOfUrl(u);
       if (!have.has(f)) errors.push(`"${f}" is named in the catalog but is not attached to the release`);
@@ -193,8 +208,15 @@ function selfTest() {
     ['a complete entry passes', base, good, true],
     ['a bare icon file name fails', { ...base, icon: 'transfer-icon-256.png' }, good, false],
     ['a missing icon fails', { ...base, icon: '' }, good, false],
-    ['a missing screenshots field fails', noShots, good, false],
-    ['an empty screenshots array fails', { ...base, screenshots: [] }, good, false],
+    ['a missing screenshots field is allowed', noShots, good, true],
+    ['an empty screenshots array is allowed', { ...base, screenshots: [] }, good, true],
+    ['a repo picture icon and screenshots pass without being on the release',
+      { ...base, icon: 'https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/transfer-256.png',
+        screenshots: ['https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/transfer-1-main.png'] },
+      { ...good, assets: ['transfer-win-x64-1.0.2.zip'] }, true],
+    ['a repo picture that is not in the repo fails',
+      { ...base, icon: 'https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/nothing-here.png' },
+      { ...good, assets: ['transfer-win-x64-1.0.2.zip'] }, false],
     ['a screenshot pointing at another release fails',
       { ...base, screenshots: [base.screenshots[0].replace('transfer-v1.0.2', 'v0.1.26')] }, good, false],
     ['a bare screenshot file name fails', { ...base, screenshots: ['transfer-1-main.png'] }, good, false],

@@ -147,22 +147,6 @@ jobs:
           if (Test-Path $file) { "file=$file" >> $env:GITHUB_OUTPUT; Write-Host "Using $file" }
           else { Write-Host 'No notes file for this version' }
 
-      - name: Stage the icon and the screenshots
-        id: icon
-        shell: pwsh
-        run: |
-          $extra = @()
-          $source = 'assets/icons/transfer-256.png'
-          if (Test-Path $source) { Copy-Item $source 'transfer-icon-256.png'; $extra += 'transfer-icon-256.png' }
-          if (Test-Path 'assets/screenshots') {
-            foreach ($s in @(Get-ChildItem 'assets/screenshots/transfer-*.png' | Sort-Object Name)) {
-              Copy-Item $s.FullName $s.Name -Force
-              $extra += $s.Name
-            }
-          }
-          "files=$($extra -join ',')" >> $env:GITHUB_OUTPUT
-          Write-Host "Staged $($extra.Count) file(s)"
-
       - name: Create the release
         shell: pwsh
         env:
@@ -171,8 +155,7 @@ jobs:
           $tag = '${{ steps.v.outputs.tag }}'
           $zip = '${{ steps.zip.outputs.name }}'
           $notes = '${{ steps.notes.outputs.file }}'
-          $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
-          $files = @($zip, 'SHA256SUMS.txt') + $extra
+          $files = @($zip, 'SHA256SUMS.txt')
           if ($notes) { gh release create $tag @files --title "Transfer ${{ steps.v.outputs.version }}" --notes-file $notes }
           else { gh release create $tag @files --title "Transfer ${{ steps.v.outputs.version }}" --generate-notes }
 
@@ -206,7 +189,8 @@ jobs:
             version = $version
             tag = $tag
             asset = $zipName
-            icon = 'transfer-icon-256.png'
+            icon = 'https://raw.githubusercontent.com/${{ github.repository }}/main/assets/icons/transfer-256.png'
+            screenshots = @(Get-ChildItem 'assets/screenshots/transfer-[0-9]*.png' | Sort-Object Name | ForEach-Object { 'https://raw.githubusercontent.com/${{ github.repository }}/main/assets/screenshots/' + $_.Name })
             size = $size
             sha256 = $sha
             prerelease = $false

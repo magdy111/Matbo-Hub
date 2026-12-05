@@ -1,9 +1,9 @@
 /**
  * MatboHub log intake.
  *
- * One file. Cloudflare Workers module syntax. No dependencies. The owner's own build posts to
- * GitHub issues as before. The public build (header x-report-channel: public) is stored in KV
- * (binding REPORTS) and read back with GET /reports using the OWNER_KEY secret. See deploy-public.md.
+ * One file. Cloudflare Workers module syntax. No dependencies. Reports on the private channel
+ * become GitHub issues. Reports on the public channel (header x-report-channel: public) are stored
+ * in KV (binding REPORTS) and read back with GET /reports using the OWNER_KEY secret. See deploy-public.md.
  *
  *   POST /  (JSON)  ->  one issue in magdy111/appshub-logs
  *
@@ -46,7 +46,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // The owner's read side. A GET with the owner key, never the key the app carries.
+    // The read side. A GET with the read key, never the key the app carries.
     if (request.method === "GET" && (path === "/reports" || path === "/stats")) {
       return ownerRead(request, env, url);
     }

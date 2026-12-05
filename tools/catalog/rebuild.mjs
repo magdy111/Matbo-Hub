@@ -61,6 +61,19 @@ const PLATFORMS = [
   { key: "macos-arm64", file: (n) => /mac/i.test(n) && /\.(dmg|zip|pkg)$/i.test(n) && !/public/i.test(n) },
 ];
 
+// Icon and screenshots for an app, as raw.githubusercontent.com URLs of files committed in the repo.
+// Looks in the checkout the tool runs from; nothing is fetched.
+function mediaFromRepo(id, repo) {
+  const stem = String(id).replace(/-/g, "").toLowerCase();
+  const raw = (rel) => `https://raw.githubusercontent.com/${repo}/main/${rel}`;
+  const list = (dir) => { try { return fs.readdirSync(dir).sort(); } catch (_) { return []; } };
+  const icon = list("assets/icons").find((f) => f.replace(/-/g, "").toLowerCase() === `${stem}256.png`);
+  const shots = list("assets/screenshots")
+    .filter((f) => f.replace(/-/g, "").toLowerCase().startsWith(stem) && /\.(png|jpg)$/i.test(f))
+    .map((f) => raw(`assets/screenshots/${f}`));
+  return { icon: icon ? raw(`assets/icons/${icon}`) : "", shots };
+}
+
 export function entryFromRelease(rel, repo, sums) {
   const info = parseTag(rel.tag_name || "");
   if (!info || rel.draft) return null;
@@ -83,10 +96,15 @@ export function entryFromRelease(rel, repo, sums) {
   }
   const win = downloads["windows-x64"];
   if (!win) return null;
-  const icon = A.find((a) => /-icon-256\.png$/i.test(a.name));
+  // Pictures live in the repo (assets/icons and assets/screenshots), not in release assets, so a
+  // release carries only what a download needs. Release assets are the fallback for old releases.
   // Hyphen-insensitive: the catalog id is matbo-hub while the files are matbohub-*.
   const stem = (n) => String(n).replace(/-/g, "").toLowerCase();
-  const shots = A.filter((a) => stem(a.name).startsWith(stem(info.id)) && /\.(png|jpg)$/i.test(a.name) && !/icon/i.test(a.name)).map((a) => url(a.name));
+  const media = mediaFromRepo(info.id, repo);
+  const relIcon = A.find((a) => /-icon-256\.png$/i.test(a.name));
+  const relShots = A.filter((a) => stem(a.name).startsWith(stem(info.id)) && /\.(png|jpg)$/i.test(a.name) && !/icon/i.test(a.name)).map((a) => url(a.name));
+  const icon = media.icon || (relIcon ? url(relIcon.name) : "");
+  const shots = media.shots.length ? media.shots : relShots;
   const { notes, notesAr } = splitNotes(rel.body);
   return {
     id: info.id, version: info.version, tag: rel.tag_name,
@@ -95,7 +113,7 @@ export function entryFromRelease(rel, repo, sums) {
     asset: win.asset, size: win.size, sha256: win.sha256,
     publicAsset: win.publicAsset || "", publicSize: win.publicSize || 0, publicSha256: win.publicSha256 || "",
     prerelease: !!rel.prerelease || info.version.includes("-"), published: rel.published_at || "",
-    notes: notes || `${info.id} ${info.version}`, notesAr, screenshots: shots, icon: icon ? url(icon.name) : "",
+    notes: notes || `${info.id} ${info.version}`, notesAr, screenshots: shots, icon,
   };
 }
 

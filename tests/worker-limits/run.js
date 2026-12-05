@@ -63,7 +63,7 @@ class KV {
   check("stored text is cleaned", !/magdy|a@b\.com/.test(after.reports[0].summary));
 
   const legacy = await worker.fetch(new Request("https://w.test/", { method: "POST", headers: { "x-report-key": "k" }, body: "{}" }), env);
-  check("the owner's build still needs GITHUB_TOKEN (unchanged path)", legacy.status === 503);
+  check("the private channel still needs GITHUB_TOKEN (unchanged path)", legacy.status === 503);
 
   const noKv = await post({ SHARED_KEY: "k" }, mk(1), "d", "9.9.9.9");
   check("public without KV binding answers 503", noKv.status === 503);

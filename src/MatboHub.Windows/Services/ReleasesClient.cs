@@ -307,8 +307,8 @@ public static class ReleasesClient
             pubSha = mine.PublicSha256 ?? "";
         }
 
-        // The Hub itself ships in two builds. The entry names the public one separately, so a
-        // public Hub updates to a public Hub and the owner's build to its own, from one catalog.
+        // An entry can name a separate download for the public channel. When it does, that
+        // channel uses it; when it does not, the top-level fields are used.
         if (isPublic && !string.IsNullOrEmpty(pubAsset) && !string.IsNullOrWhiteSpace(pubSha))
         {
             return (pubAsset, pubSize, pubSha);

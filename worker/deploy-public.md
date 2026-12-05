@@ -1,7 +1,7 @@
 # Public reports: what to click
 
-The Worker you already deployed (`matbo-hub-logs`) now also takes reports from the public build and
-keeps them in Cloudflare. Reports from your own build still become GitHub issues, as before.
+The Worker you already deployed (`matbo-hub-logs`) now also takes reports on the public channel and
+keeps them in Cloudflare. Reports on the private channel still become GitHub issues, as before.
 About five minutes, no command line.
 
 Replace the Worker's code first, then add the store, the secret and the three numbers.
