@@ -128,6 +128,7 @@ public static class IndexService
             var items = new List<MediaItem>();
             var scenes = new List<SceneEntry>();
             var unreadable = new List<string>();
+            var nextReport = 200;
             var count = 0;
 
             void Take(string scene, string file)
@@ -161,12 +162,15 @@ public static class IndexService
                 items.Add(item);
                 count++;
 
-                if (count % 200 == 0)
+                // What has been read so far goes onto the project, so the grid fills in while the
+                // walk is still going instead of appearing all at once. Each of these copies the
+                // whole list and makes the page rebuild its grid, so on a folder of a hundred
+                // thousand files the gap grows with the walk instead of staying at 200 files.
+                if (count >= nextReport)
                 {
-                    // What has been read so far goes onto the project, so the grid fills in
-                    // while the walk is still going instead of appearing all at once.
                     index.Items = items.ToList();
                     progress(index, count);
+                    nextReport = count + Math.Max(200, count / 10);
                 }
             }
 
