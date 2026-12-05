@@ -73,6 +73,13 @@ export function checkEntry(entry, opts = {}) {
   need(typeof entry.published === 'string' && !Number.isNaN(Date.parse(entry.published || '')),
     `published "${entry.published}" is not a date`);
 
+  // The app's own words. The Hub builds a row from the catalog alone for an app this build has
+  // never heard of, and without a name that row is a blank line on the page.
+  need(typeof entry.name === 'string' && entry.name.trim() !== '',
+    'name is empty, so the Hub would list this app with no name');
+  need(typeof entry.description === 'string' && entry.description.trim() !== '',
+    'description is empty, so the Hub card would have nothing under the name');
+
   // Platform-aware downloads. Entries written before the platform split have none and must
   // keep passing: the app that is installed today reads the top-level fields and nothing else.
   if (entry.downloads !== undefined) {
@@ -197,7 +204,9 @@ function selfTest() {
     sha256: 'a'.repeat(64),
     prerelease: false,
     published: '2026-12-05T07:40:16.0322526Z',
-    notes: 'Transfer 1.0.2'
+    notes: 'Transfer 1.0.2',
+    name: 'Transfer',
+    description: 'Copy files and folders with a queue that resumes and verifies every file.'
   };
   const allAssets = ['transfer-icon-256.png', 'transfer-1-main.png', 'transfer-2-failures.png', 'transfer-win-x64-1.0.2.zip'];
   const good = { tag: 'transfer-v1.0.2', id: 'transfer', assets: allAssets };
@@ -224,6 +233,8 @@ function selfTest() {
       base, { ...good, assets: ['transfer-icon-256.png'] }, false],
     ['a short sha fails', { ...base, sha256: 'abc' }, good, false],
     ['empty notes fail', { ...base, notes: '   ' }, good, false],
+    ['an entry with no name fails', { ...base, name: '  ' }, good, false],
+    ['an entry with no description fails', { ...base, description: '' }, good, false],
     ['a tag that is not the release tag fails', { ...base, tag: 'transfer-v1.0.1' }, good, false],
     ['a missing entry fails', null, good, false],
     ['an entry with platform downloads passes',
