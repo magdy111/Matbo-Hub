@@ -6,6 +6,7 @@ const { start } = require('./src/server');
 const shellmenu = require('./src/shellmenu');
 const { createPasteHook } = require('./src/pastehook');
 const { appName } = require('./src/wintext');
+const { fits } = require('./src/screens');
 
 process.on('uncaughtException', e => Log.error('uncaught: ' + (e && e.stack || e)));
 process.on('unhandledRejection', e => Log.error('unhandled: ' + (e && e.stack || e)));
@@ -38,7 +39,9 @@ function placeDefault() {
 }
 
 function createWindow(port) {
-  const b = readBounds() || placeDefault();
+  // A saved position is only used while a monitor still reaches it.
+  const saved = readBounds();
+  const b = saved && fits(saved, screen.getAllDisplays().map(d => d.workArea)) ? saved : placeDefault();
   win = new BrowserWindow({
     ...b, minWidth: W_MIN.width, minHeight: W_MIN.height,
     frame: false, backgroundColor: '#202020', show: false, maximizable: false, fullscreenable: false,
