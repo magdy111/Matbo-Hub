@@ -328,6 +328,23 @@ jobs:
           $p = Start-Process $war -ArgumentList '--quiet' -Wait -PassThru
           Write-Host "windows app runtime installer exited $($p.ExitCode)"
           ShowDotNet 'after'
+          # The published 0.1.31 setup reads the .NET runtime from the 64-bit registry view only,
+          # and on this image the .NET installers wrote those values into the 32-bit view, so that
+          # setup refuses to install a runtime it actually has. Mirror the values into the view it
+          # reads: the baseline it then installs is the real published 0.1.31, so the upgrade below
+          # is a real upgrade of the binary people have. The new setup reads both views, so this
+          # cannot hide a defect in the new build.
+          $native = 'HKLM:\SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App'
+          $shared = 'HKLM:\SOFTWARE\WOW6432Node\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App'
+          if ((Test-Path $shared) -and -not (Test-Path $native)) {
+            New-Item -Path $native -Force | Out-Null
+            foreach ($v in (Get-Item $shared).GetValueNames()) {
+              New-ItemProperty -Path $native -Name $v -Value 1 -PropertyType DWord -Force | Out-Null
+            }
+            Write-Host "mirrored the runtime values into the 64-bit view: $((Get-Item $native).GetValueNames() -join ', ')"
+          } else {
+            Write-Host 'nothing to mirror: the 64-bit view already lists the runtime, or the 32-bit view is empty'
+          }
           $setup = Get-ChildItem dist -Filter '*Setup-*.exe' | Select-Object -First 1
           if (-not $setup) { throw 'no setup exe in dist' }
           & tools/upgrade-check.ps1 -OldSetupUrl "https://github.com/${{ github.repository }}/releases/download/v0.1.31/AppsHub-Setup-0.1.31.exe" -NewSetup $setup.FullName
