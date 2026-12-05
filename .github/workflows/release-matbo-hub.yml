@@ -283,10 +283,25 @@ jobs:
           Write-Host "Staged $($extra.Count) file(s)"
 
       - name: Upgrade the real 0.1.31 install and check the result
+        timeout-minutes: 20
         shell: pwsh
         run: |
           # Runs on every dispatch and every tag, before any release exists: the new setup
           # must upgrade the published 0.1.31 in place, or there is nothing to publish.
+          # The two runtimes go in first, each with its own time box, so the gate never
+          # waits on a download hidden inside the old setup's silent run.
+          Write-Host '== stage: download the .NET 10 Desktop Runtime =='
+          $dn = Join-Path $env:RUNNER_TEMP 'windowsdesktop-runtime-win-x64.exe'
+          Invoke-WebRequest -Uri 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe' -OutFile $dn -UseBasicParsing -TimeoutSec 300
+          Write-Host '== stage: install the .NET 10 Desktop Runtime =='
+          $p = Start-Process $dn -ArgumentList '/install','/quiet','/norestart' -Wait -PassThru
+          Write-Host ".NET desktop runtime installer exited $($p.ExitCode)"
+          Write-Host '== stage: download the Windows App Runtime =='
+          $war = Join-Path $env:RUNNER_TEMP 'WindowsAppRuntimeInstall-x64.exe'
+          Invoke-WebRequest -Uri 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $war -UseBasicParsing -TimeoutSec 300
+          Write-Host '== stage: install the Windows App Runtime =='
+          $p = Start-Process $war -ArgumentList '--quiet' -Wait -PassThru
+          Write-Host "windows app runtime installer exited $($p.ExitCode)"
           $setup = Get-ChildItem dist -Filter '*Setup-*.exe' | Select-Object -First 1
           if (-not $setup) { throw 'no setup exe in dist' }
           & tools/upgrade-check.ps1 -OldSetupUrl "https://github.com/${{ github.repository }}/releases/download/v0.1.31/AppsHub-Setup-0.1.31.exe" -NewSetup $setup.FullName

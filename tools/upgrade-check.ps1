@@ -41,10 +41,12 @@ function InstallSilently([string]$path) {
   Start-Sleep -Seconds 5
 }
 
-# 1. install the published 0.1.31 build
+Write-Host '== stage: download the published 0.1.31 setup =='
 $old = Join-Path $env:RUNNER_TEMP 'AppsHub-Setup-0.1.31.exe'
 Invoke-WebRequest -Uri $OldSetupUrl -OutFile $old -UseBasicParsing
+Write-Host '== stage: silent-install 0.1.31 =='
 InstallSilently $old
+Write-Host '== stage: baseline assertions =='
 $oldEntries = UninstallEntries | Where-Object { $_.DisplayName -like $OldDisplayNameLike }
 Check ($oldEntries.Count -eq 1) '0.1.31 installs and registers one uninstall entry' "found $($oldEntries.Count): $($oldEntries.DisplayName -join ', ')"
 $oldFolder = if ($oldEntries) { $oldEntries[0].InstallLocation } else { 'C:\Program Files\AppsHub' }
@@ -53,15 +55,18 @@ Check (Test-Path $oldExe) '0.1.31 exe is on disk before the upgrade' $oldExe
 $oldShortcut = ShortcutPaths 'Apps Hub' | Where-Object { Test-Path $_ }
 Check ($oldShortcut.Count -ge 1) '0.1.31 leaves a Start menu shortcut' ($oldShortcut -join ', ')
 
+Write-Host '== stage: plant user data =='
 # 2. plant existing user data, the way a real install would have it
 $dataDir = Join-Path $env:LOCALAPPDATA 'AppsHub'
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 $sentinel = Join-Path $dataDir 'upgrade-check-sentinel.txt'
 'kept across the upgrade' | Set-Content -Path $sentinel -Encoding utf8
 
+Write-Host '== stage: silent-install the new build =='
 # 3. install the new build over it
 InstallSilently (Resolve-Path $NewSetup).Path
 
+Write-Host '== stage: assertions =='
 # 4. assert the result
 $all = UninstallEntries
 $newEntries = $all | Where-Object { $_.DisplayName -like $NewDisplayNameLike }
