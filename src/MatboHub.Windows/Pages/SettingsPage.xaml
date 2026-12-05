@@ -95,6 +95,7 @@
                 <Button Tag="loc:action.checknow" Content="Check now" Click="Check_Click" />
                 <Button Tag="loc:settings.opendata" Content="Open the data folder" Click="OpenData_Click" />
                 <Button Tag="loc:settings.copy" Content="Copy settings" Click="CopySettings_Click" />
+                <Button Tag="loc:settings.licenses" Content="Licenses" Click="Licenses_Click" />
             </StackPanel>
 
             <InfoBar x:Name="SavedBar" IsOpen="False" IsClosable="True" Severity="Success"

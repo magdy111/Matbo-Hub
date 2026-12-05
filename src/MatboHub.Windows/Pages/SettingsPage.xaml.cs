@@ -263,6 +263,8 @@ public sealed partial class SettingsPage : Page
     /// A plain-text summary on the clipboard, so he can paste it when asking about anything
     /// instead of being asked to go and find the values himself.
     /// </summary>
+    private void Licenses_Click(object sender, RoutedEventArgs e) => App.Main?.ShowLicenses();
+
     private async void CopySettings_Click(object sender, RoutedEventArgs e)
     {
         try

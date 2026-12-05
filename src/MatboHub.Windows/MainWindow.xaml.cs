@@ -148,6 +148,8 @@ public sealed partial class MainWindow : Window
 
     public void ShowSettings() => Navigate("settings");
 
+    public void ShowLicenses() => Navigate("licenses");
+
     private void OnClosed(object sender, WindowEventArgs args)
     {
         SaveWindowSize();
@@ -386,6 +388,7 @@ public sealed partial class MainWindow : Window
             "home" => typeof(HomePage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
+            "licenses" => typeof(LicensesPage),
             "builder" => BuilderGate.IsUnlocked() ? typeof(BuilderPage) : typeof(AppsPage),
             _ => typeof(AppsPage)
         };
@@ -420,7 +423,7 @@ public sealed partial class MainWindow : Window
         Paint(AppsNav, AppsIcon, AppsLabel, _current == "apps");
         Paint(UpdatesNav, UpdatesIcon, UpdatesLabel, _current == "updates");
         Paint(BuilderNav, BuilderIcon, BuilderLabel, _current == "builder");
-        Paint(SettingsNav, SettingsIcon, SettingsLabel, _current == "settings");
+        Paint(SettingsNav, SettingsIcon, SettingsLabel, _current == "settings" || _current == "licenses");
     }
 
     private static void Paint(Button button, FontIcon icon, TextBlock label, bool active)

@@ -32,6 +32,10 @@ jobs:
         shell: bash
         run: node tests/lint-windows-paths.js
 
+      - name: Licence list test
+        shell: bash
+        run: node tests/licenses/run.js
+
       - name: Report privacy test
         shell: bash
         run: node tests/report-privacy/run.js
@@ -133,6 +137,16 @@ jobs:
           }
           Get-ChildItem publish | Measure-Object -Property Length -Sum |
             ForEach-Object { Write-Host ("publish: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
+
+      - name: Licenses of what ships
+        shell: pwsh
+        run: |
+          # The Licenses page reads licenses.json. It is built from the packages the published
+          # MatboHub.deps.json references, against each package's own nuspec in the NuGet cache.
+          # A package whose licence cannot be turned into text stops the release.
+          node tools/licenses/build.mjs --deps publish/MatboHub.deps.json --out publish/licenses.json
+          if ($LASTEXITCODE -ne 0) { Write-Error 'The licence list could not be built, so no release was made'; exit 1 }
+          if (-not (Test-Path publish/licenses.json)) { Write-Error 'licenses.json is missing from the output'; exit 1 }
 
       - name: Measure the package as built
         id: full
