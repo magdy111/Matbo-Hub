@@ -1,4 +1,5 @@
 using System;
+using Matbo.Design;
 using System.Collections.Generic;
 using AppsHub.Models;
 using AppsHub.Services;
@@ -124,8 +125,8 @@ public sealed partial class AppsPage : Page
             {
                 Text = Localization.T("apps.nothing"),
                 Opacity = 0.7,
-                FontSize = 12.5,
-                Margin = new Thickness(0, 4, 0, 0)
+                FontSize = Tokens.TypeBodySize,
+                Margin = Tokens.MarginTopXs
             });
         }
         else
@@ -152,7 +153,7 @@ public sealed partial class AppsPage : Page
 
     private FrameworkElement CardsGrid(List<AppRow> rows)
     {
-        var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 14, RowSpacing = 14 };
+        var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = Tokens.SpaceL, RowSpacing = Tokens.SpaceL };
 
         const int columns = 3;
         var rowCount = (rows.Count + columns - 1) / columns;
@@ -181,11 +182,11 @@ public sealed partial class AppsPage : Page
 
     private FrameworkElement SectionHead(string title, string link, Action onClick)
     {
-        var grid = new Microsoft.UI.Xaml.Controls.Grid { Margin = new Thickness(0, 22, 0, 10) };
+        var grid = new Microsoft.UI.Xaml.Controls.Grid { Margin = Tokens.SectionHeadingMargin };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var heading = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold };
+        var heading = new TextBlock { Text = title, FontSize = Tokens.TypeTitleSize, FontWeight = Tokens.TypeTitleFontWeight };
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(heading, 0);
         grid.Children.Add(heading);
 
@@ -201,24 +202,24 @@ public sealed partial class AppsPage : Page
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(18, 16, 18, 16),
+            Padding = Tokens.CardPadding,
             Background = AppCard.Background(),
             BorderBrush = AppCard.Stroke()
         };
 
-        var text = new StackPanel { Spacing = 3 };
+        var text = new StackPanel { Spacing = Tokens.SpaceXs };
         text.Children.Add(new TextBlock
         {
             Text = Localization.T("apps.builtempty"),
-            FontSize = 12.5,
-            FontWeight = FontWeights.SemiBold
+            FontSize = Tokens.TypeTitleSize,
+            FontWeight = Tokens.TypeTitleFontWeight
         });
         text.Children.Add(new TextBlock
         {
             Text = Localization.T("apps.builtempty.sub"),
-            FontSize = 11.5,
+            FontSize = Tokens.TypeCaptionSize,
             Opacity = 0.72,
             TextWrapping = TextWrapping.Wrap
         });
@@ -231,15 +232,15 @@ public sealed partial class AppsPage : Page
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(16, 12, 16, 12),
-            Margin = new Thickness(0, 20, 0, 0),
+            Padding = Tokens.CardPaddingCompact,
+            Margin = Tokens.MarginTopXl,
             Background = AppCard.Background(),
             BorderBrush = AppCard.Stroke()
         };
 
-        var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = 12 };
+        var grid = new Microsoft.UI.Xaml.Controls.Grid { ColumnSpacing = Tokens.SpaceM };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -247,27 +248,27 @@ public sealed partial class AppsPage : Page
         var tick = new FontIcon
         {
             Glyph = App.Updates.UpdateCount > 0 ? "\uE895" : "\uE73E",
-            FontSize = 15,
+            FontSize = Tokens.IconS,
             VerticalAlignment = VerticalAlignment.Center
         };
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(tick, 0);
         grid.Children.Add(tick);
 
-        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var text = new StackPanel { Spacing = Tokens.SpaceXs, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
             Text = App.Updates.UpdateCount > 0
                 ? $"{Localization.T("nav.updates")} · {App.Updates.UpdateCount}"
                 : Localization.T("home.uptodate"),
-            FontSize = 12.5,
-            FontWeight = FontWeights.SemiBold
+            FontSize = Tokens.TypeTitleSize,
+            FontWeight = Tokens.TypeTitleFontWeight
         });
         text.Children.Add(new TextBlock
         {
             Text = App.Updates.LastGoodCheck is { } when
                 ? string.Format(Localization.T("shell.checked"), when.ToString("HH:mm"))
                 : Localization.T("updates.never"),
-            FontSize = 11,
+            FontSize = Tokens.TypeCaptionSize,
             Opacity = 0.7
         });
         Microsoft.UI.Xaml.Controls.Grid.SetColumn(text, 1);

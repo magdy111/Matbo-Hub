@@ -1,4 +1,5 @@
 using System;
+using Matbo.Design;
 using System.Collections.Generic;
 using System.Linq;
 using AppsHub.Models;
@@ -76,15 +77,15 @@ internal static class HomeSections
 
         var border = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(18, 16, 18, 16),
-            Margin = new Thickness(0, 16, 0, 0),
+            Padding = Tokens.CardPadding,
+            Margin = Tokens.MarginTopL,
             Background = AppCard.Background(),
             BorderBrush = AppCard.Stroke()
         };
 
-        var grid = new Grid { ColumnSpacing = 14 };
+        var grid = new Grid { ColumnSpacing = Tokens.SpaceL };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -93,30 +94,30 @@ internal static class HomeSections
         {
             Width = 34,
             Height = 34,
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Tokens.RadiusButton),
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xED, 0xEF, 0xF2)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FontIcon
             {
                 Glyph = "\uE896",
-                FontSize = 15,
+                FontSize = Tokens.IconS,
                 Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x3C, 0x4A, 0x5A))
             }
         };
         Grid.SetColumn(icon, 0);
         grid.Children.Add(icon);
 
-        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        var text = new StackPanel { Spacing = Tokens.SpaceXs, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
             Text = Localization.T("firstrun.title"),
-            FontSize = 12.5,
-            FontWeight = FontWeights.SemiBold
+            FontSize = Tokens.TypeTitleSize,
+            FontWeight = Tokens.TypeTitleFontWeight
         });
         text.Children.Add(new TextBlock
         {
             Text = Localization.T("firstrun.body"),
-            FontSize = 11.5,
+            FontSize = Tokens.TypeCaptionSize,
             Opacity = 0.72,
             TextWrapping = TextWrapping.Wrap
         });
@@ -140,31 +141,31 @@ internal static class HomeSections
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = new CornerRadius(Tokens.RadiusSmall),
+            Padding = Tokens.ControlPadding,
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0))
         };
 
-        var grid = new Grid { ColumnSpacing = 10 };
+        var grid = new Grid { ColumnSpacing = Tokens.SpaceM };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var glyph = new FontIcon
         {
             Glyph = row?.HasUpdate == true ? "\uE895" : "\uE73E",
-            FontSize = 14,
+            FontSize = Tokens.IconS,
             VerticalAlignment = VerticalAlignment.Center,
             Opacity = 0.75
         };
         Grid.SetColumn(glyph, 0);
         grid.Children.Add(glyph);
 
-        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold });
+        var text = new StackPanel { Spacing = Tokens.SpaceXs, VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = title, FontSize = Tokens.TypeTitleSize, FontWeight = Tokens.TypeTitleFontWeight });
         text.Children.Add(new TextBlock
         {
             Text = detail,
-            FontSize = 11,
+            FontSize = Tokens.TypeCaptionSize,
             Opacity = 0.7,
             TextWrapping = TextWrapping.Wrap
         });
@@ -180,22 +181,22 @@ internal static class HomeSections
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(16, 14, 16, 14),
-            Margin = new Thickness(0, 20, 0, 0),
+            Padding = Tokens.CardPadding,
+            Margin = Tokens.MarginTopXl,
             Background = AppCard.Background(),
             BorderBrush = AppCard.Stroke()
         };
 
-        var stack = new StackPanel { Spacing = 2 };
-        stack.Children.Add(new TextBlock { Text = title, FontSize = 13.5, FontWeight = FontWeights.SemiBold });
+        var stack = new StackPanel { Spacing = Tokens.SpaceXs };
+        stack.Children.Add(new TextBlock { Text = title, FontSize = Tokens.TypeTitleSize, FontWeight = Tokens.TypeTitleFontWeight });
         stack.Children.Add(new TextBlock
         {
             Text = subtitle,
-            FontSize = 11,
+            FontSize = Tokens.TypeCaptionSize,
             Opacity = 0.7,
-            Margin = new Thickness(0, 0, 0, 8)
+            Margin = new Thickness(0, 0, 0, Tokens.SpaceS)
         });
 
         foreach (var line in lines) stack.Children.Add(line);

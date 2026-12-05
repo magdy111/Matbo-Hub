@@ -1,4 +1,5 @@
 using System;
+using Matbo.Design;
 using AppsHub.Models;
 using AppsHub.Services;
 using Microsoft.UI.Xaml;
@@ -25,14 +26,14 @@ internal static class AppCard
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(14),
+            Padding = Tokens.CardPadding,
             Background = Background(),
             BorderBrush = Stroke()
         };
 
-        var grid = new Grid { ColumnSpacing = 12 };
+        var grid = new Grid { ColumnSpacing = Tokens.SpaceM };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -41,18 +42,18 @@ internal static class AppCard
         Grid.SetColumn(icon, 0);
         grid.Children.Add(icon);
 
-        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        var text = new StackPanel { Spacing = Tokens.SpaceXs, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock
         {
             Text = row.Title,
-            FontSize = 15,
-            FontWeight = FontWeights.SemiBold,
+            FontSize = Tokens.TypeTitleSize,
+            FontWeight = Tokens.TypeTitleFontWeight,
             TextWrapping = TextWrapping.Wrap
         });
         text.Children.Add(new TextBlock
         {
             Text = StateLine(row),
-            FontSize = 13,
+            FontSize = Tokens.TypeBodySize,
             Opacity = 0.72,
             TextWrapping = TextWrapping.Wrap
         });
@@ -133,13 +134,13 @@ internal static class AppCard
         {
             Width = 46,
             Height = 46,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(Tokens.RadiusCard),
             Background = look.brush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = new FontIcon
             {
                 Glyph = look.glyph,
-                FontSize = 21,
+                FontSize = Tokens.IconM,
                 Foreground = new SolidColorBrush(Microsoft.UI.Colors.White)
             }
         };

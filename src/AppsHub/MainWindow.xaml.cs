@@ -1,4 +1,5 @@
 using System;
+using Matbo.Design;
 using System.IO;
 using AppsHub.Pages;
 using AppsHub.Services;
@@ -475,8 +476,8 @@ public sealed partial class MainWindow : Window
             // The caption buttons stay on the right in Arabic, so the title steps aside
             // rather than the buttons moving.
             AppTitleBar.Padding = Localization.IsArabic
-                ? new Thickness(0, 0, 150, 0)
-                : new Thickness(16, 0, 0, 0);
+                ? new Thickness(0, 0, Tokens.ShellCaptionButtons, 0)
+                : Tokens.TitleBarPadding;
 
             Localization.Apply(RootGrid);
             LangLabel.Text = Localization.T("lang.switch");

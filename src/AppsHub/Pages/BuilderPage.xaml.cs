@@ -1,4 +1,5 @@
 using System;
+using Matbo.Design;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -498,7 +499,7 @@ public sealed partial class BuilderPage : Page
 
             var icon = new FontIcon
             {
-                FontSize = 10,
+                FontSize = Tokens.IconXs,
                 Glyph = "\uE73E",
                 Foreground = White,
                 Visibility = Visibility.Collapsed
@@ -507,7 +508,7 @@ public sealed partial class BuilderPage : Page
             var number = new TextBlock
             {
                 Text = (i + 1).ToString(),
-                FontSize = 10,
+                FontSize = Tokens.TypeCaptionSize,
                 Foreground = Muted,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
@@ -521,7 +522,7 @@ public sealed partial class BuilderPage : Page
             {
                 Width = 18,
                 Height = 18,
-                CornerRadius = new CornerRadius(9),
+                CornerRadius = new CornerRadius(Tokens.RadiusChip),
                 Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(0, 0, 0, 0)),
                 BorderThickness = new Thickness(1),
                 BorderBrush = Muted,
@@ -531,12 +532,12 @@ public sealed partial class BuilderPage : Page
             var label = new TextBlock
             {
                 Text = BuildRunner.StepNames[i],
-                FontSize = 12,
+                FontSize = Tokens.TypeBodySize,
                 Foreground = Muted,
                 VerticalAlignment = VerticalAlignment.Center
             };
 
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Tokens.SpaceS };
             item.Children.Add(circle);
             item.Children.Add(label);
             StepsPanel.Children.Add(item);
@@ -643,7 +644,7 @@ public sealed partial class BuilderPage : Page
         {
             Text = text,
             FontFamily = new FontFamily("Consolas"),
-            FontSize = 12,
+            FontSize = Tokens.TypeBodySize,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true
         };

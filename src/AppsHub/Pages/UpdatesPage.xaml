@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:models="using:AppsHub.Models">
 
-    <Grid Padding="28,20,28,20">
+    <Grid Padding="{StaticResource PagePadding}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -14,29 +14,29 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="16">
+        <Grid ColumnSpacing="{StaticResource SpaceL}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock Tag="loc:updates.title" Text="Updates" Style="{StaticResource TitleTextBlockStyle}" VerticalAlignment="Center" />
+            <TextBlock Tag="loc:updates.title" Text="Updates" Style="{StaticResource TextHeadlineStyle}" VerticalAlignment="Center" />
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource SpaceXs}">
                 <TextBlock x:Name="StatusText" Tag="loc:shell.never" Text="Not checked yet" HorizontalAlignment="Right"
-                           Style="{StaticResource BodyTextBlockStyle}" />
+                           Style="{StaticResource TextBodyStyle}" />
                 <TextBlock x:Name="LastCheckedText" Tag="loc:updates.never" Text="Never checked" HorizontalAlignment="Right"
-                           Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                           Style="{StaticResource TextCaptionStyle}" Opacity="0.7" />
             </StackPanel>
 
             <Button x:Name="CheckButton" Grid.Column="2" Tag="loc:action.checknow" Content="Check now" Click="CheckButton_Click"
                     VerticalAlignment="Center" />
         </Grid>
 
-        <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" Margin="0,12,0,0" Visibility="Collapsed" />
+        <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" Margin="{StaticResource MarginTopM}" Visibility="Collapsed" />
 
-        <InfoBar x:Name="SourceBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="0,16,0,0"
+        <InfoBar x:Name="SourceBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="{StaticResource MarginTopL}"
                  Severity="Warning" Title="No update source set yet"
                  Message="Paste the catalog URL in Settings to turn checking on.">
             <InfoBar.ActionButton>
@@ -44,37 +44,37 @@
             </InfoBar.ActionButton>
         </InfoBar>
 
-        <InfoBar x:Name="CheckBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="0,16,0,0"
+        <InfoBar x:Name="CheckBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="{StaticResource MarginTopL}"
                  Severity="Warning" Title="Could not check for updates" Message="">
             <InfoBar.ActionButton>
                 <Button x:Name="ReleaseAction" Tag="loc:updates.openrelease" Content="Open the release page" Click="OpenReleasePage_Click" />
             </InfoBar.ActionButton>
         </InfoBar>
 
-        <InfoBar x:Name="OfflineBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="0,16,0,0"
+        <InfoBar x:Name="OfflineBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="{StaticResource MarginTopL}"
                  Severity="Informational" Title="Offline"
                  Message="Everything here comes from the last check that worked." />
 
-        <TextBlock Grid.Row="3" Margin="0,16,0,8" TextWrapping="Wrap" Opacity="0.7"
-                   Style="{StaticResource CaptionTextBlockStyle}"
+        <TextBlock Grid.Row="3" Margin="{StaticResource ListRowMargin}" TextWrapping="Wrap" Opacity="0.7"
+                   Style="{StaticResource TextCaptionStyle}"
                    Tag="loc:updates.line" Text="Updates come straight from the repository's own releases. Nothing is sent anywhere." />
 
         <ListView x:Name="UpdatesList" Grid.Row="4" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="UpdatesList_ItemClick">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="models:AppRow">
-                    <Grid Padding="0,12" ColumnSpacing="16">
+                    <Grid Padding="{StaticResource RowPadding}" ColumnSpacing="{StaticResource SpaceL}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBlock Text="{x:Bind Status}" Style="{StaticResource CaptionTextBlockStyle}"
+                        <StackPanel Spacing="{StaticResource SpaceXs}">
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource TextTitleStyle}" />
+                            <TextBlock Text="{x:Bind Status}" Style="{StaticResource TextCaptionStyle}"
                                        Opacity="0.75" />
-                            <TextBlock Text="{x:Bind Notes}" Style="{StaticResource CaptionTextBlockStyle}"
+                            <TextBlock Text="{x:Bind Notes}" Style="{StaticResource TextCaptionStyle}"
                                        Opacity="0.6" TextWrapping="Wrap" MaxLines="6"
-                                       Margin="0,6,0,0" IsTextSelectionEnabled="True" />
+                                       Margin="{StaticResource MarginTopS}" IsTextSelectionEnabled="True" />
                         </StackPanel>
                         <ProgressBar Grid.Column="1" Width="120" Value="0" Minimum="0" Maximum="100"
                                      VerticalAlignment="Center" Opacity="0.25" />
@@ -83,9 +83,9 @@
             </ListView.ItemTemplate>
         </ListView>
 
-        <TextBlock x:Name="EmptyText" Grid.Row="4" Visibility="Collapsed" Margin="0,10,0,0"
+        <TextBlock x:Name="EmptyText" Grid.Row="4" Visibility="Collapsed" Margin="{StaticResource MarginTopM}"
                    VerticalAlignment="Top" TextWrapping="Wrap" Opacity="0.7"
-                   Style="{StaticResource BodyTextBlockStyle}"
+                   Style="{StaticResource TextBodyStyle}"
                    Tag="loc:updates.empty" Text="Nothing to list yet. Once a source is set, the apps from the catalog show up here." />
     </Grid>
 </Page>

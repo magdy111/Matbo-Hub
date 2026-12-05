@@ -1,4 +1,5 @@
 using System;
+using Matbo.Design;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -429,10 +430,10 @@ public sealed partial class AppDetailPage : Page
         {
             Content = Localization.T("detail.removedata"),
             IsChecked = false,
-            Margin = new Thickness(0, 4, 0, 0)
+            Margin = Tokens.MarginTopXs
         };
 
-        var body = new StackPanel { Spacing = 8 };
+        var body = new StackPanel { Spacing = Tokens.SpaceS };
         body.Children.Add(new TextBlock
         {
             Text = string.Format(Localization.T("detail.remove.body"), _entry.Name),
@@ -612,7 +613,7 @@ public sealed partial class AppDetailPage : Page
 
             ShotsStrip.Children.Add(new Border
             {
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(Tokens.RadiusButton),
                 Child = image
             });
         }

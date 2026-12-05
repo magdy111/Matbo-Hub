@@ -8,15 +8,15 @@
          the ScrollViewer measures its content with infinite width, the star columns inside
          collapse to their unwrapped text, and the page grows wider than the window. Turning
          it off is what makes the rows fit the window at every size. -->
-    <ScrollViewer x:Name="HomeScroll" Padding="28,16,28,24"
+    <ScrollViewer x:Name="HomeScroll" Padding="{StaticResource PagePadding}"
                   VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
                   HorizontalScrollMode="Disabled">
-        <StackPanel Spacing="5" HorizontalAlignment="Stretch">
-            <TextBlock Tag="loc:home.title" Text="Home" Style="{StaticResource TitleTextBlockStyle}" />
+        <StackPanel Spacing="{StaticResource SpaceXs}" HorizontalAlignment="Stretch">
+            <TextBlock Tag="loc:home.title" Text="Home" Style="{StaticResource TextHeadlineStyle}" />
             <TextBlock Tag="loc:home.sub" Text="Everything you build or install on this PC, in one place."
-                       Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.75" TextWrapping="Wrap" />
-            <StackPanel x:Name="Body" Spacing="0" Margin="0,14,0,0" />
+                       Style="{StaticResource TextCaptionStyle}" Opacity="0.75" TextWrapping="Wrap" />
+            <StackPanel x:Name="Body" Spacing="0" Margin="{StaticResource MarginTopL}" />
         </StackPanel>
     </ScrollViewer>
 </Page>
