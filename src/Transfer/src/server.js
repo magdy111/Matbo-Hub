@@ -1,5 +1,5 @@
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { Transfer } = require('./engine'), Log = require('./applog'), C = require('./classify');
 
 function start(opts = {}) {
@@ -12,13 +12,30 @@ function start(opts = {}) {
     emit: snap => clients.forEach(c => c.write('data: ' + JSON.stringify(snap) + '\n\n'))
   });
   const clients = new Set();
+  // The page is the only thing allowed to drive the app. The token is made fresh on every
+  // launch and handed to the page when it is served, so a page in a browser on this machine
+  // cannot call the API behind his back.
+  const token = crypto.randomBytes(24).toString('hex');
+  let boundPort = 0;
+  const allowedOrigin = o => !o || o === 'http://127.0.0.1:' + boundPort || o === 'http://localhost:' + boundPort;
+  const tokenOk = req => {
+    if (req.headers['x-app-token'] === token) return true;
+    try { return new URL(req.url, 'http://127.0.0.1').searchParams.get('t') === token; } catch { return false; }
+  };
   const send = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); };
   const body = req => new Promise(r => { let b = ''; req.on('data', d => b += d); req.on('end', () => { try { r(b ? JSON.parse(b) : {}); } catch { r({}); } }); });
 
   const srv = http.createServer(async (req, res) => {
     try {
       const u = req.url.split('?')[0];
-      if (u === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(__dirname, '..', 'ui', 'index.html'))); }
+      if (!allowedOrigin(req.headers.origin)) return send(res, 403, { error: 'origin' });
+      if ((u === '/events' || u.startsWith('/api/')) && !tokenOk(req)) return send(res, 403, { error: 'token' });
+      if (u === '/') {
+        const html = fs.readFileSync(path.join(__dirname, '..', 'ui', 'index.html'), 'utf8')
+          .replace('</head>', '<script>window.__APP_TOKEN=' + JSON.stringify(token) + ';</script></head>');
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        return res.end(html);
+      }
       if (u.startsWith('/assets/')) {
         const rel = u.slice('/assets/'.length).replace(/\.\./g, '');
         const file = path.join(__dirname, '..', 'assets', rel);
@@ -70,7 +87,7 @@ function start(opts = {}) {
       send(res, 500, { error: Log.clean(e && e.message) });
     }
   });
-  return new Promise(r => srv.listen(opts.port || 0, '127.0.0.1', () => r({ srv, port: srv.address().port, engine })));
+  return new Promise(r => srv.listen(opts.port || 0, '127.0.0.1', () => { boundPort = srv.address().port; r({ srv, port: boundPort, engine, token }); }));
 }
 module.exports = { start };
 if (require.main === module) start({ port: +process.env.PORT || 4778 }).then(s => console.log('http://127.0.0.1:' + s.port));

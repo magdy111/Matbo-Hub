@@ -105,7 +105,8 @@ function apply(){document.documentElement.dir=L==='ar'?'rtl':'ltr';document.docu
 const S={};
 $('lang').onclick=()=>{L=L==='ar'?'en':'ar';localStorage.lang=L;apply();post('/api/settings',{set:{lang:L}})};
 document.querySelectorAll('.rail .t[data-p]').forEach(t=>t.onclick=()=>{document.querySelectorAll('.rail .t').forEach(x=>x.classList.remove('on'));t.classList.add('on');$('pa').classList.toggle('hide',t.dataset.p!=='a');$('pr').classList.toggle('hide',t.dataset.p!=='r');$('ps').classList.toggle('hide',t.dataset.p!=='s');if(t.dataset.p==='s')loadSet()});
-const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+const TOKEN=window.__APP_TOKEN||'';
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'x-app-token':TOKEN},body:JSON.stringify(b)}).then(r=>r.json());
 // The native dialogs follow the window's language, so tell the app which one it is.
 post('/api/settings',{set:{lang:L}});
 async function pick(kind){return (await post('/api/pick',{kind})).path}
@@ -115,7 +116,7 @@ $('files').innerHTML='';[...s.files].sort((a,b)=>b.missing-a.missing).slice(0,20
 $('eta').textContent=f(T[L].eta,{m:nf(Math.max(1,Math.round(s.estimateSeconds/60)))});$('go').disabled=!s.used}
 const dz=$('drop');const pp=async()=>{const p=await pick('project');if(p)setProject(p)};$('pickp').onclick=pp;dz.onclick=pp;dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');const fl=e.dataTransfer.files[0];if(fl){const p=window.pa&&window.pa.pathOf?window.pa.pathOf(fl):fl.path;if(p)setProject(p)}};
 if(location.hash.startsWith('#project='))setProject(decodeURIComponent(location.hash.slice(9)));
-let es;function listen(on){if(es)es.close();es=new EventSource('/events');es.onmessage=m=>on(JSON.parse(m.data))}
+let es;function listen(on){if(es)es.close();es=new EventSource('/events?t='+encodeURIComponent(TOKEN));es.onmessage=m=>on(JSON.parse(m.data))}
 $('go').onclick=async()=>{const out=await pick('save');if(!out)return;$('prog').classList.remove('hide');$('pres').textContent='';$('pmsg').textContent=T[L].reading;$('go').disabled=true;
 listen(e=>{if(e.phase==='archive'){$('pmsg').textContent=f(T[L].arch,{i:nf(e.index),t:nf(e.total),n:e.name});$('pbar').style.width=(e.bytes/e.totalBytes*50)+'%'}
 else if(e.phase==='verify'){$('pmsg').textContent=f(T[L].vf,{i:nf(e.index),t:nf(e.total)});$('pbar').style.width=(50+e.index/e.total*50)+'%'}

@@ -246,7 +246,8 @@ function apply() {
   try { fetch('/api/settings', { method: 'POST', body: JSON.stringify({ set: { lang: L } }) }); } catch {}
 }
 $('bLang').onclick = () => { L = L === 'ar' ? 'en' : 'ar'; localStorage.trLang = L; apply(); post('/api/settings', { set: { lang: L } }); };
-const post = (u, b) => fetch(u, { method: 'POST', body: JSON.stringify(b || {}) }).then(r => r.json());
+const TOKEN = window.__APP_TOKEN || '';
+const post = (u, b) => fetch(u, { method: 'POST', headers: { 'x-app-token': TOKEN }, body: JSON.stringify(b || {}) }).then(r => r.json());
 
 if (!isMini) {
   $('bMin').onclick = () => window.tr.win.minimize();
@@ -400,7 +401,7 @@ if (window.tr && window.tr.onPasteOff) window.tr.onPasteOff(() => {
   el.classList.remove('hide');
   setTimeout(() => el.classList.add('hide'), 12000);
 });
-const es = new EventSource('/events');
+const es = new EventSource('/events?t=' + encodeURIComponent(TOKEN));
 es.onmessage = m => { try { S.snap = JSON.parse(m.data); render(); } catch {} };
 post('/api/settings', {}).then(s => { S.settings = s; });
 apply();

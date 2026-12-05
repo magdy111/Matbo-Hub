@@ -1,5 +1,5 @@
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const E = require('./engine'), Log = require('./applog');
 function start(opts = {}) {
   Log.init(opts.version || require('../package.json').version); Log.info('app started'); Log.flush();
@@ -11,10 +11,26 @@ function start(opts = {}) {
   const run = (op, fn) => { if (job) return false; const ctx = { op, stage: 'start' }; Log.info(`${op} started`);
     job = fn(ctx).then(r => { const conflict = r && r.status === 'conflicts'; Log.info(`${op} finished${conflict ? ' (waiting for conflict answer)' : ''}, stage ${ctx.stage}`); if (!conflict) Log.report(ctx); emit({ phase: 'done', result: r }); },
       e => { Log.error(`${op} failed at ${ctx.stage}: ${e.code || ''} ${e.message}`); if (!['NO_SPACE'].includes(e.code)) Log.report(ctx, e); emit({ phase: 'error', code: e.code || 'ERR', message: Log.clean(e.message), need: e.need, entry: e.entry }); }).finally(() => { job = null; }); return true; };
+  // The page is the only thing allowed to drive the app: a token made fresh on every launch,
+  // handed to the page when it is served, and a refusal for any request from another origin.
+  const token = crypto.randomBytes(24).toString('hex');
+  let boundPort = 0;
+  const allowedOrigin = o => !o || o === 'http://127.0.0.1:' + boundPort || o === 'http://localhost:' + boundPort;
+  const tokenOk = req => {
+    if (req.headers['x-app-token'] === token) return true;
+    try { return new URL(req.url, 'http://127.0.0.1').searchParams.get('t') === token; } catch { return false; }
+  };
   const srv = http.createServer(async (req, res) => {
     try {
       const u = req.url.split('?')[0];
-      if (u === '/' ) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(fs.readFileSync(path.join(__dirname, '..', 'ui', 'index.html'))); }
+      if (!allowedOrigin(req.headers.origin)) return send(res, 403, { error: 'origin' });
+      if ((u === '/events' || u.startsWith('/api/')) && !tokenOk(req)) return send(res, 403, { error: 'token' });
+      if (u === '/' ) {
+        const html = fs.readFileSync(path.join(__dirname, '..', 'ui', 'index.html'), 'utf8')
+          .replace('</head>', '<script>window.__APP_TOKEN=' + JSON.stringify(token) + ';</script></head>');
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        return res.end(html);
+      }
       if (/^\/[A-Za-z0-9_.-]+\.(css|js|png|svg)$/.test(u)) {
         const f = path.join(__dirname, '..', 'ui', u.slice(1));
         if (fs.existsSync(f)) {
@@ -33,7 +49,7 @@ function start(opts = {}) {
       res.writeHead(404); res.end();
     } catch (e) { send(res, 500, { error: e.message }); }
   });
-  return new Promise(r => srv.listen(opts.port || 0, '127.0.0.1', () => r({ srv, port: srv.address().port })));
+  return new Promise(r => srv.listen(opts.port || 0, '127.0.0.1', () => { boundPort = srv.address().port; r({ srv, port: boundPort, token }); }));
 }
 module.exports = { start };
 if (require.main === module) start({ port: +process.env.PORT || 4777 }).then(s => console.log('http://127.0.0.1:' + s.port));
