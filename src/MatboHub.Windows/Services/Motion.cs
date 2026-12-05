@@ -95,6 +95,35 @@ public static class Motion
         }
     }
 
+    /// <summary>
+    /// Puts an element back to visible and in place after its animation should have finished.
+    /// Cheap, silent, and the reason a page cannot come up blank when the animation does not run.
+    /// </summary>
+    private static void Settle(FrameworkElement element, TranslateTransform move, int milliseconds)
+    {
+        try
+        {
+            var queue = element.DispatcherQueue;
+            if (queue is null) return;
+
+            var timer = queue.CreateTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(milliseconds + 120);
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                element.Opacity = 1;
+                move.X = 0;
+                move.Y = 0;
+            };
+            timer.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Motion: the settle could not be scheduled ({ex.Message})");
+        }
+    }
+
     private static DoubleAnimation Tween(DependencyObject target, string property, double to, int ms)
     {
         var animation = new DoubleAnimation
@@ -119,6 +148,12 @@ public static class Motion
             var move = new TranslateTransform { Y = 10 };
             element.RenderTransform = move;
             element.Opacity = 0;
+
+            // The element starts hidden, so something has to put it back even if the animation
+            // never runs. On a session where the composition does not tick - a locked screen, a
+            // build machine - the storyboard is created and never advances, and without this the
+            // page comes up with its headings and card names missing.
+            Settle(element, move, Normal + Math.Min(index, 10) * 24);
 
             var story = new Storyboard();
             var fade = new DoubleAnimation
@@ -205,6 +240,9 @@ public static class Motion
             var move = new TranslateTransform { X = fromRight ? 14 : 0, Y = fromRight ? 0 : 8 };
             element.RenderTransform = move;
             element.Opacity = 0;
+
+            // Same rule as the reveal: a page that never finishes its slide must not stay invisible.
+            Settle(element, move, Normal);
 
             var story = new Storyboard();
             var fade = new DoubleAnimation

@@ -459,7 +459,13 @@ public sealed partial class MainWindow : Window
         try
         {
             if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Restore();
-            AppWindow.Resize(new SizeInt32(width, height));
+
+            // The window itself cannot be wider than the screen it is on, so the tree is laid out
+            // at the size asked for and the window is a viewport onto it. A build machine's desktop
+            // is 1024 wide; the wide layout still has to be seen.
+            RootGrid.Width = width;
+            RootGrid.Height = height;
+            try { AppWindow.Resize(new SizeInt32(width, height)); } catch { }
             RootGrid.UpdateLayout();
         }
         catch (Exception ex)
