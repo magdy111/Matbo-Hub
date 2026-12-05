@@ -129,7 +129,13 @@ $staleShortcut = ShortcutPaths 'Apps Hub' | Where-Object { Test-Path $_ }
 Check ($staleShortcut.Count -eq 0) 'old Start menu shortcut is gone' ($staleShortcut -join ', ')
 $oldFolderGone = (-not (Test-Path $oldFolder)) -or ((Get-ChildItem $oldFolder -Force -ErrorAction SilentlyContinue | Measure-Object).Count -eq 0)
 Check $oldFolderGone 'old install folder is gone or empty' $oldFolder
-Check (Test-Path $sentinel) 'user data folder and its contents survived' $sentinel
+# The new build moves the old data folder to the new name on its first start and then removes
+# the old one (Legacy.MigrateData), so surviving means the file is at either path. The content
+# is compared too, so a file that merely exists is not enough.
+$movedSentinel = Join-Path (Join-Path $env:LOCALAPPDATA 'MatboHub') 'upgrade-check-sentinel.txt'
+$where = if (Test-Path $movedSentinel) { $movedSentinel } elseif (Test-Path $sentinel) { $sentinel } else { '' }
+$content = if ($where) { (Get-Content $where -Raw).Trim() } else { '' }
+Check ($where -and $content -eq 'kept across the upgrade') 'user data folder and its contents survived' "file=$where content='$content'" 
 
 if ($fail.Count -gt 0) {
   Write-Host "`n$($fail.Count) check(s) failed:"
