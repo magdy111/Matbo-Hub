@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T13:11:11.7794050Z",
+  "generated": "2026-12-05T13:12:53.1784527Z",
   "apps": [
     {
       "id": "appshub",
@@ -103,34 +103,20 @@
     },
     {
       "id": "video-assets",
-      "version": "0.1.1",
-      "tag": "video-assets-v0.1.1",
-      "asset": "videoassets-win-x64-0.1.1.zip",
+      "version": "0.1.2",
+      "tag": "video-assets-v0.1.2",
+      "asset": "videoassets-win-x64-0.1.2.zip",
       "icon": "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/icons/video-assets-256.png",
       "screenshots": [
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/video-assets-1-scene.png",
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/video-assets-2-empty.png",
         "https://raw.githubusercontent.com/magdy111/MatboHub/main/assets/screenshots/video-assets-3-notes.png"
       ],
-      "size": 11931435,
-      "sha256": "5c1073a0eba01a438e1644aae8dd789892ee7db98e88c498b02d36bdf2d32ef8",
+      "size": 11932318,
+      "sha256": "0d69ac9d8614ca60e3ac382039bd2641b185882ae1efa82a2daf0468c9940a86",
       "prerelease": false,
-      "published": "2026-12-05T11:15:41.9790894Z",
-      "notes": "# Video Assets 0.1.1\r\n\r\nArabic below.\r\n\r\n## What changed\r\n\r\n- **The app icon, and nothing else.** Explorer, the Start menu, the taskbar and the window title bar now use the new Video Assets icon, in the same family as the Hub, Project Archiver and Transfer icons.\r\n- The `.ico` carries seven frames: 16, 24, 32, 48, 64, 128 and 256 px. Each frame is drawn at its own size; the 16 is drawn as 16, not shrunk from the 256.\r\n\r\nScanning, notes, tags and the report switch are unchanged. The version number moved only so the new icon reaches an installed copy through the Hub.\r\n\r\n## What was verified\r\n\r\n- Every frame inside `video.ico` decodes pixel-for-pixel to the artwork it was cut from.\r\n- **Not verified:** the icon as Windows actually draws it in Explorer, the taskbar and the Start menu. There is no Windows machine here, so that is left for you to see on yours.\r\n\r\n---\r\n\r\n# Video Assets 0.1.1\r\n\r\n## ما تغيّر\r\n\r\n- **أيقونة التطبيق فقط، ولا شيء غيرها.** المستكشف وقائمة ابدأ وشريط المهام وشريط عنوان النافذة صارت تستخدم أيقونة الأصول الجديدة، من نفس عائلة أيقونات الهاب والأرشيف والنقل.\r\n- ملف `.ico` يحمل سبعة مقاسات: ١٦ و٢٤ و٣٢ و٤٨ و٦٤ و١٢٨ و٢٥٦ بكسل. كل مقاس مرسوم بمقاسه، والـ١٦ مرسوم ١٦ ولا مصغّر من الـ٢٥٦.\r\n\r\nالمسح والملاحظات والوسوم ومفتاح التقرير لم تتغيّر. رقم الإصدار تحرّك فقط لكي تصل الأيقونة الجديدة إلى النسخة المثبَّتة عبر الهاب.\r\n\r\n## ما جرى التحقق منه\r\n\r\n- كل مقاس داخل `video.ico` يُقرأ بكسلًا ببكسل مطابقًا للرسم الذي قُصّ منه.\r\n- **ما لم يُتحقق منه:** الأيقونة كما يرسمها ويندوز فعلاً في المستكشف وشريط المهام وقائمة ابدأ. لا يوجد جهاز ويندوز هنا، فذلك متروك لتراه على جهازك.\r\n",
-      "platforms": [
-        "windows-x64"
-      ],
-      "downloads": {
-        "windows-x64": {
-          "asset": "videoassets-win-x64-0.1.1.zip",
-          "size": 11931435,
-          "sha256": "5c1073a0eba01a438e1644aae8dd789892ee7db98e88c498b02d36bdf2d32ef8"
-        }
-      },
-      "publicAsset": "",
-      "publicSize": 0,
-      "publicSha256": "",
-      "notesAr": ""
+      "published": "2026-12-05T13:12:53.1583714Z",
+      "notes": "# Video Assets 0.1.2\r\n\r\n## English\r\n\r\n- A picture belongs to one file, so two projects with the same file name no longer share a thumbnail.\r\n- Folders below the first level are indexed, and their files belong to the top folder's scene.\r\n- A folder added while a scan runs is indexed.\r\n- The grid fills while the scan is still running.\r\n- A missing index is read again instead of opening empty.\r\n- Removing a project saves its last edit first.\r\n- The index is saved atomically, one save at a time.\r\n\r\n## العربية\r\n\r\n- الصورة المصغّرة تخص ملفًا واحدًا، فمشروعان بملف بالاسم نفسه لم يعودا يتشاركان صورة.\r\n- المجلدات تحت المستوى الأول تُفهرس، وملفاتها تتبع مشهد المجلد الأعلى.\r\n- المجلد المضاف أثناء الفحص يُفهرس.\r\n- الشبكة تمتلئ والفحص لا يزال يعمل.\r\n- الفهرس المفقود يُقرأ من جديد بدل أن يُفتح فارغًا.\r\n- حذف مشروع يحفظ آخر تعديل عليه أولًا.\r\n- الفهرس يُحفظ دفعة واحدة، وحفظ واحد في كل مرة.\r\n"
     }
   ]
 }
