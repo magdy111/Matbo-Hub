@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace MatboHub.Models;
@@ -19,6 +20,15 @@ public sealed class RegistryEntry
 
     /// <summary>The same word in Arabic.</summary>
     public string CategoryAr { get; init; } = "";
+
+    /// <summary>
+    /// What the app actually does, in the app's own terms: three to five short lines for the
+    /// Features block on its page. Nothing aspirational, and nothing the app does not do.
+    /// </summary>
+    public IReadOnlyList<string> Features { get; init; } = Array.Empty<string>();
+
+    /// <summary>The same lines in Arabic.</summary>
+    public IReadOnlyList<string> FeaturesAr { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// The folder this app keeps its own data in, under the user's LocalAppData. Used when the
@@ -47,6 +57,22 @@ public static class AppRegistry
             DataFolder = "VideoAssets",
             Category = "Video",
             CategoryAr = "فيديو",
+            Features = new[]
+            {
+                "Point it at a project folder and it groups the media by scene, reading what is already there.",
+                "A note for every scene, with the script line beside the frames.",
+                "Favourite any shot, and mark the ones you have already used.",
+                "Read-only: nothing in your folder is renamed, moved or deleted, and the index stays in your own AppData.",
+                "Panels inside Premiere Pro and DaVinci Resolve."
+            },
+            FeaturesAr = new[]
+            {
+                "وجّهه إلى مجلد مشروع فيجمع الوسائط حسب المشهد من الملفات الموجودة أصلًا.",
+                "ملاحظة لكل مشهد، وسطر السكربت بجانب الصور.",
+                "أضف أي لقطة إلى المفضلة، وحدّد اللقطات التي استخدمتها.",
+                "للقراءة فقط: لا يُعاد تسمية أي ملف أو نقله أو حذفه، والفهرس يبقى في مجلد بياناتك.",
+                "لوحات داخل Premiere Pro وDaVinci Resolve."
+            },
             Notes = "The first real Windows app. Installs to Program Files\\MatboHub\\apps\\video-assets."
         },
         new RegistryEntry
@@ -58,6 +84,20 @@ public static class AppRegistry
             Repo = "magdy111/MatboHub",
             Category = "Utilities",
             CategoryAr = "أدوات",
+            Features = new[]
+            {
+                "Reads a Premiere Pro project and works out exactly which media it uses.",
+                "Saves the project and that media as one archive you can keep.",
+                "Restores the archive later, and puts the stored paths back only where it can prove it is safe.",
+                "Nothing outside the project is read, and no project is written that it cannot read back."
+            },
+            FeaturesAr = new[]
+            {
+                "يقرأ مشروع Premiere Pro ويحدد بدقة الوسائط التي يستخدمها.",
+                "يحفظ المشروع وتلك الوسائط في أرشيف واحد تحتفظ به.",
+                "يستعيد الأرشيف لاحقًا، ويعيد المسارات المحفوظة فقط حيث يتأكد أنه آمن.",
+                "لا يقرأ شيئًا خارج المشروع، ولا يكتب مشروعًا لا يستطيع قراءته مرة أخرى."
+            },
             Notes = "Public repository, created by the user on 2026-12-04. No Windows build yet."
         },
         new RegistryEntry
@@ -69,6 +109,20 @@ public static class AppRegistry
             Repo = "magdy111/MatboHub",
             Category = "Files",
             CategoryAr = "ملفات",
+            Features = new[]
+            {
+                "A queue that carries on from where it stopped after a pause, a restart or a drive that went away.",
+                "Every file is checked against its SHA-256 hash after the copy.",
+                "A failure is one sentence: what happened, what happens next, and one button. A file open in another program is retried on its own.",
+                "The source is never touched: nothing is deleted or moved out of it."
+            },
+            FeaturesAr = new[]
+            {
+                "طابور يكمل من حيث توقف بعد الإيقاف أو إعادة التشغيل أو انقطاع قرص.",
+                "يُفحص كل ملف ببصمة SHA-256 بعد النسخ.",
+                "الفشل جملة واحدة: ما حدث، وما سيحدث بعده، وزر واحد. والملف المفتوح في برنامج آخر يُعاد تلقائيًا.",
+                "المصدر لا يُمسّ: لا يُحذف منه شيء ولا يُنقل."
+            },
             Notes = "Installs to Program Files\\MatboHub\\apps\\transfer."
         },
         new RegistryEntry
@@ -80,6 +134,22 @@ public static class AppRegistry
             Repo = "magdy111/MatboHub",
             Category = "Utilities",
             CategoryAr = "أدوات",
+            Features = new[]
+            {
+                "Every app in one list, with its real icon, version and install state.",
+                "Installs and updates after checking the download against its SHA-256, and keeps the previous version so a bad build can be rolled back.",
+                "Removes an app completely: its files, its Start menu entry and its entry in Settings > Apps.",
+                "Arabic and English, switched without a restart.",
+                "Checks for updates in the background and stays in the tray."
+            },
+            FeaturesAr = new[]
+            {
+                "كل التطبيقات في قائمة واحدة، بأيقونتها ونسختها وحالة تثبيتها.",
+                "يثبّت ويحدّث بعد فحص التنزيل ببصمة SHA-256، ويحتفظ بالنسخة السابقة للرجوع إليها.",
+                "يزيل التطبيق بالكامل: ملفاته، ومدخله في قائمة ابدأ، ومدخله في Settings > Apps.",
+                "العربية والإنجليزية، والتبديل بينهما بدون إعادة تشغيل.",
+                "يفحص التحديثات في الخلفية ويبقى في شريط المهام."
+            },
             Notes = "The Hub releases live in the same repository as Project Archiver, one release per app version."
         }
     };

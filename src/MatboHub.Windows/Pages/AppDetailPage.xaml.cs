@@ -24,6 +24,7 @@ public sealed partial class AppDetailPage : Page
     private bool _busy;
     private bool _descOpen;
     private bool _notesOpen;
+    private bool _featuresOpen;
     private int _factColumns;
     private bool _topActionPossible;
     private bool _heroArt;
@@ -285,6 +286,7 @@ public sealed partial class AppDetailPage : Page
 
         FillFacts();
         FillReqs();
+        FillFeatures();
         SubtitleText.Text = Subtitle();
 
         RefreshInstalled();
@@ -1119,6 +1121,70 @@ public sealed partial class AppDetailPage : Page
             Grid.SetRow(cell, i / columns);
             FactsPanel.Children.Add(cell);
         }
+    }
+
+    /// <summary>
+    /// What the app does, one line each, from the app's own record. An app with no list gets no
+    /// block at all rather than a made-up one.
+    /// </summary>
+    private void FillFeatures()
+    {
+        FeaturesList.Children.Clear();
+
+        var lines = new List<string>();
+        if (_entry is not null)
+        {
+            var arabic = Localization.IsArabic && _entry.FeaturesAr.Count > 0;
+            foreach (var line in arabic ? _entry.FeaturesAr : _entry.Features)
+            {
+                if (!string.IsNullOrWhiteSpace(line)) lines.Add(line.Trim());
+            }
+        }
+
+        if (lines.Count == 0)
+        {
+            FeaturesPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        foreach (var line in lines)
+        {
+            var grid = new Grid { ColumnSpacing = Tokens.SpaceS };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            grid.Children.Add(new TextBlock
+            {
+                Text = "•",
+                Opacity = 0.6,
+                Style = (Style)Application.Current.Resources["BodyTextBlockStyle"]
+            });
+
+            var text = new TextBlock
+            {
+                Text = line,
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.85,
+                Style = (Style)Application.Current.Resources["BodyTextBlockStyle"]
+            };
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+
+            FeaturesList.Children.Add(grid);
+        }
+
+        _featuresOpen = false;
+        FeaturesList.MaxHeight = 220;
+        FeaturesToggle.Content = Localization.T("detail.showmore");
+        FeaturesToggle.Visibility = lines.Count > 4 ? Visibility.Visible : Visibility.Collapsed;
+        FeaturesPanel.Visibility = Visibility.Visible;
+    }
+
+    private void FeaturesToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _featuresOpen = !_featuresOpen;
+        FeaturesList.MaxHeight = _featuresOpen ? double.PositiveInfinity : 220;
+        FeaturesToggle.Content = Localization.T(_featuresOpen ? "detail.showless" : "detail.showmore");
     }
 
     /// <summary>

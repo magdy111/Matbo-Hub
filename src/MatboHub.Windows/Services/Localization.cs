@@ -218,6 +218,7 @@ public static class Localization
         // detail page
         ["detail.back"] = ("Apps", "التطبيقات"),
         ["detail.publisher"] = ("MatboHub", "MatboHub"),
+        ["detail.features"] = ("Features", "المزايا"),
         ["detail.whatsnew"] = ("What's new in this version", "ما الجديد في هذه النسخة"),
         ["detail.shots"] = ("Screenshots", "لقطات الشاشة"),
         ["detail.shots.empty"] = ("No screenshots for this app yet.", "لا توجد لقطات لهذا التطبيق بعد."),

@@ -158,6 +158,15 @@
                         <HyperlinkButton x:Name="DescToggle" Click="DescToggle_Click" Padding="0" Visibility="Collapsed" />
                     </StackPanel>
 
+                    <!-- What the app does, in its own terms. Real lines from the app's record,
+                         never a marketing bullet. -->
+                    <StackPanel x:Name="FeaturesPanel" Spacing="{StaticResource SpaceS}" Visibility="Collapsed">
+                        <TextBlock Tag="loc:detail.features" Text="Features"
+                                   Style="{StaticResource TextTitleStyle}" />
+                        <StackPanel x:Name="FeaturesList" Spacing="{StaticResource SpaceXs}" MaxHeight="220" />
+                        <HyperlinkButton x:Name="FeaturesToggle" Click="FeaturesToggle_Click" Padding="0" Visibility="Collapsed" />
+                    </StackPanel>
+
                     <StackPanel x:Name="NotesPanel" Spacing="{StaticResource SpaceS}" Visibility="Collapsed">
                         <TextBlock Tag="loc:detail.whatsnew" Text="What's new"
                                    Style="{StaticResource TextTitleStyle}" />
