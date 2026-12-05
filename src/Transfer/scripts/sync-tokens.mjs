@@ -17,7 +17,7 @@ const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const fromArg = args.indexOf('--from');
 const check = args.includes('--check');
-const RAW = 'https://raw.githubusercontent.com/magdy111/Matbo-Hub/main';
+const RAW = 'https://raw.githubusercontent.com/magdy111/MatboHub/main';
 const VENDOR = join(app, 'vendor', 'design-tokens');
 const OUT = join(app, 'assets', 'design');
 

@@ -170,10 +170,10 @@ function selfTest() {
     version: '1.0.2',
     tag: 'transfer-v1.0.2',
     asset: 'transfer-win-x64-1.0.2.zip',
-    icon: 'https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.2/transfer-icon-256.png',
+    icon: 'https://github.com/magdy111/MatboHub/releases/download/transfer-v1.0.2/transfer-icon-256.png',
     screenshots: [
-      'https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.2/transfer-1-main.png',
-      'https://github.com/magdy111/Matbo-Hub/releases/download/transfer-v1.0.2/transfer-2-failures.png'
+      'https://github.com/magdy111/MatboHub/releases/download/transfer-v1.0.2/transfer-1-main.png',
+      'https://github.com/magdy111/MatboHub/releases/download/transfer-v1.0.2/transfer-2-failures.png'
     ],
     size: 120582200,
     sha256: 'a'.repeat(64),
