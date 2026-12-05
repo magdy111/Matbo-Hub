@@ -92,6 +92,7 @@ public sealed partial class SettingsPage : Page
         PrimaryBox.Text = settings.PrimarySource;
         FallbackBox.Text = settings.FallbackSource;
         ChannelBox.SelectedIndex = string.Equals(settings.Channel, "beta", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        ChannelBox.SelectionChanged += Channel_Changed;
         AutoReportToggle.IsOn = settings.AutoReport;
         AutoUpdateToggle.IsOn = settings.AutoUpdate && !BuildInfo.IsPublic;
 
@@ -164,6 +165,33 @@ public sealed partial class SettingsPage : Page
         _startupLoaded = false;
         StartupToggle.IsOn = StartupService.IsEnabled();
         _startupLoaded = true;
+    }
+
+    /// <summary>
+    /// The channel saves the moment it moves. It used to be written only by the Save button at the
+    /// bottom of the page, so a switch he made looked applied, was never stored, and was gone the
+    /// next time the page opened. A choice about which builds he gets should not need a second press.
+    /// </summary>
+    private void Channel_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        try
+        {
+            var wanted = ChannelBox.SelectedIndex == 1 ? "beta" : "stable";
+            var settings = SettingsStore.Load();
+            if (string.Equals(settings.Channel, wanted, StringComparison.OrdinalIgnoreCase)) return;
+
+            settings.Channel = wanted;
+            SettingsStore.Save(settings);
+            App.Updates.Restart();
+
+            SavedBar.Title = Localization.T("settings.saved");
+            SavedBar.Message = Localization.T("settings.saved.body");
+            SavedBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Settings: the channel could not be saved ({ex.Message})");
+        }
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)

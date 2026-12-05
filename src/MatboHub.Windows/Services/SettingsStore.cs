@@ -96,6 +96,15 @@ public static class SettingsStore
     {
         try
         {
+            // A channel is only ever what he chose. If the object being saved carries nothing, or
+            // something unknown, the value on disk wins - an automatic update writing its attempt
+            // counters must not put the machine back on stable as a side effect.
+            if (settings.Channel is not ("beta" or "stable"))
+            {
+                var onDisk = Load();
+                settings.Channel = onDisk.Channel is "beta" or "stable" ? onDisk.Channel : "stable";
+            }
+
             Directory.CreateDirectory(Log.DataDirectory);
             SafeFile.WriteAll(FilePath, JsonSerializer.Serialize(settings, Options));
             Log.Info("Settings saved");
