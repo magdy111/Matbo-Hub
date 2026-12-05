@@ -23,19 +23,31 @@ public static class IconPalette
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    private static readonly System.Collections.Generic.Dictionary<string, Color> Cache = new();
+    // Null is a real answer here: an icon with no colour in it gets no field, and the card
+    // keeps the neutral one it was built with.
+    private static readonly System.Collections.Generic.Dictionary<string, Color?> Cache = new();
 
     /// <summary>Fills the host with the field its icon suggests, when the icon can be read.</summary>
     public static void Apply(Border host, AppRow row)
     {
-        _ = ApplyAsync(host, row);
+        _ = ApplyAsync(brush => host.Background = brush, row);
     }
 
-    private static async Task ApplyAsync(Border host, AppRow row)
+    /// <summary>The same field on a card that is a button, so a tile can wear it too.</summary>
+    public static void Apply(Button host, AppRow row)
+    {
+        _ = ApplyAsync(brush => host.Background = brush, row);
+    }
+
+    private static async Task ApplyAsync(Action<Brush> paint, AppRow row)
     {
         try
         {
             var tint = await TintAsync(row);
+
+            // Honest degradation: an icon that is near-black or carries no colour gets no
+            // field of its own. Painting one anyway would invent a colour the app does not
+            // have, so the host keeps the neutral tile and its edge.
             if (tint is null) return;
 
             var top = Dim(tint.Value, 0.42);
@@ -49,7 +61,7 @@ public static class IconPalette
             brush.GradientStops.Add(new GradientStop { Color = top, Offset = 0 });
             brush.GradientStops.Add(new GradientStop { Color = bottom, Offset = 1 });
 
-            host.Background = brush;
+            paint(brush);
         }
         catch (Exception ex)
         {
@@ -88,7 +100,7 @@ public static class IconPalette
 
         var pixels = data.DetachPixelData();
 
-        double red = 0, green = 0, blue = 0, weight = 0;
+        double red = 0, green = 0, blue = 0, weight = 0, saturationSum = 0, brightnessSum = 0;
         for (var i = 0; i + 3 < pixels.Length; i += 4)
         {
             var alpha = pixels[i + 3];
@@ -106,9 +118,27 @@ public static class IconPalette
             green += g * w;
             blue += b * w;
             weight += w;
+            saturationSum += saturation;
+            brightnessSum += high;
         }
 
-        if (weight <= 0) return null;
+        if (weight <= 0)
+        {
+            lock (Cache) Cache[key] = null;
+            return null;
+        }
+
+        var meanSaturation = saturationSum / weight;
+        var meanBrightness = brightnessSum / weight;
+
+        // A grey icon is not a colour: no saturation means the field would be a muddy wash,
+        // which is worse than the neutral tile. A near-black icon has nothing to take either.
+        if (meanSaturation < 0.12 || meanBrightness < 34)
+        {
+            Log.Info($"Card: {row.Id} has no colour in its icon, so its card keeps the neutral field");
+            lock (Cache) Cache[key] = null;
+            return null;
+        }
 
         var tint = Color.FromArgb(255,
             (byte)Math.Clamp(red / weight, 0, 255),

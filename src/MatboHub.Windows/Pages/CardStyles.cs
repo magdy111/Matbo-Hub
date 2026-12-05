@@ -36,7 +36,7 @@ public enum CardStyle
 public static class CardStyles
 {
     /// <summary>The treatment the Home rows use. The capture mode sets it before each shot.</summary>
-    public static CardStyle Current { get; set; } = CardStyle.Classic;
+    public static CardStyle Current { get; set; } = CardStyle.Shelf;
 
     private static readonly Color PlateSurface = Color.FromArgb(255, 0xF4, 0xEF, 0xE6);
     private static readonly Color PlateInk = Color.FromArgb(255, 0x16, 0x14, 0x11);

@@ -179,7 +179,10 @@ internal static class HomeSections
         var grid = new Grid { ColumnSpacing = Tokens.SpaceM, RowSpacing = Tokens.SpaceM };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var columns = Math.Min(rows.Count, 4);
+        // A section holding one app gives it two thirds of the width and starts it from the
+        // left, rather than one narrow card in the corner of a wide row.
+        var columns = rows.Count == 1 ? 3 : Math.Min(rows.Count, 4);
+        var span = rows.Count == 1 ? 2 : 1;
         for (var column = 0; column < columns; column++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -196,6 +199,7 @@ internal static class HomeSections
             var card = CardStyles.Build(rows[index], open);
             Grid.SetColumn(card, index % columns);
             Grid.SetRow(card, band);
+            Grid.SetColumnSpan(card, span);
             grid.Children.Add(card);
         }
 

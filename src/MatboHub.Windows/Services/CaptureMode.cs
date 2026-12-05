@@ -63,7 +63,7 @@ public static class CaptureMode
                 });
             }
 
-            Pages.CardStyles.Current = Pages.CardStyle.Classic;
+            Pages.CardStyles.Current = Pages.CardStyle.Shelf;
             failed += await ShotAsync(window, folder, "02-apps", () => window.CaptureNavigate("apps"));
             failed += await ShotAsync(window, folder, "03-app-project-archiver",
                 () => window.CaptureOpenApp("project-archiver"));
@@ -89,7 +89,7 @@ public static class CaptureMode
                 });
             }
 
-            Pages.CardStyles.Current = Pages.CardStyle.Classic;
+            Pages.CardStyles.Current = Pages.CardStyle.Shelf;
             failed += await ShotAsync(window, folder, "06-app-narrow",
                 () => window.CaptureOpenApp("project-archiver"));
             failed += await ShotAsync(window, folder, "07-builder-narrow", () => window.CaptureNavigate("builder"));

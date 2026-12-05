@@ -26,17 +26,27 @@ internal static class AppCard
     {
         // A Button, so the card is reachable with the keyboard: it takes focus, Enter and Space
         // open the app, and the focus ring is drawn here instead of the dotted default.
+        // The shelf: the tile is a field taken from the app's own icon, the same field the Home
+        // card wears, so one app looks like one app wherever it appears. An icon with no colour
+        // in it keeps the neutral field and the hairline edge instead of a made-up tint.
+        var shelf = CardStyles.Current == CardStyle.Shelf;
+        var neutralEdge = shelf
+            ? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x3C, 0x3C, 0x3C))
+            : Stroke();
+
         var border = new Button
         {
             CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
             Padding = Tokens.CardPadding,
-            Background = Background(),
-            BorderBrush = Stroke(),
+            Background = shelf ? HomeSections.TileGradient() : Background(),
+            BorderBrush = neutralEdge,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             UseSystemFocusVisuals = false
         };
+
+        if (shelf) IconPalette.Apply(border, row);
 
         var grid = new Grid { ColumnSpacing = Tokens.SpaceM };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -53,14 +63,20 @@ internal static class AppCard
             Text = row.Title,
             FontSize = Tokens.TypeTitleSize,
             FontWeight = Tokens.TypeTitleFontWeight,
-            TextWrapping = TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = shelf
+                ? (Brush)new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xF2, 0xF0, 0xED))
+                : null
         });
         text.Children.Add(new TextBlock
         {
             Text = StateLine(row),
             FontSize = Tokens.TypeBodySize,
             Opacity = 0.72,
-            TextWrapping = TextWrapping.Wrap
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = shelf
+                ? (Brush)new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xD8, 0xD4, 0xCE))
+                : null
         });
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
@@ -107,7 +123,7 @@ internal static class AppCard
         border.LostFocus += (_, _) =>
         {
             border.BorderThickness = new Thickness(1);
-            border.BorderBrush = Stroke();
+            border.BorderBrush = neutralEdge;
         };
 
         return border;

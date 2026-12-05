@@ -1417,7 +1417,7 @@ public sealed partial class AppDetailPage : Page
             // it is written for the panel rather than taken from the release.
             var panel = new StackPanel
             {
-                Spacing = 8,
+                Spacing = 10,
                 VerticalAlignment = VerticalAlignment.Top
             };
 
@@ -1442,7 +1442,24 @@ public sealed partial class AppDetailPage : Page
                 Child = image
             });
 
-            ShotsStrip.Children.Add(panel);
+            // The panel is one object, the way the Store draws it: the caption and the app's own
+            // window sitting in a field taken from that app's icon, so a row of panels for one
+            // app reads as a set. An icon with no colour in it leaves the neutral field, which
+            // is honest rather than an invented tint.
+            var field = new Border
+            {
+                CornerRadius = new CornerRadius(Tokens.RadiusCard),
+                Padding = new Thickness(16, 14, 16, 16),
+                Background = HomeSections.TileGradient(),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x38, 0x38, 0x38)),
+                VerticalAlignment = VerticalAlignment.Top,
+                Child = panel
+            };
+
+            if (Row() is { } appRow) IconPalette.Apply(field, appRow);
+
+            ShotsStrip.Children.Add(field);
         }
 
         ShotsEmpty.Visibility = Visibility.Collapsed;
