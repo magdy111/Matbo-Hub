@@ -173,6 +173,14 @@ public partial class App : Application
             Tray.Show("MatboHub - Windows apps");
             Log.Info("OnLaunched: tray icon done");
 
+            // CI's eyes: render the pages to PNGs and exit. Nothing else about the app changes,
+            // and a normal start never takes this path.
+            if (CaptureMode.FolderFrom(Environment.GetCommandLineArgs()) is { } captureFolder)
+            {
+                Log.Info("OnLaunched: capture mode, the window is being rendered for CI");
+                if (Main is { } captureWindow) _ = CaptureMode.RunAsync(captureWindow, captureFolder);
+            }
+
             Updates.StateChanged += (_, _) =>
             {
                 var tooltip = Updates.IsOffline

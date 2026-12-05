@@ -450,6 +450,36 @@ public sealed partial class MainWindow : Window
     /// <summary>Open the apps page from anywhere.</summary>
     public void ShowApps() => Navigate("apps");
 
+    /// <summary>The tree the capture mode renders. Only that mode uses it.</summary>
+    public FrameworkElement CaptureRoot => RootGrid;
+
+    /// <summary>Sizes the window for a capture, wide or narrow, and never maximised.</summary>
+    public void CaptureSize(int width, int height)
+    {
+        try
+        {
+            if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Restore();
+            AppWindow.Resize(new SizeInt32(width, height));
+            RootGrid.UpdateLayout();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Capture: the window could not be sized ({ex.Message})");
+        }
+    }
+
+    /// <summary>Opens one of the rail's pages for a capture.</summary>
+    public void CaptureNavigate(string tag) => Navigate(tag);
+
+    /// <summary>Opens one app's page, the way the lists do.</summary>
+    public void CaptureOpenApp(string id)
+    {
+        _current = "apps";
+        ContentFrame.Navigate(typeof(Pages.AppDetailPage), id);
+        ContentFrame.BackStack.Clear();
+        UpdateRail();
+    }
+
     private void UpdateRail()
     {
         Paint(HomeNav, HomeIcon, HomeLabel, _current == "home");

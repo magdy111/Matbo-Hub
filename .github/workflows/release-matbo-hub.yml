@@ -306,6 +306,61 @@ jobs:
           if (-not $setup) { throw 'no setup exe in dist' }
           & tools/upgrade-check.ps1 -OldSetupUrl "https://github.com/${{ github.repository }}/releases/download/v0.1.31/AppsHub-Setup-0.1.31.exe" -NewSetup $setup.FullName
 
+      - name: Capture the pages
+        id: capture
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          # The Hub renders its own pages and exits. A green build says nothing about whether a
+          # page looks right, so the pictures are the check: they are uploaded below and read
+          # before anything is tagged. If this step fails the run stops here and no release is
+          # made, which is the point.
+          $out = Join-Path $env:RUNNER_TEMP 'capture'
+          New-Item -ItemType Directory -Force $out | Out-Null
+
+          # The Builder page only exists on an unlocked machine, and this runner is not his.
+          $data = Join-Path $env:LOCALAPPDATA 'MatboHub'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content -Path (Join-Path $data 'builder.unlock') -Value 'ci'
+
+          # One Hub per session: anything the upgrade check left running would make this copy
+          # exit on the single-instance check before it rendered a single page.
+          Get-Process MatboHub -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+
+          $exe = Join-Path $PWD 'publish/MatboHub.exe'
+          if (-not (Test-Path $exe)) { Write-Error 'publish/MatboHub.exe is missing, so nothing can be rendered'; exit 1 }
+
+          Write-Host '== capture: rendering the pages =='
+          $p = Start-Process -FilePath $exe -ArgumentList '--capture', $out -PassThru
+          if (-not $p.WaitForExit(240000)) {
+            Write-Host 'capture did not finish in four minutes, stopping it'
+            try { $p.Kill() } catch { }
+          }
+          Write-Host "capture exited $($p.ExitCode)"
+
+          Write-Host '== capture: what was written =='
+          Get-ChildItem $out -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.Name)  $($_.Length) bytes" }
+
+          $png = @(Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue)
+          if ($png.Count -eq 0) {
+            Write-Host '--- log tail ---'
+            $log = Join-Path $env:LOCALAPPDATA 'MatboHub\logs'
+            if (Test-Path $log) { Get-ChildItem $log -Filter *.log | ForEach-Object { Get-Content $_.FullName -Tail 40 } }
+            Write-Error 'The Hub rendered no page, so there is nothing to look at'
+            exit 1
+          }
+          Write-Host "capture: $($png.Count) page(s) rendered"
+
+      - name: Upload the page renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-renders
+          path: ${{ runner.temp }}/capture/*.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Create the release
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
