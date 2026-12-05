@@ -165,26 +165,98 @@ begin
   Result := not (Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0));
 end;
 
-// True when this machine has no .NET 10 desktop runtime. Microsoft's installers keep one
-// value per installed version under this key, and the Hub cannot start without a 10.x one.
-function NeedDotNet(): Boolean;
+// Stops the install with a reason. In a silent install there is nobody to answer a dialog,
+// and a message box there waits for ever instead of failing, so silent runs log the reason
+// and exit nonzero, which is what the thing that started the setup can actually see.
+procedure StopInstall(Message: String);
+begin
+  Log('MatboHub setup: ' + Message);
+  if not WizardSilent() then
+    MsgBox(Message, mbError, MB_OK);
+  Abort;
+end;
+
+// One signal that a 10.x desktop runtime is installed: a version value under this key.
+// Microsoft's installers write it in one registry view or the other, so both are read.
+function KeyHasTen(Root: Integer; const Sub: String): Boolean;
 var
   Names: TArrayOfString;
   I: Integer;
 begin
-  Result := True;
-
-  if RegGetValueNames(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App', Names) then
+  Result := False;
+  if RegGetValueNames(Root, Sub, Names) then
   begin
     for I := 0 to GetArrayLength(Names) - 1 do
     begin
       if Pos('10.', Names[I]) = 1 then
       begin
-        Result := False;
+        Result := True;
         exit;
       end;
     end;
   end;
+end;
+
+// Another signal: the runtime's own folder holds a 10.x version. The files are the thing
+// the Hub actually needs, so their presence counts even when the registry disagrees.
+function FolderHasTen(): Boolean;
+var
+  Base: String;
+  Rec: TFindRec;
+begin
+  Result := False;
+  Base := ExpandConstant('{commonpf}\dotnet\shared\Microsoft.WindowsDesktop.App\');
+  if FindFirst(Base + '10.*', Rec) then
+  begin
+    try
+      repeat
+        if (Rec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+          Result := True;
+      until Result or (not FindNext(Rec));
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+// And a third: what dotnet itself reports. Written to a file because Pascal Script cannot
+// read a program's output directly.
+function ListRuntimesHasTen(): Boolean;
+var
+  ResultCode: Integer;
+  OutFile: String;
+  Text: AnsiString;
+begin
+  Result := False;
+  OutFile := ExpandConstant('{tmp}\dotnet-runtimes.txt');
+  if not Exec(ExpandConstant('{cmd}'), '/C dotnet --list-runtimes > "' + OutFile + '" 2>nul', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    exit;
+  if FileExists(OutFile) and LoadStringFromFile(OutFile, Text) then
+    Result := Pos('Microsoft.WindowsDesktop.App 10.', Text) > 0;
+end;
+
+// True when this machine has no .NET 10 desktop runtime. The guard is here to help someone
+// who lacks it, never to stop someone who has it, so any one signal is enough and only a
+// machine where every signal says missing is asked to install it. A machine can hold the
+// runtime and still fail one signal: the .NET installers have written this key in the
+// 32-bit registry view only, which is what the first version of this guard did not allow for.
+function NeedDotNet(): Boolean;
+var
+  Sub: String;
+begin
+  Sub := 'SOFTWARE\dotnet\Setup\InstalledVersions\x64\sharedfx\Microsoft.WindowsDesktop.App';
+  Result := False;
+
+  if KeyHasTen(HKLM64, Sub) then
+    exit;
+  if KeyHasTen(HKLM32, Sub) then
+    exit;
+  if FolderHasTen() then
+    exit;
+  if ListRuntimesHasTen() then
+    exit;
+
+  Result := True;
 end;
 
 // Runs before anything is written to disk, so a machine that cannot get the runtime is left
@@ -207,11 +279,10 @@ begin
   if (not Exec('curl.exe', Command, '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
      (ResultCode <> 0) or (not FileExists(Target)) then
   begin
-    MsgBox('MatboHub needs the .NET 10 Desktop Runtime, and it could not be downloaded.' + #13#10#13#10 +
-           'Check the connection and run this setup again, or install the runtime once from:' + #13#10 +
-           DotNetUrl + #13#10#13#10 +
-           'Nothing was installed.', mbError, MB_OK);
-    Abort;
+    StopInstall('MatboHub needs the .NET 10 Desktop Runtime, and it could not be downloaded.' + #13#10#13#10 +
+                'Check the connection and run this setup again, or install the runtime once from:' + #13#10 +
+                DotNetUrl + #13#10#13#10 +
+                'Nothing was installed.');
   end;
 
   WizardForm.StatusLabel.Caption := 'Installing the .NET 10 Desktop Runtime...';
@@ -221,17 +292,15 @@ begin
   if (not Exec(Target, '/install /quiet /norestart', '', SW_HIDE, ewWaitUntilTerminated, ResultCode)) or
      ((ResultCode <> 0) and (ResultCode <> 3010) and (ResultCode <> 1641)) then
   begin
-    MsgBox('The .NET 10 Desktop Runtime did not install (code ' + IntToStr(ResultCode) + ').' + #13#10#13#10 +
-           'Install it once from:' + #13#10 + DotNetUrl + #13#10#13#10 +
-           'Then run this setup again. Nothing was installed.', mbError, MB_OK);
-    Abort;
+    StopInstall('The .NET 10 Desktop Runtime did not install (code ' + IntToStr(ResultCode) + ').' + #13#10#13#10 +
+                'Install it once from:' + #13#10 + DotNetUrl + #13#10#13#10 +
+                'Then run this setup again. Nothing was installed.');
   end;
 
   if NeedDotNet() then
   begin
-    MsgBox('The .NET 10 Desktop Runtime reported success, but Windows still does not list it.' + #13#10#13#10 +
-           'Restart Windows and run this setup again. Nothing was installed.', mbError, MB_OK);
-    Abort;
+    StopInstall('The .NET 10 Desktop Runtime reported success, but Windows still does not list it.' + #13#10#13#10 +
+                'Restart Windows and run this setup again. Nothing was installed.');
   end;
 end;
 
@@ -256,10 +325,14 @@ begin
   begin
     if NeedRuntime() then
     begin
-      MsgBox('MatboHub was installed, but the Windows App Runtime is still missing, so it will not open yet.' + #13#10#13#10 +
-             'Install it once from:' + #13#10 +
-             'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' + #13#10#13#10 +
-             'Then open MatboHub again.', mbError, MB_OK);
+      // The files are installed at this point, so a silent run is not failed over this note:
+      // it is logged, and a person running it by hand still gets the dialog.
+      Log('MatboHub setup: the Windows App Runtime is still missing, so the Hub will not open yet. Install it from https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe');
+      if not WizardSilent() then
+        MsgBox('MatboHub was installed, but the Windows App Runtime is still missing, so it will not open yet.' + #13#10#13#10 +
+               'Install it once from:' + #13#10 +
+               'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' + #13#10#13#10 +
+               'Then open MatboHub again.', mbError, MB_OK);
     end;
   end;
 end;
