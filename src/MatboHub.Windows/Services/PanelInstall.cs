@@ -305,8 +305,10 @@ public static class PanelInstall
     /// <summary>What the panel changed while Premiere was open. The Hub owns this file.</summary>
     private sealed class PanelState
     {
+        // Kept so a state file from an older Hub can be read; both lists move into Overrides.
         public List<string> Favourites { get; set; } = new();
         public List<UsedEntry> Used { get; set; } = new();
+        public List<SceneOverrides.Override> Overrides { get; set; } = new();
         public long ActionsOffset { get; set; }
     }
 
@@ -317,7 +319,14 @@ public static class PanelInstall
         try
         {
             if (!File.Exists(PanelStateFile)) return new PanelState();
-            return JsonSerializer.Deserialize<PanelState>(File.ReadAllText(PanelStateFile)) ?? new PanelState();
+            var state = JsonSerializer.Deserialize<PanelState>(File.ReadAllText(PanelStateFile)) ?? new PanelState();
+
+            foreach (var scene in state.Favourites) SceneOverrides.Set(state.Overrides, "favourite", scene, true);
+            foreach (var scene in state.Used.Select(u => u.Scene).Distinct(StringComparer.OrdinalIgnoreCase))
+                SceneOverrides.Set(state.Overrides, "used", scene, true);
+            state.Favourites.Clear();
+            state.Used.Clear();
+            return state;
         }
         catch (Exception ex)
         {
@@ -474,23 +483,11 @@ public static class PanelInstall
         {
             if (string.Equals(action.Type, "favourite", StringComparison.OrdinalIgnoreCase))
             {
-                var has = state.Favourites.Any(f => string.Equals(f, action.Scene, StringComparison.OrdinalIgnoreCase));
-                if (action.Value && !has) state.Favourites.Add(action.Scene);
-                if (!action.Value && has)
-                {
-                    state.Favourites = state.Favourites
-                        .Where(f => !string.Equals(f, action.Scene, StringComparison.OrdinalIgnoreCase)).ToList();
-                }
+                SceneOverrides.Set(state.Overrides, "favourite", action.Scene, action.Value);
             }
             else if (string.Equals(action.Type, "used", StringComparison.OrdinalIgnoreCase))
             {
-                foreach (var image in action.Images)
-                {
-                    var exists = state.Used.Any(u =>
-                        string.Equals(u.Scene, action.Scene, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(u.Image, image, StringComparison.OrdinalIgnoreCase));
-                    if (!exists) state.Used.Add(new UsedEntry { Scene = action.Scene, Image = image });
-                }
+                SceneOverrides.Set(state.Overrides, "used", action.Scene, true);
             }
         }
     }
@@ -511,9 +508,10 @@ public static class PanelInstall
         var state = LoadPanelState();
         var actions = ReadPanelActions(state);
         ApplyActions(state, actions);
-        SavePanelState(state);
 
+        // After the library is built, because building it settles which overrides still apply.
         var library = BuildLibrary(state, dataFolder);
+        SavePanelState(state);
         Directory.CreateDirectory(dataFolder);
 
         var target = Path.Combine(dataFolder, "library.json");
@@ -647,8 +645,8 @@ public static class PanelInstall
                     });
                 }
 
-                var favourite = anyFavourite || state.Favourites.Any(f => string.Equals(f, key, StringComparison.OrdinalIgnoreCase));
-                var used = anyUsed || state.Used.Any(u => string.Equals(u.Scene, key, StringComparison.OrdinalIgnoreCase));
+                var favourite = SceneOverrides.Resolve(state.Overrides, "favourite", key, anyFavourite);
+                var used = SceneOverrides.Resolve(state.Overrides, "used", key, anyUsed);
 
                 sceneArray.Add(new JsonObject
                 {
