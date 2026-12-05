@@ -149,6 +149,7 @@ public sealed partial class AppDetailPage : Page
         {
             _factColumns = columns;
             FillFacts();
+            FillReqs();
         }
     }
 
@@ -283,6 +284,7 @@ public sealed partial class AppDetailPage : Page
         DescToggle.Visibility = _entry.Description.Length > 220 ? Visibility.Visible : Visibility.Collapsed;
 
         FillFacts();
+        FillReqs();
         SubtitleText.Text = Subtitle();
 
         RefreshInstalled();
@@ -511,6 +513,7 @@ public sealed partial class AppDetailPage : Page
         NotesPanel.Visibility = Visibility.Visible;
         NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
         FillFacts();
+        FillReqs();
         SubtitleText.Text = Subtitle();
 
         var installed = InstalledStore.Load();
@@ -1115,6 +1118,46 @@ public sealed partial class AppDetailPage : Page
             Grid.SetColumn(cell, i % columns);
             Grid.SetRow(cell, i / columns);
             FactsPanel.Children.Add(cell);
+        }
+    }
+
+    /// <summary>
+    /// What the app needs, from the project it is built from (TargetPlatformMinVersion 10.0.19041,
+    /// win-x64, WindowsAppSDKSelfContained false and SelfContained false, Windows App SDK 2.7), so
+    /// the page states a requirement only where there is one.
+    /// </summary>
+    private void FillReqs()
+    {
+        ReqsPanel.Children.Clear();
+        ReqsPanel.ColumnDefinitions.Clear();
+        ReqsPanel.RowDefinitions.Clear();
+
+        var facts = new List<(string Label, string Value)>
+        {
+            (Localization.T("detail.os"), Localization.T("detail.req.os")),
+            (Localization.T("detail.arch"), Localization.T("detail.req.arch")),
+            (Localization.T("detail.runtime"), Localization.T("detail.req.runtime"))
+        };
+
+        var columns = Math.Max(1, _factColumns);
+        var rows = (facts.Count + columns - 1) / columns;
+
+        for (var i = 0; i < columns; i++)
+        {
+            ReqsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        for (var r = 0; r < rows; r++)
+        {
+            ReqsPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+
+        for (var i = 0; i < facts.Count; i++)
+        {
+            var cell = FactCell(facts[i].Label, facts[i].Value);
+            Grid.SetColumn(cell, i % columns);
+            Grid.SetRow(cell, i / columns);
+            ReqsPanel.Children.Add(cell);
         }
     }
 

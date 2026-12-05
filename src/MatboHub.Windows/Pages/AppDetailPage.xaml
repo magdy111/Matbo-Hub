@@ -175,6 +175,19 @@
                         <StackPanel x:Name="PanelsList" Spacing="8" />
                     </StackPanel>
 
+                    <!-- What the app actually needs, taken from the project it is built from:
+                         the Windows version it targets, the architecture it is built for, and the
+                         runtimes the setup installs. -->
+                    <Border x:Name="ReqsCard" CornerRadius="{StaticResource CornerRadiusCard}" BorderThickness="1"
+                            Padding="{StaticResource CardPadding}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                        <StackPanel Spacing="{StaticResource SpaceL}">
+                            <TextBlock Tag="loc:detail.reqs" Text="System requirements"
+                                       Style="{StaticResource TextTitleStyle}" />
+                            <Grid x:Name="ReqsPanel" ColumnSpacing="{StaticResource SpaceL}" RowSpacing="{StaticResource SpaceL}" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- The facts, in the Store's small grid: label above the value, several to a
                          row on a wide window and one to a row on a narrow one. Only what the
                          catalog actually carries is shown. -->
