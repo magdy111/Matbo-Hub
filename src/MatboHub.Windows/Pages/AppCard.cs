@@ -24,13 +24,18 @@ internal static class AppCard
 
     public static FrameworkElement Build(AppRow row, Action<AppRow> open)
     {
-        var border = new Border
+        // A Button, so the card is reachable with the keyboard: it takes focus, Enter and Space
+        // open the app, and the focus ring is drawn here instead of the dotted default.
+        var border = new Button
         {
             CornerRadius = new CornerRadius(Tokens.RadiusCard),
             BorderThickness = new Thickness(1),
             Padding = Tokens.CardPadding,
             Background = Background(),
-            BorderBrush = Stroke()
+            BorderBrush = Stroke(),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            UseSystemFocusVisuals = false
         };
 
         var grid = new Grid { ColumnSpacing = Tokens.SpaceM };
@@ -84,12 +89,27 @@ internal static class AppCard
             grid.Children.Add(button);
         }
 
-        border.Child = grid;
-        border.PointerPressed += (_, _) => open(row);
+        border.Content = grid;
+        border.Click += (_, _) => open(row);
 
-        // The lift under the pointer and the give on press, the same movement the Store uses.
-        // Nothing waits on it: the click opens the app first.
-        Motion.Lift(border);
+        // The lift under the pointer and the give on press, the same movement the Store uses,
+        // a touch stronger than the other surfaces so the whole card answers. Nothing waits on
+        // it: the click opens the app first.
+        Motion.Lift(border, 1.02, 3);
+
+        // Focus is deliberate: a two-pixel accent edge, not the dotted outline, and it goes back
+        // to the card's own edge when focus leaves.
+        border.GotFocus += (_, _) =>
+        {
+            border.BorderThickness = new Thickness(2);
+            border.BorderBrush = Accent();
+        };
+        border.LostFocus += (_, _) =>
+        {
+            border.BorderThickness = new Thickness(1);
+            border.BorderBrush = Stroke();
+        };
+
         return border;
     }
 
@@ -167,6 +187,9 @@ internal static class AppCard
         Convert.ToByte(hex.Substring(1, 2), 16),
         Convert.ToByte(hex.Substring(3, 2), 16),
         Convert.ToByte(hex.Substring(5, 2), 16));
+
+    /// <summary>The accent edge the focus ring uses.</summary>
+    private static Brush Accent() => Brush("AccentFillColorDefaultBrush", "AccentFillColorDefaultBrush");
 
     private static Brush Brush(string key, string fallbackKey)
     {
