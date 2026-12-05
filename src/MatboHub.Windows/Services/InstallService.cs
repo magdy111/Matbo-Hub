@@ -218,16 +218,36 @@ public static class InstallService
             Directory.CreateDirectory(root);
 
             var target = VersionFolder(id, version);
+            // Unpack beside the real folder first. The existing copy (which may be the one
+            // running right now) is only touched once the new files are known to be whole,
+            // and a failed unpack leaves nothing half-written behind.
+            var staging = target + ".part";
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+            Directory.CreateDirectory(staging);
+            try
+            {
+                // .NET refuses entries that would land outside the target folder, so a
+                // crafted zip cannot escape into the rest of the disk.
+                ZipFile.ExtractToDirectory(zipPath, staging);
+            }
+            catch (Exception)
+            {
+                try { Directory.Delete(staging, true); } catch (Exception) { /* cleaned on the next try */ }
+                throw;
+            }
+
             if (Directory.Exists(target))
             {
                 Log.Info($"Install: replacing the existing {id} {version} folder");
-                Directory.Delete(target, true);
+                try { Directory.Delete(target, true); }
+                catch (Exception ex)
+                {
+                    try { Directory.Delete(staging, true); } catch (Exception) { /* cleaned on the next try */ }
+                    Log.Warn($"Install: the existing {id} {version} folder is in use ({ex.GetType().Name})");
+                    return new InstallResult { Message = "This version is open right now. Close it and try again" };
+                }
             }
-            Directory.CreateDirectory(target);
-
-            // .NET refuses entries that would land outside the target folder, so a
-            // crafted zip cannot escape into the rest of the disk.
-            ZipFile.ExtractToDirectory(zipPath, target);
+            Directory.Move(staging, target);
             Log.Info($"Install: extracted into {target}");
 
             var exe = FindExe(target, id);
