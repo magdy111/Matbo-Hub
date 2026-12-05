@@ -54,11 +54,11 @@ The helper is a small background task with administrator rights. It lets apps in
 2. Press "Install". MatboHub downloads the file and checks it against its SHA-256 hash. A file whose hash does not match is never installed.
 3. When an update appears, press "Update" the same way. If the new version does not start, the previous one is put back automatically.
 
-### The public build and the personal build
-- The public build never installs anything by itself. Settings has a "Check for an update" button that shows the version, size and a one-line summary, and installs only after you press "Install".
-- The public build checks for updates only at launch and when you press that button.
+### Updates and reports
+- MatboHub never installs an update by itself. Settings has a "Check for an update" button that shows the version, size and a one-line summary, and installs only after you press "Install".
+- Updates are checked at launch and when you press that button.
 - When something fails, one automatic report is sent with no account name, PC name or e-mail, and only one report per problem.
-- Downloads are kept as small as possible, and the public build downloads nothing you did not ask for.
+- Downloads are kept as small as possible, and nothing is downloaded that you did not ask for.
 
 ### Upgrading from the old name
 

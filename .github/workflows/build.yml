@@ -34,10 +34,6 @@ jobs:
         shell: pwsh
         run: dotnet publish src/MatboHub.Windows/MatboHub.Windows.csproj -c Release -o publish 2>&1 | Tee-Object -FilePath build.log -Append
 
-      - name: Compile the public build too
-        shell: pwsh
-        run: dotnet build src/MatboHub.Windows/MatboHub.Windows.csproj -c Release -p:PublicBuild=true -o build-public 2>&1 | Tee-Object -FilePath build.log -Append
-
       - name: Zip the output
         shell: pwsh
         run: Compress-Archive -Path publish/* -DestinationPath MatboHub-win-x64.zip -Force
