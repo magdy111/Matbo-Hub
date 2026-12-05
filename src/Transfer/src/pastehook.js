@@ -31,6 +31,10 @@ function createPasteHook(o) {
   }
 
   async function onTakeover(ev) {
+    // Without an id there is nothing to acknowledge, so the native side's watchdog pastes
+    // with Windows 1.5 seconds later and the same files are copied twice. Leave that
+    // takeover to Windows instead of starting a second copy.
+    if (!ev || !ev.ackId) { log.warn('paste hook: a takeover arrived with no id; leaving the paste to Windows'); return; }
     const i = {
       enabled: true, processName: ev.processName, elevated: !!ev.elevated,
       windowClass: ev.windowClass, focusClass: ev.focusClass,
