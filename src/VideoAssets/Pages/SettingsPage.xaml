@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VideoAssets.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <ScrollViewer Padding="20,14,20,0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" FontSize="21" FontWeight="SemiBold" />
+            <TextBlock FontSize="11.5" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="Nothing here uploads anything. The index, the notes and the favourites stay in your own AppData folder." />
+
+            <Border Padding="14,12,14,13" CornerRadius="8" Margin="0,4,0,0"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="This project" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ProjectName" FontSize="11.8" />
+                    <TextBlock x:Name="ProjectFolder" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <Button Content="Read the folder again" Height="28" FontSize="11.5" Padding="11,0,11,0" Click="Rescan_Click" />
+                        <Button Content="Open the folder" Height="28" FontSize="11.5" Padding="11,0,11,0" Click="OpenFolder_Click" />
+                        <Button Content="Remove from the list" Height="28" FontSize="11.5" Padding="11,0,11,0" Click="Remove_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="14,12,14,13" CornerRadius="8"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Pictures of the clips" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock x:Name="CacheText" FontSize="11.8" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <Button Content="Clear the pictures" Height="28" FontSize="11.5" Padding="11,0,11,0" Click="ClearCache_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Padding="14,12,14,13" CornerRadius="8"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="About" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock x:Name="VersionText" FontSize="11.8" />
+                    <TextBlock x:Name="DataText" FontSize="11" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <Button Content="Open the app folder" Height="28" FontSize="11.5" Padding="11,0,11,0" Click="OpenData_Click" />
+                        <Button Content="Open the log" Height="28" FontSize="11.5" Padding="11,0,11,0" Click="OpenLog_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock FontSize="10.5" Margin="0,4,0,16" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="Video Assets reads folders and remembers what is in them. It never renames, moves or deletes a file." />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

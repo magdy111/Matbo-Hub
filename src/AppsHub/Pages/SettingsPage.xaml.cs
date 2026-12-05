@@ -20,7 +20,7 @@ public sealed partial class SettingsPage : Page
             LanguageBox.SelectedIndex = Localization.IsArabic ? 1 : 0;
         };
         Load();
-        VersionText.Text = "AppsHub 0.1.19 (M1 preview) · data folder: " + Log.DataDirectory;
+        VersionText.Text = "AppsHub 0.1.19.1 (M1 preview) · data folder: " + Log.DataDirectory;
         LoadHelperState();
     }
 

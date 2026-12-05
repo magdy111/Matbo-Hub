@@ -1,0 +1,500 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using VideoAssets.Models;
+using VideoAssets.Services;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Media.Core;
+using Windows.System;
+
+namespace VideoAssets.Pages;
+
+public sealed partial class ScenesPage : Page, IPageRefresh
+{
+    private readonly ObservableCollection<MediaItem> _items = new();
+    private string _scene = "";
+    private bool _byShot = true;
+    private bool _suppress;
+    private bool _panelReady;
+
+    public ScenesPage()
+    {
+        InitializeComponent();
+        Grid.ItemsSource = _items;
+
+        Loaded += (_, _) =>
+        {
+            Workspace.Changed += OnWorkspaceChanged;
+            Workspace.Grew += OnWorkspaceGrew;
+            Workspace.SearchChanged += OnSearchChanged;
+            Reload();
+        };
+        Unloaded += (_, _) =>
+        {
+            Workspace.Changed -= OnWorkspaceChanged;
+            Workspace.Grew -= OnWorkspaceGrew;
+            Workspace.SearchChanged -= OnSearchChanged;
+        };
+    }
+
+    public void Refresh() => Reload();
+
+    private void OnWorkspaceChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(Reload);
+
+    private void OnWorkspaceGrew(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(FillItems);
+
+    private void OnSearchChanged(object? sender, EventArgs e) => DispatcherQueue.TryEnqueue(() =>
+    {
+        FillItems();
+        Motion.Reveal(Grid, 0);
+    });
+
+    // ---- loading ----------------------------------------------------------------------
+
+    private void Reload()
+    {
+        try
+        {
+            var index = Workspace.Current;
+            var hasProject = index is not null && Workspace.Settings.Projects.Count > 0 && Directory.Exists(index.Folder);
+
+            EmptyState.Visibility = hasProject ? Visibility.Collapsed : Visibility.Visible;
+            SceneList.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
+            ScenesHead.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
+            SceneHead.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
+            GridScroller.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
+            PanelStack.Visibility = hasProject ? Visibility.Visible : Visibility.Collapsed;
+            SceneEmpty.Visibility = Visibility.Collapsed;
+
+            if (!hasProject || index is null)
+            {
+                _items.Clear();
+                Crumb.Text = "";
+                SceneTitle.Text = "";
+                SceneCounts.Text = "";
+                return;
+            }
+
+            Crumb.Text = index.Name;
+
+            var keys = index.SceneKeys();
+            var rows = keys.Select(k => new SceneRow
+            {
+                Key = k,
+                Title = k,
+                Count = index.InScene(k).Count().ToString()
+            }).ToList();
+
+            var keep = string.IsNullOrEmpty(_scene) ? null : _scene;
+            if (!string.IsNullOrEmpty(Workspace.PendingScene))
+            {
+                keep = Workspace.PendingScene;
+                Workspace.PendingScene = "";
+            }
+
+            SceneList.ItemsSource = rows;
+            var pick = rows.FirstOrDefault(r => r.Key == keep) ?? rows.FirstOrDefault();
+
+            _suppress = true;
+            SceneList.SelectedItem = pick;
+            _suppress = false;
+
+            if (pick is not null)
+            {
+                SelectScene(pick.Key);
+            }
+            else
+            {
+                _scene = "";
+                _items.Clear();
+                SceneTitle.Text = "Nothing here yet";
+                SceneCounts.Text = "This folder has no media in it.";
+                SceneEmpty.Visibility = Visibility.Visible;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Scenes: the page could not be filled", ex);
+        }
+    }
+
+    private void Scene_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppress) return;
+        if (SceneList.SelectedItem is SceneRow row) SelectScene(row.Key);
+    }
+
+    private void SelectScene(string key)
+    {
+        _scene = key;
+        FillItems();
+        Motion.Reveal(Grid, 0);
+        Motion.SwapIn(PanelStack, fromRight: true);
+    }
+
+    private void FillItems()
+    {
+        var index = Workspace.Current;
+        if (index is null || string.IsNullOrEmpty(_scene)) return;
+
+        var items = index.InScene(_scene).ToList();
+
+        if (!string.IsNullOrEmpty(Workspace.Search))
+        {
+            var needle = Workspace.Search;
+            items = items.Where(i => i.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        items = _byShot
+            ? items.OrderBy(i => i.ShotKey, StringComparer.OrdinalIgnoreCase)
+                   .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList()
+            : items.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+        _items.Clear();
+        foreach (var item in items) _items.Add(item);
+
+        SceneTitle.Text = _scene;
+        SceneCounts.Text = string.IsNullOrEmpty(Workspace.Search)
+            ? Workspace.CountsFor(_scene)
+            : _items.Count + " of " + index.InScene(_scene).Count() + " items match";
+        SceneEmpty.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        LoadPanel();
+    }
+
+    // ---- the panel --------------------------------------------------------------------
+
+    private void LoadPanel()
+    {
+        var index = Workspace.Current;
+        if (index is null || string.IsNullOrEmpty(_scene)) return;
+
+        var entry = index.Scene(_scene);
+
+        _suppress = true;
+        NoteBox.Text = entry.Note;
+        ScriptBox.Text = entry.Script;
+        ScriptScene.Text = _scene;
+
+        var lines = entry.Script
+            .Replace("\r\n", "\n")
+            .Split('\n')
+            .Select((text, i) => new ScriptLine { Number = (i + 1).ToString(), Text = text })
+            .ToList();
+
+        ScriptList.ItemsSource = lines;
+        ScriptList.SelectedIndex = lines.Count > 1 ? 1 : 0;
+        _suppress = false;
+        _panelReady = true;
+    }
+
+    private void Script_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppress) return;
+        Motion.SwapIn(ScriptList);
+    }
+
+    private void ScriptEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var editing = ScriptBox.Visibility == Visibility.Visible;
+        ScriptBox.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        ScriptList.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        ScriptEdit.Content = editing ? "Edit" : "Done";
+
+        if (!editing)
+        {
+            ScriptBox.Focus(FocusState.Programmatic);
+        }
+        else
+        {
+            LoadPanel();
+        }
+    }
+
+    private void Script_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppress || !_panelReady) return;
+        var index = Workspace.Current;
+        if (index is null || string.IsNullOrEmpty(_scene)) return;
+
+        index.Scene(_scene).Script = ScriptBox.Text;
+        Workspace.Touch();
+    }
+
+    private void Note_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppress || !_panelReady) return;
+        var index = Workspace.Current;
+        if (index is null || string.IsNullOrEmpty(_scene)) return;
+
+        index.Scene(_scene).Note = NoteBox.Text;
+        Workspace.Touch();
+        NoteSaved.Text = "Saved automatically";
+    }
+
+    // ---- tiles ------------------------------------------------------------------------
+
+    private void Tile_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement root || root.DataContext is not MediaItem item) return;
+
+        try
+        {
+            if (root.FindName("Caption") is TextBlock caption) caption.Text = item.Name;
+
+            if (root.FindName("DurBadge") is Border badge && root.FindName("DurText") is TextBlock dur)
+            {
+                badge.Visibility = item.IsVideo && !string.IsNullOrEmpty(item.DurationText)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                dur.Text = item.DurationText;
+            }
+
+            if (root.FindName("FavBadge") is Border fav)
+            {
+                fav.Visibility = item.Favourite ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (root.FindName("UsedDot") is Border used)
+            {
+                used.Visibility = item.Used ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (root.FindName("VarBadge") is Border variant && root.FindName("VarText") is TextBlock variantText)
+            {
+                variant.Visibility = item.Variants > 1 ? Visibility.Visible : Visibility.Collapsed;
+                variantText.Text = item.Variants + " variants";
+            }
+
+            if (root.RenderTransform is not TransformGroup) Motion.Lift(root, 1.012, 2);
+
+            if (root.FindName("Thumb") is Image thumb) _ = LoadThumbAsync(item, thumb, root);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Scenes: a tile could not be drawn ({ex.Message})");
+        }
+    }
+
+    private async Task LoadThumbAsync(MediaItem item, Image thumb, FrameworkElement root)
+    {
+        try
+        {
+            var result = await ThumbService.GetAsync(item).ConfigureAwait(true);
+            if (result.Image is null) return;
+
+            thumb.Source = result.Image;
+
+            if (root.FindName("Fallback") is FontIcon fallback) fallback.Visibility = Visibility.Collapsed;
+
+            if (item.IsVideo && root.FindName("DurBadge") is Border badge && root.FindName("DurText") is TextBlock dur
+                && !string.IsNullOrEmpty(item.DurationText))
+            {
+                badge.Visibility = Visibility.Visible;
+                dur.Text = item.DurationText;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Scenes: no picture for {item.Name} ({ex.Message})");
+        }
+    }
+
+    private void Tile_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement root && root.DataContext is MediaItem item)
+        {
+            _ = ShowPreviewAsync(item);
+        }
+    }
+
+    private void Tile_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement root || root.DataContext is not MediaItem item) return;
+
+        var menu = new MenuFlyout();
+
+        var fav = new MenuFlyoutItem { Text = item.Favourite ? "Remove from favourites" : "Add to favourites" };
+        fav.Click += (_, _) =>
+        {
+            item.Favourite = !item.Favourite;
+            Workspace.Touch();
+            Reload();
+        };
+
+        var used = new MenuFlyoutItem { Text = item.Used ? "Clear the used mark" : "Mark as used" };
+        used.Click += (_, _) =>
+        {
+            item.Used = !item.Used;
+            Workspace.Touch();
+            Reload();
+        };
+
+        var open = new MenuFlyoutItem { Text = "Open in its folder" };
+        open.Click += (_, _) => OpenFolder(item);
+
+        var copy = new MenuFlyoutItem { Text = "Copy the path" };
+        copy.Click += async (_, _) =>
+        {
+            var package = new DataPackage();
+            package.SetText(item.Path);
+            Clipboard.SetContent(package);
+            await Task.CompletedTask;
+        };
+
+        menu.Items.Add(fav);
+        menu.Items.Add(used);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(open);
+        menu.Items.Add(copy);
+
+        menu.ShowAt(root, e.GetPosition(root));
+    }
+
+    private void OpenFolder(MediaItem item)
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(item.Path);
+            if (string.IsNullOrEmpty(folder)) return;
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "/select,\"" + item.Path + "\"",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Scenes: the folder could not be opened ({ex.Message})");
+        }
+    }
+
+    // ---- the picture, big -------------------------------------------------------------
+
+    private async Task ShowPreviewAsync(MediaItem item)
+    {
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = item.Name,
+                CloseButtonText = "Close",
+                Content = BuildPreview(item)
+            };
+
+            await dialog.ShowAsync();
+
+            if (dialog.Content is MediaPlayerElement player) player.Source = null;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Scenes: the preview could not be shown", ex);
+        }
+    }
+
+    private FrameworkElement BuildPreview(MediaItem item)
+    {
+        if (item.IsVideo)
+        {
+            return new MediaPlayerElement
+            {
+                Source = MediaSource.CreateFromUri(new Uri(item.Path)),
+                AreTransportControlsEnabled = true,
+                AutoPlay = false,
+                Height = 460,
+                MinWidth = 700
+            };
+        }
+
+        var image = new Image
+        {
+            Source = new BitmapImage(new Uri(item.Path)),
+            Stretch = Stretch.Uniform
+        };
+
+        return new ScrollViewer
+        {
+            Content = image,
+            ZoomMode = ZoomMode.Enabled,
+            MinZoomFactor = 1,
+            MaxZoomFactor = 6,
+            Height = 540,
+            MinWidth = 760,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+    }
+
+    // ---- the buttons ------------------------------------------------------------------
+
+    private void Sort_Click(object sender, RoutedEventArgs e)
+    {
+        _byShot = !_byShot;
+        SortButton.Content = _byShot ? "Sort: shot" : "Sort: name";
+        FillItems();
+        Motion.Reveal(Grid, 0);
+    }
+
+    private async void Rescan_Click(object sender, RoutedEventArgs e)
+    {
+        await Workspace.RescanAsync();
+        Reload();
+    }
+
+    private async void ChooseFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Main is null) return;
+
+        var folder = await Pickers.FolderAsync(App.Main);
+        if (string.IsNullOrEmpty(folder)) return;
+
+        await Workspace.AddFolderAsync(folder);
+        Reload();
+    }
+
+    private async void WhatItDoes_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "What it does",
+            CloseButtonText = "Close",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12.5,
+                Text = "It reads the folder you point it at and keeps an index of it, with a note and a " +
+                       "script for every scene, a favourite on any file, and a green mark you set yourself " +
+                       "for the shots you already used.\n\n" +
+                       "It never changes anything in the folder: no renaming, no moving, no deleting. " +
+                       "The index and the words live in your own AppData folder, and nothing is uploaded.",
+            }
+        };
+
+        await dialog.ShowAsync();
+    }
+}
+
+/// <summary>One row in the scene list.</summary>
+public sealed class SceneRow
+{
+    public string Key { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Count { get; set; } = "";
+}
+
+/// <summary>One line of a scene's script, so a line can be picked out and read next to the frames.</summary>
+public sealed class ScriptLine
+{
+    public string Number { get; set; } = "";
+    public string Text { get; set; } = "";
+}

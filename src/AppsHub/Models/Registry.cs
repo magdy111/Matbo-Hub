@@ -16,13 +16,21 @@ public sealed class RegistryEntry
 
 /// <summary>
 /// The app list, compiled into the Hub. Each entry names its GitHub repository and the
-/// Hub reads that repository's releases directly, so there is no catalog file to host.
-/// The first entry has no Windows build yet; the second is the Hub updating itself.
+/// Hub reads that repository's catalog file, which the release workflows write.
 /// </summary>
 public static class AppRegistry
 {
     public static IReadOnlyList<RegistryEntry> All { get; } = new[]
     {
+        new RegistryEntry
+        {
+            Id = "video-assets",
+            Name = "Video Assets",
+            Description = "A project folder, scene by scene, with a note and the script beside the frames, favourites, and the shots you already used.",
+            Glyph = "\uE714",
+            Repo = "magdy111/Matbo-Hub",
+            Notes = "The first real Windows app. Installs to Program Files\\AppsHub\\apps\\video-assets."
+        },
         new RegistryEntry
         {
             Id = "project-archiver",

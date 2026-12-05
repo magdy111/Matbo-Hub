@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using VideoAssets.Models;
+
+namespace VideoAssets.Services;
+
+/// <summary>
+/// Reads a project folder and remembers it. Read-only over his files: every file is opened
+/// to be listed and, later, to be read for a thumbnail. Nothing in the folder is renamed,
+/// moved, written or deleted, and the index never goes inside it.
+/// </summary>
+public static class IndexService
+{
+    private static readonly string[] Stills =
+    {
+        ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".bmp", ".heic", ".heif",
+        ".dng", ".arw", ".cr2", ".cr3", ".nef", ".raf", ".orf", ".rw2", ".srw"
+    };
+
+    private static readonly string[] Videos =
+    {
+        ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".mts", ".m2ts", ".wmv", ".webm", ".mxf"
+    };
+
+    public static string ProjectsDirectory => Path.Combine(Log.DataDirectory, "projects");
+
+    public static string FileFor(string id) => Path.Combine(ProjectsDirectory, id + ".json");
+
+    /// <summary>A folder gets one stable id, so the same folder is never indexed twice.</summary>
+    public static string IdFor(string folder)
+    {
+        var normal = Path.GetFullPath(folder).TrimEnd('\\', '/').ToLowerInvariant();
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(normal));
+        return Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
+    }
+
+    public static ProjectIndex? Load(string id)
+    {
+        try
+        {
+            var file = FileFor(id);
+            if (!File.Exists(file)) return null;
+
+            var json = File.ReadAllText(file);
+            var index = JsonSerializer.Deserialize<ProjectIndex>(json);
+            if (index is null) return null;
+
+            foreach (var item in index.Items)
+            {
+                item.Path = Path.Combine(index.Folder, item.Relative.Replace('/', '\\'));
+            }
+
+            index.RecomputeVariants();
+            return index;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Index: the project could not be read", ex);
+            return null;
+        }
+    }
+
+    public static void Save(ProjectIndex index)
+    {
+        try
+        {
+            Directory.CreateDirectory(ProjectsDirectory);
+            index.UpdatedAt = DateTimeOffset.Now;
+            var json = JsonSerializer.Serialize(index, new JsonSerializerOptions { WriteIndented = true });
+            var file = FileFor(index.Id);
+            var temp = file + ".tmp";
+            File.WriteAllText(temp, json);
+            if (File.Exists(file)) File.Delete(file);
+            File.Move(temp, file);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Index: the project could not be saved", ex);
+        }
+    }
+
+    /// <summary>
+    /// The walk. Runs off the UI thread and reports batches, so a folder with tens of
+    /// thousands of files fills in as it goes instead of holding the window still.
+    /// </summary>
+    public static Task<ProjectIndex> ScanAsync(ProjectIndex index, Action<ProjectIndex, int> progress,
+        CancellationToken token)
+    {
+        return Task.Run(() =>
+        {
+            var folder = index.Folder;
+            var known = index.Items
+                .GroupBy(i => i.Relative)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var notes = index.Scenes.ToDictionary(s => s.Key, s => s, StringComparer.OrdinalIgnoreCase);
+
+            var items = new List<MediaItem>();
+            var scenes = new List<SceneEntry>();
+            var count = 0;
+
+            void Take(string scene, string file)
+            {
+                token.ThrowIfCancellationRequested();
+
+                var ext = Path.GetExtension(file).ToLowerInvariant();
+                var isVideo = Videos.Contains(ext);
+                if (!isVideo && !Stills.Contains(ext)) return;
+
+                var relative = Path.GetRelativePath(folder, file).Replace('\\', '/');
+                known.TryGetValue(relative, out var before);
+
+                var item = new MediaItem
+                {
+                    Relative = relative,
+                    Path = file,
+                    Name = Path.GetFileName(file),
+                    Scene = scene,
+                    IsVideo = isVideo,
+                    Bytes = SafeLength(file),
+                    ShotKey = ShotKeyOf(file),
+                    Favourite = before?.Favourite ?? false,
+                    Used = before?.Used ?? false,
+                    Duration = before?.Duration ?? 0
+                };
+
+                items.Add(item);
+                count++;
+
+                if (count % 200 == 0) progress(index, count);
+            }
+
+            void TakeScene(string scene, string directory)
+            {
+                IEnumerable<string> files;
+                try
+                {
+                    files = Directory.EnumerateFiles(directory);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Index: {directory} could not be listed ({ex.Message})");
+                    return;
+                }
+
+                foreach (var file in files) Take(scene, file);
+            }
+
+            // A scene is a subfolder. Files sitting loose in the project folder are kept
+            // together as Unsorted rather than being dropped.
+            TakeScene("Unsorted", folder);
+
+            string[] directories;
+            try
+            {
+                directories = Directory.GetDirectories(folder);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Index: the folder could not be listed ({ex.Message})");
+                directories = Array.Empty<string>();
+            }
+
+            Array.Sort(directories, StringComparer.OrdinalIgnoreCase);
+            foreach (var directory in directories)
+            {
+                token.ThrowIfCancellationRequested();
+                TakeScene(Path.GetFileName(directory), directory);
+            }
+
+            items.Sort((a, b) =>
+            {
+                var byScene = string.Compare(a.Scene, b.Scene, StringComparison.OrdinalIgnoreCase);
+                if (byScene != 0) return byScene;
+                var byShot = string.Compare(a.ShotKey, b.ShotKey, StringComparison.OrdinalIgnoreCase);
+                return byShot != 0 ? byShot : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+
+            foreach (var key in items.Select(i => i.Scene).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                scenes.Add(notes.TryGetValue(key, out var kept) ? kept : new SceneEntry { Key = key });
+            }
+
+            index.Items = items;
+            index.Scenes = scenes;
+            index.RecomputeVariants();
+            index.UpdatedAt = DateTimeOffset.Now;
+
+            progress(index, count);
+            Save(index);
+            Log.Info($"Index: {index.Name} has {items.Count} files in {scenes.Count} scenes");
+            return index;
+        }, token);
+    }
+
+    private static long SafeLength(string file)
+    {
+        try
+        {
+            return new FileInfo(file).Length;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// The shot a file belongs to, so takes of the same shot group together while two
+    /// different frames from the same camera stay apart: DSC_0142, DSC_0142_01, DSC_0142 copy
+    /// and DSC_0142 (1) are one shot; DSC_0143 is its own.
+    /// </summary>
+    public static string ShotKeyOf(string file)
+    {
+        var stem = Path.GetFileNameWithoutExtension(file);
+
+        // a numbered take after an already numbered name: DSC_0142_01
+        var m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*\d{3,})[-_ ](\d{1,2})$");
+        if (m.Success) return m.Groups[1].Value;
+
+        // an explicit version: shot_v2
+        m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)[-_ ]v\d+$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return m.Groups[1].Value;
+
+        // a duplicate marker: shot (1), shot copy
+        m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)\s*\(\d+\)$");
+        if (m.Success) return m.Groups[1].Value;
+
+        m = System.Text.RegularExpressions.Regex.Match(stem, @"^(.*?)[-_ ]?copy$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return m.Groups[1].Value;
+
+        return stem;
+    }
+}
