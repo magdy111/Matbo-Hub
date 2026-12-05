@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HubLogic</RootNamespace>
+  </PropertyGroup>
+  <!-- The Hub's own source files, compiled as they are, so the tests exercise the real code.
+       Only files with no dependency on the interface belong here. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\MatboHub.Windows\Services\Log.cs" Link="Hub\Log.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\PendingMarker.cs" Link="Hub\PendingMarker.cs" />
+    <Compile Include="..\..\src\MatboHub.Windows\Services\AutoUpdateGate.cs" Link="Hub\AutoUpdateGate.cs" />
+  </ItemGroup>
+</Project>

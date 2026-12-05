@@ -258,7 +258,7 @@ public static class InstallService
 
             // The new copy has to prove it started before the previous folder is allowed to
             // go, so a version that dies on launch can be put back without a download.
-            HealthWatch.Write(id, version, previousVersion);
+            PendingMarker.Write(id, version, previousVersion);
             PruneOtherVersions(id, version, previousVersion);
 
             Log.Info($"Install: {id} {version} is now current, previous was '{previousVersion}'");

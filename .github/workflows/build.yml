@@ -26,6 +26,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Hub logic tests
+        shell: pwsh
+        run: dotnet run --project tests/HubLogic -c Release
+
       - name: Show the SDK in use
         shell: pwsh
         run: dotnet --info

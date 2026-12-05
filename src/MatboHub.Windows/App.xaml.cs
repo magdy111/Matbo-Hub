@@ -92,7 +92,8 @@ public partial class App : Application
             // Before the single-instance wait, not after: the copy that started this one is
             // holding the mutex and waiting for this line. Confirming later would leave both
             // copies waiting on each other and roll back a perfectly good update.
-            HealthWatch.ConfirmStarted("matbo-hub", InstallService.RunningVersion("matbo-hub"));
+            PendingMarker.Confirm(PendingMarker.HubId, InstallService.RunningVersion(PendingMarker.HubId));
+            PendingMarker.ClearStale(DateTimeOffset.Now);
 
             if (!TakeSingleInstance())
             {
@@ -244,7 +245,7 @@ public partial class App : Application
         }
 
         // Written before the launcher starts, so the new build clearing it is proof it came up.
-        HealthWatch.Write(id, newVersion, previousVersion);
+        PendingMarker.Write(id, newVersion, previousVersion);
         ShortcutService.PointAt(newExe);
 
         try

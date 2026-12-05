@@ -12,86 +12,29 @@ namespace MatboHub.Services;
 /// </summary>
 public static class HealthWatch
 {
-    public sealed class PendingUpdate
-    {
-        public string Id { get; set; } = "";
-        public string Version { get; set; } = "";
-        public string PreviousVersion { get; set; } = "";
-        public DateTimeOffset At { get; set; }
-    }
-
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    private static string FilePath => Path.Combine(Log.DataDirectory, "pending-update.json");
+    // The marker logic lives in PendingMarker, where it can be tested without the interface.
+    // These stay as the names the rest of the Hub already calls.
 
-    public static void Write(string id, string version, string previousVersion)
-    {
-        try
-        {
-            Directory.CreateDirectory(Log.DataDirectory);
-            var pending = new PendingUpdate
-            {
-                Id = id,
-                Version = version,
-                PreviousVersion = previousVersion,
-                At = DateTimeOffset.Now
-            };
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(pending, Options));
-            Log.Info($"Health: waiting for {id} {version} to confirm it started (coming from {previousVersion})");
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Health: the pending update marker could not be written ({ex.Message})");
-        }
-    }
+    public static void Write(string id, string version, string previousVersion) =>
+        PendingMarker.Write(id, version, previousVersion);
 
-    public static PendingUpdate? Read()
-    {
-        try
-        {
-            if (!File.Exists(FilePath)) return null;
-            return JsonSerializer.Deserialize<PendingUpdate>(File.ReadAllText(FilePath), Options);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Health: the pending update marker could not be read ({ex.Message})");
-            return null;
-        }
-    }
+    /// <summary>The Hub's own marker: an update of the Hub waiting to prove it started.</summary>
+    public static PendingMarker.Pending? Read() => PendingMarker.Read(PendingMarker.HubId);
 
-    public static void Clear()
-    {
-        try
-        {
-            if (File.Exists(FilePath)) File.Delete(FilePath);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Health: the pending update marker could not be cleared ({ex.Message})");
-        }
-    }
+    public static PendingMarker.Pending? Read(string id) => PendingMarker.Read(id);
+
+    public static void Clear() => PendingMarker.Clear(PendingMarker.HubId);
+
+    public static void Clear(string id) => PendingMarker.Clear(id);
 
     /// <summary>
     /// Called by the copy that just started. When the marker names this version, the start
     /// is confirmed and the marker goes away, which is what the waiting copy is looking for.
     /// </summary>
-    public static bool ConfirmStarted(string id, string runningVersion)
-    {
-        var pending = Read();
-        if (pending is null) return false;
-
-        if (!string.Equals(pending.Id, id, StringComparison.OrdinalIgnoreCase)) return false;
-
-        if (!string.Equals(pending.Version, runningVersion, StringComparison.OrdinalIgnoreCase))
-        {
-            Log.Info($"Health: the marker is for {pending.Version} and this copy is {runningVersion}, leaving it alone");
-            return false;
-        }
-
-        Clear();
-        Log.Info($"Health: {id} {runningVersion} started, update confirmed");
-        return true;
-    }
+    public static bool ConfirmStarted(string id, string runningVersion) =>
+        PendingMarker.Confirm(id, runningVersion);
 
     private static string NoticeFile => Path.Combine(Log.DataDirectory, "notice.txt");
 
@@ -167,10 +110,5 @@ public static class HealthWatch
     }
 
     /// <summary>The version a pending update was coming from, for the start-up cleanup to keep.</summary>
-    public static string PreviousVersionFor(string id)
-    {
-        var pending = Read();
-        if (pending is null) return "";
-        return string.Equals(pending.Id, id, StringComparison.OrdinalIgnoreCase) ? pending.PreviousVersion : "";
-    }
+    public static string PreviousVersionFor(string id) => PendingMarker.PreviousVersionFor(id);
 }

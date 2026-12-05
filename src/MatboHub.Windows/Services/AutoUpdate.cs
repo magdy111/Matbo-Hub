@@ -67,27 +67,14 @@ public static class AutoUpdate
         // The public build never installs by itself: the person presses the button.
         if (BuildInfo.IsPublic || !settings.AutoUpdate) return;
 
-        if (InstallService.IsInstalling)
+        var wait = AutoUpdateGate.WaitReason(
+            InstallService.IsInstalling,
+            AutoUpdateGate.HubUpdatePending(),
+            BuildInProgress(),
+            Quiet);
+        if (wait is not null)
         {
-            Log.Info("Auto: an install is running, waiting");
-            return;
-        }
-
-        if (HealthWatch.Read() is not null)
-        {
-            Log.Info("Auto: an update is still waiting to confirm it started, waiting");
-            return;
-        }
-
-        if (BuildInProgress())
-        {
-            Log.Info("Auto: a build is running, waiting");
-            return;
-        }
-
-        if (!Quiet)
-        {
-            Log.Info("Auto: the window is in use, waiting");
+            Log.Info($"Auto: {wait}, waiting");
             return;
         }
 

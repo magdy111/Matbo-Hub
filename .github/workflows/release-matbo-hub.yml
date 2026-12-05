@@ -49,6 +49,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Hub logic tests
+        shell: pwsh
+        run: dotnet run --project tests/HubLogic -c Release
+
       - name: Work out the version
         id: v
         shell: pwsh
