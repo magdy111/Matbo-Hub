@@ -16,7 +16,7 @@ const CAUSES = {
     en: { cause: 'Drive not connected', what: 'I will wait for the drive, then carry on from where it stopped.', approve: 'Wait for the drive' }
   },
   permission: {
-    transient: false, action: 'retry',
+    transient: false, action: 'retry', thenSkip: true,
     ar: { cause: 'صلاحية مرفوضة', what: 'سأعيد المحاولة مرة واحدة، وإن رُفضت مرة أخرى سأتخطى هذا الملف وأكمل.', approve: 'موافق، أعد المحاولة' },
     en: { cause: 'Permission refused', what: 'I will try once more, and skip this file and carry on if it is refused again.', approve: 'Retry once' }
   },
@@ -33,7 +33,7 @@ const CAUSES = {
           many: { cause: 'Names are too long', what: 'I will shorten each name to 200 characters and carry on. The names at the source are not touched.' } }
   },
   'source-gone': {
-    transient: false, action: 'retry',
+    transient: false, action: 'retry', thenSkip: true,
     ar: { cause: 'الملف اختفى من المصدر', what: 'سأعيد المحاولة، وإن لم يعد سأتخطاه وأكمل.', approve: 'موافق، أعد المحاولة',
           many: { cause: 'ملفات اختفت من المصدر', what: 'سأعيد المحاولة، وإن لم تعد سأتخطاها وأكمل.' } },
     en: { cause: 'File is gone from the source', what: 'I will try again, and skip it if it does not come back.', approve: 'Retry',
@@ -59,7 +59,7 @@ const CAUSES = {
     en: { cause: 'Disk error', what: 'I will try twice more, then skip it and carry on.', approve: 'Retry' }
   },
   unknown: {
-    transient: false, action: 'retry',
+    transient: false, action: 'retry', thenSkip: true,
     ar: { cause: 'خطأ غير معروف', what: 'سأعيد المحاولة مرة واحدة، وإن تكرر أتخطاه وأكمل.', approve: 'موافق، أعد المحاولة' },
     en: { cause: 'Unknown error', what: 'I will try once more, and skip it if it happens again.', approve: 'Retry' }
   }

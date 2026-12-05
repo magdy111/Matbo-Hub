@@ -377,6 +377,15 @@ class Transfer {
         await new Promise(r => setTimeout(r, Math.min(prop.waitMs || 5000, 20000)));
         return;
       }
+      // One approved retry was the promise, and it did not work: skip the file instead of
+      // opening the same card again.
+      if (f.retryOnce === cause) {
+        f.retryOnce = null;
+        f.state = 'skipped'; f.done = 0;
+        this.log.info('file skipped after its second failure');
+        this.save(true); this.push(true);
+        return;
+      }
       f.state = 'failed';
       this.problem(f, cause, prop.action);
       this.save(true); this.push(true);
@@ -476,6 +485,8 @@ class Transfer {
         f.rel = rel; f.state = 'pending';
       } else { // retry
         f.state = 'pending'; f.tries = 0; f.resumedFrom = 0;
+        // The card promised "once more, then skip", so the retry is remembered here.
+        f.retryOnce = (C.CAUSES[p.cause] && C.CAUSES[p.cause].thenSkip) ? p.cause : null;
       }
     }
     this.save(true);
