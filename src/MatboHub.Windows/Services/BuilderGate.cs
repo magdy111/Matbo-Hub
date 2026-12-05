@@ -17,6 +17,15 @@ namespace MatboHub.Services;
 /// This is a courtesy lock, not a security boundary. It stops the ordinary case: he
 /// forwards the Hub and the Builder is not there. Anyone who patches the exe or edits the
 /// marker gets past it, and that is fine. Nothing here is hardened on purpose.
+///
+/// He can never be locked out of his own tool. Two things keep him in:
+///   1. The marker stores the three parts of the identity separately and the Builder stays
+///      available while any two of them still match, so a renamed PC or a replaced drive
+///      changes nothing. The marker is then rewritten with the new values.
+///   2. If the machine ever reads as a different one (a clean Windows install changes all
+///      three), he creates an empty file named builder.unlock in %LOCALAPPDATA%\MatboHub.
+///      On the next start the Builder is back. The file stays, so it keeps working.
+///      No new build and no network call.
 /// </summary>
 public static class BuilderGate
 {
@@ -30,6 +39,12 @@ public static class BuilderGate
     private static bool? _unlocked;
 
     public static string GrantFile => Path.Combine(Log.DataDirectory, "builder.grant");
+
+    /// <summary>
+    /// The way back in. Its content does not matter, only that it exists. It is never deleted
+    /// by the app and never written to a log or a report, so it keeps working after every update.
+    /// </summary>
+    public static string UnlockFile => Path.Combine(Log.DataDirectory, "builder.unlock");
 
     /// <summary>Hashed machine identity, safe to put in a report. Empty when it cannot be read.</summary>
     public static string MachineFingerprint()
@@ -58,6 +73,14 @@ public static class BuilderGate
 
     private static bool Decide()
     {
+        // The way back comes first and stands alone: it needs no machine identity, writes
+        // nothing the answer depends on, and says nothing in the log. File.Exists never throws.
+        if (UnlockFileExists())
+        {
+            TryEnroll();
+            return true;
+        }
+
         try
         {
             var fingerprint = MachineFingerprint();
@@ -69,10 +92,38 @@ public static class BuilderGate
 
             if (File.Exists(GrantFile))
             {
-                var saved = File.ReadAllText(GrantFile).Trim();
-                var same = string.Equals(saved, fingerprint, StringComparison.OrdinalIgnoreCase);
-                if (!same) Log.Info("Builder: this is not the enrolled machine, so the Builder stays hidden");
-                return same;
+                var lines = File.ReadAllText(GrantFile).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                var current = Parts();
+
+                // The marker the earlier versions wrote: one line, the whole fingerprint.
+                if (lines.Length == 1)
+                {
+                    var same = string.Equals(lines[0], fingerprint, StringComparison.OrdinalIgnoreCase);
+                    if (same) TryEnroll();
+                    else Log.Info("Builder: this is not the enrolled machine, so the Builder stays hidden");
+                    return same;
+                }
+
+                if (lines.Length == 4 && lines[0] == "v2")
+                {
+                    var matches = 0;
+                    for (var i = 0; i < 3; i++)
+                    {
+                        if (current[i].Length > 0 && string.Equals(lines[i + 1], current[i], StringComparison.OrdinalIgnoreCase)) matches++;
+                    }
+
+                    if (matches >= 2)
+                    {
+                        if (matches < 3) TryEnroll();
+                        return true;
+                    }
+
+                    Log.Info("Builder: this is not the enrolled machine, so the Builder stays hidden");
+                    return false;
+                }
+
+                Log.Info("Builder: the marker could not be read, so the Builder stays hidden");
+                return false;
             }
 
             if (!HasHistoryFromAnEarlierVersion())
@@ -81,8 +132,7 @@ public static class BuilderGate
                 return false;
             }
 
-            Directory.CreateDirectory(Log.DataDirectory);
-            File.WriteAllText(GrantFile, fingerprint);
+            TryEnroll();
             Log.Info("Builder: enrolled this machine once, the Builder is available from here on");
             return true;
         }
@@ -91,6 +141,54 @@ public static class BuilderGate
             Log.Warn($"Builder: the gate could not be read ({ex.Message}), so the Builder stays hidden");
             return false;
         }
+    }
+
+    private static bool UnlockFileExists()
+    {
+        try { return File.Exists(UnlockFile); }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Records this machine so the marker matches again. Best effort and silent: the unlock file
+    /// already decided the answer, so a failure here changes nothing and is not worth a log line.
+    /// </summary>
+    private static void TryEnroll()
+    {
+        try
+        {
+            var p = Parts();
+            if (p[0].Length == 0 && p[1].Length == 0 && p[2].Length == 0) return;
+            Enroll();
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>Writes this machine's three identity hashes as the new marker.</summary>
+    private static void Enroll()
+    {
+        var p = Parts();
+        Directory.CreateDirectory(Log.DataDirectory);
+        // A dash stands in for a part that could not be read, so the marker always has four lines.
+        File.WriteAllText(GrantFile, "v2\n" + Dash(p[0]) + "\n" + Dash(p[1]) + "\n" + Dash(p[2]) + "\n");
+    }
+
+    private static string Dash(string part) => part.Length == 0 ? "-" : part;
+
+    /// <summary>The machine guid, the system volume serial and the PC name, each hashed alone. Empty when unreadable.</summary>
+    private static string[] Parts() => new[]
+    {
+        HashPart("guid", MachineGuid()),
+        HashPart("volume", VolumeSerial()),
+        HashPart("name", Environment.MachineName ?? "")
+    };
+
+    private static string HashPart(string label, string value)
+    {
+        if (string.IsNullOrEmpty(value)) return "";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("buildergate:" + label + ":" + value))).ToLowerInvariant();
     }
 
     /// <summary>

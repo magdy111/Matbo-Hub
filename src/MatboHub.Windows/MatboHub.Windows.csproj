@@ -16,20 +16,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.1.32</Version>
-    <!-- false = the owner's own build (auto-update and auto-report as always).
-         dotnet publish -p:PublicBuild=true makes the build handed to other people. -->
-    <PublicBuild Condition="'$(PublicBuild)' == ''">false</PublicBuild>
+    <Version>0.1.33</Version>
     <Product>MatboHub</Product>
     <Company>MatboHub</Company>
     <FileDescription>MatboHub</FileDescription>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ApplicationIcon>Assets\hub.ico</ApplicationIcon>
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(PublicBuild)' == 'true'">
-    <DefineConstants>$(DefineConstants);PUBLIC_BUILD</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

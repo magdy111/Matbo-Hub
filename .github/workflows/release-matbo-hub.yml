@@ -189,51 +189,14 @@ jobs:
           Write-Host ("installer: {0}, {1:N1} MB" -f $setup.Name, ($setup.Length / 1MB))
           "name=$($setup.Name)" >> $env:GITHUB_OUTPUT
 
-      - name: Public build (the one other people get)
-        id: pub
-        shell: pwsh
-        run: |
-          # Same code, built with PublicBuild=true: no automatic install, a button instead, and
-          # reports go to the Worker's store. The owner's build above is untouched.
-          dotnet publish src/MatboHub.Windows/MatboHub.Windows.csproj -c Release -p:Version=${{ steps.v.outputs.version }} -p:PublicBuild=true -o publish-public 2>&1 | Tee-Object -FilePath build-public.log
-          if ($LASTEXITCODE -ne 0) { Write-Error 'The public build failed'; exit 1 }
-
-          foreach ($name in @('MatboHub.exe', 'MatboHub.dll', 'resources.pri')) {
-            if (-not (Test-Path "publish-public/$name")) { Write-Error "publish-public/$name is missing"; exit 1 }
-          }
-          # The same trim as the owner's build.
-          foreach ($name in @('onnxruntime.dll', 'DirectML.dll', 'Microsoft.Windows.AI.MachineLearning.dll')) {
-            $path = Join-Path 'publish-public' $name
-            if (Test-Path $path) { Remove-Item $path -Force }
-          }
-          if (Test-Path 'publish-public/Microsoft.WindowsAppRuntime.dll') {
-            Write-Error 'The public build went self-contained'
-            exit 1
-          }
-
-          $zip = "matbohub-public-win-x64-${{ steps.v.outputs.version }}.zip"
-          Compress-Archive -Path publish-public/* -DestinationPath $zip -Force
-
-          $env:MATBOHUB_VERSION = '${{ steps.v.outputs.version }}'
-          $env:MATBOHUB_VARIANT = 'public'
-          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' 'installer\matbo-hub.iss'
-          if ($LASTEXITCODE -ne 0) { Write-Error 'Inno Setup failed for the public build'; exit 1 }
-          $setup = Get-ChildItem dist-public -Filter 'MatboHub-Public-Setup-*.exe' | Select-Object -First 1
-          if (-not $setup) { Write-Error 'The public installer was not produced'; exit 1 }
-          Write-Host ("public: {0} {1:N1} MB, {2} {3:N1} MB" -f $zip, ((Get-Item $zip).Length / 1MB), $setup.Name, ($setup.Length / 1MB))
-          "zip=$zip" >> $env:GITHUB_OUTPUT
-          "setup=$($setup.Name)" >> $env:GITHUB_OUTPUT
-
       - name: Write the checksums
         shell: pwsh
         run: |
           $zipName = '${{ steps.zip.outputs.name }}'
           $setupName = '${{ steps.setup.outputs.name }}'
           $lines = @()
-          $pubZip = '${{ steps.pub.outputs.zip }}'
-          $pubSetup = '${{ steps.pub.outputs.setup }}'
-          foreach ($name in @($zipName, $setupName, $pubZip, $pubSetup)) {
-            $path = if (Test-Path $name) { $name } elseif (Test-Path "dist-public\$name") { "dist-public\$name" } else { "dist\$name" }
+          foreach ($name in @($zipName, $setupName)) {
+            $path = if (Test-Path $name) { $name } else { "dist\$name" }
             $hash = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
             $lines += "$hash  $name"
           }
@@ -360,7 +323,7 @@ jobs:
           $setup = "dist/${{ steps.setup.outputs.name }}"
           $notes = '${{ steps.notes.outputs.file }}'
           $extra = @('${{ steps.icon.outputs.files }}' -split ',' | Where-Object { $_ })
-          $files = @($setup, $zip, 'SHA256SUMS.txt', "dist-public/${{ steps.pub.outputs.setup }}", '${{ steps.pub.outputs.zip }}') + $extra
+          $files = @($setup, $zip, 'SHA256SUMS.txt') + $extra
           # The release page carries the notes, then the instructions, Arabic first.
           $body = 'release-body.md'
           $head = if ($notes) { Get-Content $notes -Raw -Encoding utf8 } else { "# MatboHub ${{ steps.v.outputs.version }}`n" }

@@ -1,17 +1,36 @@
 namespace MatboHub.Services;
 
 /// <summary>
-/// Which of the two builds this is. One codebase, one switch, decided when the build is made
-/// (dotnet publish -p:PublicBuild=true) and not by anything a person can change in settings.
-/// The owner's build is the default and behaves exactly as before.
+/// What this build is and which machine it is running on. One build ships to everyone now, so
+/// "is this the owner's machine" is answered at run time from the same identity check the
+/// Builder uses, and not by anything a person can change in settings.
 /// </summary>
 public static class BuildInfo
 {
-#if PUBLIC_BUILD
-    public const bool IsPublic = true;
-#else
-    public const bool IsPublic = false;
-#endif
+    private static bool? _owner;
+
+    /// <summary>
+    /// True on the owner's own machine. One build ships to everyone, so this is decided when
+    /// the app runs, from the same identity check the Builder uses: the unlock file, or the
+    /// marker matching on two of the three identity parts. His machine updates itself and
+    /// reports privately; every other machine checks for updates only when asked.
+    /// </summary>
+    public static bool IsOwnerMachine
+    {
+        get
+        {
+            if (_owner is null)
+            {
+                try { _owner = BuilderGate.IsUnlocked(); }
+                catch { _owner = false; }
+            }
+
+            return _owner.Value;
+        }
+    }
+
+    /// <summary>Every machine that is not the owner's. The update code reads this name.</summary>
+    public static bool IsPublic => !IsOwnerMachine;
 
     /// <summary>The key this build reads in a catalog entry's downloads map.</summary>
     public const string Platform = "windows-x64";

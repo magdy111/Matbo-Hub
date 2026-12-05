@@ -20,18 +20,11 @@
   #define MyVersion "0.0.0"
 #endif
 
-; The workflow sets MATBOHUB_VARIANT=public for the build handed to other people. It is the
-; same installer in every other respect; only the files and the output name differ.
-#define Variant GetEnv("MATBOHUB_VARIANT")
-#if Variant == "public"
-  #define BuildSrc "..\publish-public"
-  #define BuildOut "..\dist-public"
-  #define OutName "MatboHub-Public-Setup-" + MyVersion
-#else
-  #define BuildSrc "..\publish"
-  #define BuildOut "..\dist"
-  #define OutName "MatboHub-Setup-" + MyVersion
-#endif
+; One installer for everyone. Which machine is the owner's is decided by the app when it runs
+; (BuilderGate and BuildInfo), not by which file was downloaded, so there is no second variant.
+#define BuildSrc "..\publish"
+#define BuildOut "..\dist"
+#define OutName "MatboHub-Setup-" + MyVersion
 
 [Setup]
 AppId={{6C4A3E52-9F1B-4C77-9D3E-2B0A5E8F71C4}
