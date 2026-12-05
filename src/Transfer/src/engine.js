@@ -154,6 +154,7 @@ class Transfer {
     if (j.state === 'running') return true;
     j.state = 'running';
     if (!j.startedAt) j.startedAt = nowIso();
+    if (typeof j.destExisted !== 'boolean') { try { j.destExisted = (await fsp.stat(j.dest)).isDirectory(); } catch { j.destExisted = false; } }
     this.adaptParallel(j);
     this.stopped = false;
     this.finished = false;
@@ -499,7 +500,16 @@ class Transfer {
       for (let i = 0; i < tries; i++) {
         await new Promise(r => setTimeout(r, every));
         if (this.state.job !== j || j.state === 'cancelled' || this.stopped) return;
-        if (!(await this.driveIsBack(j.dest))) continue;
+        const where = await this.driveState(j);
+        if (where === 'folder-gone') {
+          for (const f of files) if (f.state === 'blocked' || f.state === 'pending') { f.state = 'blocked'; f.cause = 'dest-gone'; }
+          this.problem(files[0], 'dest-gone', 'retry');
+          j.state = 'waiting';
+          this.save(true); this.push(true);
+          this.log.warn('the destination folder is gone: stopping to ask');
+          return;
+        }
+        if (where !== 'there') continue;
         for (const f of files) if (f.state === 'blocked' || f.state === 'pending') { f.state = 'pending'; f.tries = 0; }
         j.waitingForDrive = false;
         if (j.state === 'waiting') j.state = 'running';
@@ -515,9 +525,24 @@ class Transfer {
     }
   }
 
-  async driveIsBack(dest) {
-    try { await fsp.mkdir(dest, { recursive: true }); await fsp.access(dest); return true; } catch { return false; }
+  // 'there' - the folder is usable; 'folder-gone' - the volume answers but the folder the copy
+  // was going into is not on it; 'offline' - nothing answers at that path at all.
+  async driveState(j) {
+    const dest = j.dest;
+    try { const st = await fsp.stat(dest); return st.isDirectory() ? 'there' : 'folder-gone'; }
+    catch (e) { if (e.code !== 'ENOENT') return 'offline'; }
+    // A folder that was never there is a new destination: it is made when the drive answers,
+    // and whether it can be made is the test of whether the drive is really back.
+    if (!j.destExisted) {
+      try { await fsp.mkdir(dest, { recursive: true }); return 'there'; } catch { return 'offline'; }
+    }
+    // A folder that was there when the copy started and is not there now is not made again
+    // behind his back: that is a folder he deleted, or another disk with the same letter.
+    const root = path.parse(path.resolve(dest)).root;
+    try { await fsp.access(root); return 'folder-gone'; } catch { return 'offline'; }
   }
+
+  async driveIsBack(j) { return (await this.driveState(j)) === 'there'; }
 
   // The user's click. Every one of these says what it will do before it does it.
   async approve(problemId, action) {
