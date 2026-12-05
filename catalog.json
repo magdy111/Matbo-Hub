@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T07:59:25.044Z",
+  "generated": "2026-12-05T11:08:17.295Z",
   "apps": [
     {
       "id": "appshub",
@@ -40,6 +40,46 @@
           "publicSetupSha256": "f4f8f34cda08adf19200bbc302527be51af8af97a1b73c298b413b5aa55e98a8"
         }
       }
+    },
+    {
+      "id": "matbo-hub",
+      "version": "0.1.32",
+      "tag": "matbo-hub-v0.1.32",
+      "platforms": [
+        "windows-x64"
+      ],
+      "downloads": {
+        "windows-x64": {
+          "asset": "matbohub-win-x64-0.1.32.zip",
+          "size": 12205958,
+          "sha256": "820a08c42493b3a2fdbf3e627d92d8210025354f89d88b2800a8ddb8b9789ab9",
+          "setup": "MatboHub-Setup-0.1.32.exe",
+          "setupSize": 9356901,
+          "setupSha256": "05a544d9b5aa716e86fd96781d6e4d0c7a7ea65ec1ca5e329837dd4afe76f100",
+          "publicAsset": "matbohub-public-win-x64-0.1.32.zip",
+          "publicSize": 12205331,
+          "publicSha256": "1a19503ff89b2b374aa3b90ec1207e2f4b84227deefdf051d8568f15633d1cf6",
+          "publicSetup": "MatboHub-Public-Setup-0.1.32.exe",
+          "publicSetupSize": 9369822,
+          "publicSetupSha256": "943806dc118009cd0eb09daff24525da2339edd8b66fc4a558b7ec62436c942c"
+        }
+      },
+      "asset": "matbohub-win-x64-0.1.32.zip",
+      "size": 12205958,
+      "sha256": "820a08c42493b3a2fdbf3e627d92d8210025354f89d88b2800a8ddb8b9789ab9",
+      "publicAsset": "matbohub-public-win-x64-0.1.32.zip",
+      "publicSize": 12205331,
+      "publicSha256": "1a19503ff89b2b374aa3b90ec1207e2f4b84227deefdf051d8568f15633d1cf6",
+      "prerelease": false,
+      "published": "2026-12-05T11:08:15Z",
+      "notes": "- The Hub is now called MatboHub: the window, the tray, the Start menu entry, the setup and the files.\n- Running this setup over an existing Apps Hub replaces it in place. The old program, shortcut and startup entry are removed, and your settings and data carry over.\n- Update checks read a per-platform package list in the catalog and keep working when a release has no build for this platform.\n- The setup now recognises the .NET 10 Desktop Runtime by any of three signals - the registry in either view, the runtime's own folder, or `dotnet --list-runtimes` - so a machine that has it is never turned away, and a silent install that cannot finish now exits with an error instead of waiting on a dialog nobody can see.",
+      "notesAr": "- صار اسم الهب «MatboHub» في النافذة وأيقونة الإشعارات وقائمة ابدأ وملف التثبيت والملفات.\n- تشغيل ملف التثبيت فوق «Apps Hub» الحالي يستبدله في مكانه: تُزال النسخة القديمة واختصارها وإدخال التشغيل مع ويندوز، وتنتقل إعداداتك وبياناتك.\n- يقرأ فحص التحديثات قائمة حزم لكل منصة في الكتالوج، ويستمر بالعمل إذا خلا الإصدار من نسخة لهذه المنصة.\n- يتعرّف ملف التثبيت الآن على .NET 10 Desktop Runtime بأي من ثلاث إشارات: الريجستري في أي من العرضين، أو مجلد وقت التشغيل نفسه، أو `dotnet --list-runtimes`، فلا يُرفض جهاز مثبَّت عليه، والتثبيت الصامت الذي لا يستطيع الإكمال يخرج بخطأ بدل أن ينتظر نافذة لا يراها أحد.",
+      "screenshots": [
+        "https://github.com/magdy111/MatboHub/releases/download/matbo-hub-v0.1.32/matbohub-1-home.png",
+        "https://github.com/magdy111/MatboHub/releases/download/matbo-hub-v0.1.32/matbohub-2-apps.png",
+        "https://github.com/magdy111/MatboHub/releases/download/matbo-hub-v0.1.32/matbohub-3-detail.png"
+      ],
+      "icon": "https://github.com/magdy111/MatboHub/releases/download/matbo-hub-v0.1.32/matbohub-icon-256.png"
     },
     {
       "id": "project-archiver",
