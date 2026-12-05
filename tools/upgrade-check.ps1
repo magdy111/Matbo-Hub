@@ -90,6 +90,7 @@ function InstallSilently([string]$path, [string]$displayLike) {
   if ($leaf -like 'MatboHub-Setup*') {
     $logText = if (Test-Path $setupLog) { Get-Content $setupLog -Raw } else { '' }
     Check ($logText -match 'Windows App Runtime check result 0 ') 'the new setup finds the installed Windows App Runtime healthy' 'its log has no healthy result'
+    Check ($logText -match 'setup report: not sent, turned off for this run \(log copy made\)') 'the new setup copies its log for the report and sends nothing when turned off' 'its log has no such line'
     Check ($logText -notmatch 'WindowsAppRuntimeInstall-x64\.exe') 'the new setup does not run the runtime installer when it is already there' 'the runtime installer ran'
   }
   Start-Sleep -Seconds 5

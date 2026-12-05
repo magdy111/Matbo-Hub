@@ -185,6 +185,22 @@ jobs:
           "name=$name" >> $env:GITHUB_OUTPUT
           "size=$size" >> $env:GITHUB_OUTPUT
 
+      - name: Report address for the setup log
+        shell: pwsh
+        run: |
+          # The installer sends its own log to the same private logs endpoint the Hub uses.
+          # Both values are read out of the Hub's source so there is exactly one copy of each.
+          $src = Get-Content 'src/MatboHub.Windows/Services/LogReport.cs' -Raw
+          $key = [regex]::Match($src, 'const string ReportKey\s*=\s*"([^"]+)"').Groups[1].Value
+          $endpoint = [regex]::Match($src, 'const string DefaultEndpoint\s*=\s*"([^"]+)"').Groups[1].Value
+          if (-not $key -or -not $endpoint) {
+            Write-Error 'The report key or endpoint was not found in LogReport.cs, so the setup would build without its report'
+            exit 1
+          }
+          "MATBOHUB_REPORT_KEY=$key" >> $env:GITHUB_ENV
+          "MATBOHUB_REPORT_ENDPOINT=$endpoint" >> $env:GITHUB_ENV
+          Write-Host 'report address exported for the installer build'
+
       - name: Build the installer
         id: setup
         shell: pwsh
@@ -242,6 +258,9 @@ jobs:
       - name: Upgrade the real 0.1.31 install and check the result
         timeout-minutes: 20
         shell: pwsh
+        env:
+          # The check installs the new setup silently on the build machine: nothing is reported.
+          MATBOHUB_NO_SETUP_REPORT: "1"
         run: |
           # Runs on every dispatch and every tag, before any release exists: the new setup
           # must upgrade the published 0.1.31 in place, or there is nothing to publish.

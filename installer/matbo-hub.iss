@@ -226,16 +226,30 @@ var
   InstallDone: Boolean;
   FailureReason: String;
 
-// Pressing Cancel at any point is remembered, so a cancelled setup uploads nothing.
+// Pressing Cancel is remembered only when the person confirms it. Answering No to the
+// "exit setup?" question keeps the install going and keeps its report.
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
-  SetupCancelled := True;
+  Confirm := False;
+  if ExitSetupMsgBox() then
+    SetupCancelled := True
+  else
+    Cancel := False;
+end;
+
+// One line of text with nothing that could break the uploader's command line.
+function OneLine(Text: String): String;
+begin
+  Result := Text;
+  StringChangeEx(Result, '"', '''', True);
+  StringChangeEx(Result, #13, ' ', True);
+  StringChangeEx(Result, #10, ' ', True);
 end;
 
 // Sends Setup's log as a report of kind setup. Best effort and silent: it never changes the
 // result of the install, never runs when the person cancelled, never runs when the build was
 // made without the report address, and sends text only. MATBOHUB_NO_SETUP_REPORT turns it off
-// for the build machine's own checks.
+// for the build machine's own checks (the log copy is still made, so those checks see it work).
 procedure SendSetupReport();
 var
   Outcome: String;
@@ -249,9 +263,15 @@ begin
       Log('MatboHub setup report: not sent, setup was cancelled');
       Exit;
     end;
+    LogCopy := ExpandConstant('{tmp}\setup-log-copy.txt');
+    if not FileCopy(ExpandConstant('{log}'), LogCopy, False) then
+      LogCopy := '';
     if GetEnv('MATBOHUB_NO_SETUP_REPORT') <> '' then
     begin
-      Log('MatboHub setup report: not sent, turned off for this run');
+      if LogCopy <> '' then
+        Log('MatboHub setup report: not sent, turned off for this run (log copy made)')
+      else
+        Log('MatboHub setup report: not sent, turned off for this run (log copy failed)');
       Exit;
     end;
     if ('{#ReportKey}' = '') or ('{#ReportEndpoint}' = '') then
@@ -259,23 +279,20 @@ begin
       Log('MatboHub setup report: not sent, this build has no report address');
       Exit;
     end;
-    if InstallDone and (FailureReason = '') then
-      Outcome := 'finished, outcome 0 (ok)'
-    else if FailureReason <> '' then
+    if FailureReason <> '' then
       Outcome := 'stopped, outcome 1: ' + FailureReason
+    else if InstallDone then
+      Outcome := 'finished, outcome 0 (ok)'
     else if InstallStarted then
       Outcome := 'did not finish, outcome 2: it stopped during the install, the log says where'
     else
       Exit;
-    LogCopy := ExpandConstant('{tmp}\setup-log-copy.txt');
-    if not FileCopy(ExpandConstant('{log}'), LogCopy, False) then
-      LogCopy := '';
     ExtractTemporaryFile('report-setup.ps1');
     Args := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\report-setup.ps1') + '"' +
             ' -LogPath "' + LogCopy + '"' +
             ' -Version "{#MyVersion}"' +
-            ' -Outcome "' + Outcome + '"' +
-            ' -Windows "' + GetWindowsVersionString() + '"' +
+            ' -Outcome "' + OneLine(Outcome) + '"' +
+            ' -Windows "' + OneLine(GetWindowsVersionString()) + '"' +
             ' -Endpoint "{#ReportEndpoint}"' +
             ' -Key "{#ReportKey}"';
     Exec('powershell.exe', Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
