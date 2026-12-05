@@ -14,6 +14,9 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+
+        // The whole page follows the language, not only its words.
+        FlowDirection = Localization.Direction;
         Loaded += (_, _) =>
         {
             Localization.Apply(this);

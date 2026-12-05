@@ -24,6 +24,9 @@ public sealed partial class AppsPage : Page
     public AppsPage()
     {
         InitializeComponent();
+
+        // The whole page follows the language, not only its words.
+        FlowDirection = Localization.Direction;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }

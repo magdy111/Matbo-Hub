@@ -17,6 +17,9 @@ public sealed partial class HomePage : Page
     public HomePage()
     {
         InitializeComponent();
+
+        // The whole page follows the language, not only its words.
+        FlowDirection = Localization.Direction;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }

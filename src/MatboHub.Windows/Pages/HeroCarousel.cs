@@ -190,17 +190,10 @@ public sealed class HeroCarousel : Grid
         gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xD8, 0x62, 0x2A), Offset = 0.5 });
         gradient.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0xE8, 0x8B, 0x4E), Offset = 1 });
 
+        // The slide wears the Hub's own block, never a screenshot: a picture of another window
+        // under this app's name reads as a broken page, and an icon stretched to fill the slide
+        // is a blurred blob. The app's icon sits at its own size in the content instead.
         var backdrop = new Border { CornerRadius = new CornerRadius(Tokens.RadiusCard), Background = gradient };
-        var art = row.Screenshots.FirstOrDefault(u => Uri.TryCreate(u, UriKind.Absolute, out _));
-        if (art is not null)
-        {
-            backdrop.Background = new ImageBrush
-            {
-                ImageSource = new BitmapImage { UriSource = new Uri(art), DecodePixelWidth = 1200 },
-                Stretch = Stretch.UniformToFill
-            };
-        }
-
         root.Children.Add(backdrop);
 
         // Darkens the side the text sits on so the words stay readable on any picture.
@@ -209,8 +202,8 @@ public sealed class HeroCarousel : Grid
             StartPoint = new Windows.Foundation.Point(0, 0.5),
             EndPoint = new Windows.Foundation.Point(1, 0.5)
         };
-        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(art is null ? (byte)70 : (byte)215, 0, 0, 0), Offset = 0 });
-        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(art is null ? (byte)0 : (byte)120, 0, 0, 0), Offset = 0.55 });
+        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(70, 0, 0, 0), Offset = 0 });
+        shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0, 0, 0), Offset = 0.55 });
         shade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0, 0, 0), Offset = 1 });
         root.Children.Add(new Border { CornerRadius = new CornerRadius(Tokens.RadiusCard), Background = shade });
 

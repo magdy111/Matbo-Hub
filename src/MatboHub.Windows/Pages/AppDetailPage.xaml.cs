@@ -27,11 +27,15 @@ public sealed partial class AppDetailPage : Page
     private bool _featuresOpen;
     private int _factColumns;
     private bool _topActionPossible;
-    private bool _heroArt;
 
     public AppDetailPage()
     {
         InitializeComponent();
+
+        // The whole page follows the language, not only its words: in Arabic the rail,
+        // the hero, the columns and every row run right to left.
+        FlowDirection = Localization.Direction;
+
         Loaded += (_, _) =>
         {
             Localization.Apply(this);
@@ -148,13 +152,8 @@ public sealed partial class AppDetailPage : Page
         // The bar keeps its icon and its button at any width and gives up the name first.
         TopNameText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
 
-        // A picture behind the hero needs a different wash at a narrow width, and a shorter
-        // block, because the words then run across the middle of the picture.
-        if (_heroArt)
-        {
-            HeroPanel.MinHeight = narrow ? 240 : 280;
-            PaintScrim();
-        }
+        // The hero is shorter on a narrow window, where its words wrap onto more lines.
+        HeroPanel.MinHeight = narrow ? 200 : 220;
 
         var columns = width >= 1180 ? 3 : width >= 760 ? 2 : 1;
         if (columns != _factColumns)
@@ -166,75 +165,39 @@ public sealed partial class AppDetailPage : Page
     }
 
     /// <summary>
-    /// The app's own picture behind the hero, edge to edge, so the page opens on the app rather
-    /// than on a flat block of colour. An app with no picture keeps the accent block, and the
-    /// scrim goes away with it.
+    /// The hero's own colour, and nothing behind it.
+    ///
+    /// It used to paint the app's first screenshot there, edge to edge. A screenshot is a picture
+    /// of the app's interface, so stretched behind the app's own name it read as a broken page:
+    /// the numbers and the file names in it belonged to the app, not to the Hub, and no amount of
+    /// scrim made them line up with anything. An app with no artwork of its own gets a designed
+    /// block instead, which is what the Store does for the same case.
     /// </summary>
-    private void ShowHeroArt(string? url)
+    private void PaintHero()
     {
-        if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
-        {
-            _heroArt = false;
-            HeroArtHost.Background = null;
-            HeroScrim.Background = null;
-            HeroPanel.MinHeight = 0;
-            return;
-        }
-
-        _heroArt = true;
-        HeroArtHost.Background = new ImageBrush
-        {
-            ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage
-            {
-                UriSource = uri,
-                DecodePixelWidth = 1600
-            },
-            Stretch = Stretch.UniformToFill,
-            AlignmentX = AlignmentX.Center,
-            AlignmentY = AlignmentY.Center
-        };
-
-        HeroPanel.MinHeight = _narrow ? 240 : 280;
-        PaintScrim();
-    }
-
-    /// <summary>
-    /// The wash that keeps the words readable over a picture. On a wide window it is dark on the
-    /// side the words are on and clears towards the picture; on a narrow one, where the words sit
-    /// over the middle of the picture, it covers the whole block evenly. The colour is the same
-    /// black the carousel uses, never a box.
-    /// </summary>
-    private void PaintScrim()
-    {
-        if (!_heroArt)
-        {
-            HeroScrim.Background = null;
-            return;
-        }
+        HeroPanel.MinHeight = _narrow ? 200 : 220;
 
         var brush = new LinearGradientBrush
         {
-            StartPoint = _narrow ? new Windows.Foundation.Point(0, 0) : new Windows.Foundation.Point(0, 0.5),
-            EndPoint = _narrow ? new Windows.Foundation.Point(0, 1) : new Windows.Foundation.Point(1, 0.5)
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(1, 1)
         };
-
         brush.GradientStops.Add(new GradientStop
         {
-            Color = Windows.UI.Color.FromArgb(_narrow ? (byte)222 : (byte)205, 0, 0, 0),
+            Color = Windows.UI.Color.FromArgb(255, 0xC8, 0x70, 0x3D),
             Offset = 0
         });
         brush.GradientStops.Add(new GradientStop
         {
-            Color = Windows.UI.Color.FromArgb(_narrow ? (byte)196 : (byte)92, 0, 0, 0),
-            Offset = _narrow ? 0.8 : 0.55
+            Color = Windows.UI.Color.FromArgb(255, 0x8E, 0x4A, 0x26),
+            Offset = 0.6
         });
         brush.GradientStops.Add(new GradientStop
         {
-            Color = Windows.UI.Color.FromArgb(_narrow ? (byte)178 : (byte)0, 0, 0, 0),
+            Color = Windows.UI.Color.FromArgb(255, 0x4A, 0x2A, 0x1C),
             Offset = 1
         });
-
-        HeroScrim.Background = brush;
+        HeroPanel.Background = brush;
     }
 
     /// <summary>The app's own published icon in the big tile; the drawn glyph stays if there is none.</summary>
@@ -283,6 +246,7 @@ public sealed partial class AppDetailPage : Page
         NameText.Text = _entry.Name;
         TopNameText.Text = _entry.Name;
         DescText.Text = _entry.Description;
+        DescText.FlowDirection = Prose.DirectionOf(_entry.Description);
         ShortDescText.Text = _entry.Description;
 
         // The Store's Show more, on the description and on the changelog: both are long enough
@@ -290,7 +254,7 @@ public sealed partial class AppDetailPage : Page
         _descOpen = false;
         _notesOpen = false;
         DescText.MaxHeight = 96;
-        NotesText.MaxHeight = 260;
+        NotesHost.MaxHeight = 260;
         DescToggle.Content = Localization.T("detail.showmore");
         NotesToggle.Content = Localization.T("detail.showmore");
         DescToggle.Visibility = _entry.Description.Length > 220 ? Visibility.Visible : Visibility.Collapsed;
@@ -325,12 +289,13 @@ public sealed partial class AppDetailPage : Page
                 : known.PublishedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm");
 
             var knownNotes = Localization.Pick(known.Notes, known.NotesAr);
-            NotesText.Text = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
+            var knownProse = string.IsNullOrWhiteSpace(knownNotes) ? Localization.T("detail.nonotes") : knownNotes;
+            Prose.Fill(NotesHost, knownProse);
             FillShots(known.Screenshots);
-            ShowHeroArt(known.Screenshots.FirstOrDefault());
+            PaintHero();
             ShowIcon(known.IconUrl);
             NotesPanel.Visibility = Visibility.Visible;
-            NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
+            NotesToggle.Visibility = knownProse.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
             FillFacts();
             SubtitleText.Text = Subtitle();
         }
@@ -519,12 +484,13 @@ public sealed partial class AppDetailPage : Page
 
         // The changelog is a pair in the catalog, and the panel shows the one the switch is on.
         var notes = Localization.Pick(_release.Notes, _release.NotesAr);
-        NotesText.Text = string.IsNullOrWhiteSpace(notes) ? Localization.T("detail.nonotes") : notes;
+        var prose = string.IsNullOrWhiteSpace(notes) ? Localization.T("detail.nonotes") : notes;
+        Prose.Fill(NotesHost, prose);
         FillShots(_release.Screenshots);
-        ShowHeroArt(_release.Screenshots.FirstOrDefault());
+        PaintHero();
         ShowIcon(_release.IconUrl);
         NotesPanel.Visibility = Visibility.Visible;
-        NotesToggle.Visibility = NotesText.Text.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
+        NotesToggle.Visibility = prose.Length > 400 ? Visibility.Visible : Visibility.Collapsed;
         FillFacts();
         FillReqs();
         SubtitleText.Text = Subtitle();
@@ -1074,10 +1040,6 @@ public sealed partial class AppDetailPage : Page
     /// </summary>
     private void FillFacts()
     {
-        FactsPanel.Children.Clear();
-        FactsPanel.ColumnDefinitions.Clear();
-        FactsPanel.RowDefinitions.Clear();
-
         var facts = new List<(string Label, string Value)>();
         if (_entry is not null)
         {
@@ -1111,26 +1073,60 @@ public sealed partial class AppDetailPage : Page
         }
 
         FactsCard.Visibility = Visibility.Visible;
+        FillFactGrid(FactsPanel, facts);
+    }
+
+    /// <summary>
+    /// A facts grid where every label in a band sits on one line and every value under it starts
+    /// on the same line. The label row and the value row are the grid's own rows, not a stack per
+    /// cell, because a stack per cell puts a value lower the moment its neighbour's label wraps.
+    /// </summary>
+    private void FillFactGrid(Grid panel, List<(string Label, string Value)> facts)
+    {
+        panel.Children.Clear();
+        panel.ColumnDefinitions.Clear();
+        panel.RowDefinitions.Clear();
 
         var columns = Math.Max(1, _factColumns);
-        var rows = (facts.Count + columns - 1) / columns;
+        var bands = (facts.Count + columns - 1) / columns;
 
         for (var c = 0; c < columns; c++)
         {
-            FactsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         }
 
-        for (var r = 0; r < rows; r++)
+        for (var r = 0; r < bands * 2; r++)
         {
-            FactsPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
         for (var i = 0; i < facts.Count; i++)
         {
-            var cell = FactCell(facts[i].Label, facts[i].Value);
-            Grid.SetColumn(cell, i % columns);
-            Grid.SetRow(cell, i / columns);
-            FactsPanel.Children.Add(cell);
+            var column = i % columns;
+            var band = i / columns;
+
+            var label = new TextBlock
+            {
+                Text = facts[i].Label,
+                Opacity = 0.65,
+                TextWrapping = TextWrapping.Wrap,
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"]
+            };
+            Grid.SetColumn(label, column);
+            Grid.SetRow(label, band * 2);
+            panel.Children.Add(label);
+
+            var value = new TextBlock
+            {
+                Text = facts[i].Value,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Margin = new Thickness(0, 2, 0, 0),
+                Style = (Style)Application.Current.Resources["BodyTextBlockStyle"]
+            };
+            Grid.SetColumn(value, column);
+            Grid.SetRow(value, band * 2 + 1);
+            panel.Children.Add(value);
         }
     }
 
@@ -1205,10 +1201,6 @@ public sealed partial class AppDetailPage : Page
     /// </summary>
     private void FillReqs()
     {
-        ReqsPanel.Children.Clear();
-        ReqsPanel.ColumnDefinitions.Clear();
-        ReqsPanel.RowDefinitions.Clear();
-
         var facts = new List<(string Label, string Value)>
         {
             (Localization.T("detail.os"), Localization.T("detail.req.os")),
@@ -1216,46 +1208,7 @@ public sealed partial class AppDetailPage : Page
             (Localization.T("detail.runtime"), Localization.T("detail.req.runtime"))
         };
 
-        var columns = Math.Max(1, _factColumns);
-        var rows = (facts.Count + columns - 1) / columns;
-
-        for (var i = 0; i < columns; i++)
-        {
-            ReqsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-
-        for (var r = 0; r < rows; r++)
-        {
-            ReqsPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        }
-
-        for (var i = 0; i < facts.Count; i++)
-        {
-            var cell = FactCell(facts[i].Label, facts[i].Value);
-            Grid.SetColumn(cell, i % columns);
-            Grid.SetRow(cell, i / columns);
-            ReqsPanel.Children.Add(cell);
-        }
-    }
-
-    private static FrameworkElement FactCell(string label, string value)
-    {
-        var stack = new StackPanel { Spacing = 2 };
-        stack.Children.Add(new TextBlock
-        {
-            Text = label,
-            Opacity = 0.6,
-            TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"]
-        });
-        stack.Children.Add(new TextBlock
-        {
-            Text = value,
-            TextWrapping = TextWrapping.Wrap,
-            IsTextSelectionEnabled = true,
-            Style = (Style)Application.Current.Resources["BodyTextBlockStyle"]
-        });
-        return stack;
+        FillFactGrid(ReqsPanel, facts);
     }
 
     private AppRow? Row() => App.Updates.Rows.FirstOrDefault(r => r.Id == _id);
@@ -1331,7 +1284,7 @@ public sealed partial class AppDetailPage : Page
     private void NotesToggle_Click(object sender, RoutedEventArgs e)
     {
         _notesOpen = !_notesOpen;
-        NotesText.MaxHeight = _notesOpen ? double.PositiveInfinity : 260;
+        NotesHost.MaxHeight = _notesOpen ? double.PositiveInfinity : 260;
         NotesToggle.Content = Localization.T(_notesOpen ? "detail.showless" : "detail.showmore");
     }
 

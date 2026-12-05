@@ -194,6 +194,23 @@ internal static class HomeSections
     /// One card: the app's own picture as a wide tile, its name under it, and a small pill with
     /// where it stands. The picture falls back to the accent tile with the app's icon in it.
     /// </summary>
+    /// <summary>
+    /// The block a card or a slide wears when the app has no picture of its own: a dark panel the
+    /// app's own icon sits on at its own size, never the icon enlarged to fill it.
+    /// </summary>
+    public static LinearGradientBrush TileGradient()
+    {
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(1, 1)
+        };
+        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x3A, 0x3A, 0x3A), Offset = 0 });
+        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x2A, 0x2A, 0x2A), Offset = 0.55 });
+        brush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(255, 0x22, 0x22, 0x22), Offset = 1 });
+        return brush;
+    }
+
     private static FrameworkElement PictureCard(AppRow row, Action<AppRow> open)
     {
         var card = new StackPanel { Width = 208, Spacing = Tokens.SpaceXs };
@@ -206,6 +223,10 @@ internal static class HomeSections
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x2A, 0x3A, 0x4A))
         };
 
+        // A picture of the app's interface is never used as a card's backdrop: stretched into a
+        // 208 by 117 tile it is a crop of somebody's window, and an icon stretched the same way
+        // is a blurred blob. An app with a real picture keeps it; every other app gets a designed
+        // tile with its icon at its own size in the middle, which is what the Store does too.
         var shot = row.Screenshots.FirstOrDefault(u => Uri.TryCreate(u, UriKind.Absolute, out _));
         if (shot is not null)
         {
@@ -217,7 +238,19 @@ internal static class HomeSections
         }
         else
         {
-            AppIcons.Fill(picture, row);
+            picture.Background = TileGradient();
+
+            var tile = new Border
+            {
+                Width = 56,
+                Height = 56,
+                CornerRadius = new CornerRadius(Tokens.RadiusButton),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0))
+            };
+            AppIcons.Fill(tile, row);
+            picture.Child = tile;
         }
 
         card.Children.Add(picture);

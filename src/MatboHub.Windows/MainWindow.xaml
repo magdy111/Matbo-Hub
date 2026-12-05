@@ -26,7 +26,7 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="104" />
+                <ColumnDefinition Width="96" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -35,38 +35,38 @@
                 <Grid>
                     <StackPanel x:Name="RailTop" Spacing="4" Margin="6,8,6,0" VerticalAlignment="Top">
                         <Button x:Name="HomeNav" Tag="home" Click="Nav_Click" Background="Transparent"
-                                BorderThickness="0" Padding="0" Height="64" HorizontalAlignment="Stretch"
+                                BorderThickness="0" Padding="0" Height="72" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="5">
-                                <FontIcon x:Name="HomeIcon" Glyph="&#xE80F;" FontSize="22" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="HomeLabel" Tag="loc:nav.home" Text="Home" FontSize="12"
+                                <FontIcon x:Name="HomeIcon" Glyph="&#xE80F;" FontSize="26" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="HomeLabel" Tag="loc:nav.home" Text="Home" FontSize="13"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="AppsNav" Tag="apps" Click="Nav_Click" Background="Transparent"
-                                BorderThickness="0" Padding="0" Height="64" HorizontalAlignment="Stretch"
+                                BorderThickness="0" Padding="0" Height="72" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="5">
-                                <FontIcon x:Name="AppsIcon" Glyph="&#xE71D;" FontSize="22" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="AppsLabel" Tag="loc:nav.apps" Text="Apps" FontSize="12"
+                                <FontIcon x:Name="AppsIcon" Glyph="&#xE71D;" FontSize="26" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="AppsLabel" Tag="loc:nav.apps" Text="Apps" FontSize="13"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="UpdatesNav" Tag="updates" Click="Nav_Click" Background="Transparent"
-                                BorderThickness="0" Padding="0" Height="64" HorizontalAlignment="Stretch"
+                                BorderThickness="0" Padding="0" Height="72" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="5">
-                                <FontIcon x:Name="UpdatesIcon" Glyph="&#xE895;" FontSize="22" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="UpdatesLabel" Tag="loc:nav.updates" Text="Updates" FontSize="12"
+                                <FontIcon x:Name="UpdatesIcon" Glyph="&#xE895;" FontSize="26" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="UpdatesLabel" Tag="loc:nav.updates" Text="Updates" FontSize="13"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BuilderNav" Tag="builder" Click="Nav_Click" Background="Transparent"
-                                BorderThickness="0" Padding="0" Height="64" HorizontalAlignment="Stretch"
+                                BorderThickness="0" Padding="0" Height="72" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="5">
-                                <FontIcon x:Name="BuilderIcon" Glyph="&#xE7B8;" FontSize="22" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="BuilderLabel" Tag="loc:nav.builder" Text="Builder" FontSize="12"
+                                <FontIcon x:Name="BuilderIcon" Glyph="&#xE7B8;" FontSize="26" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="BuilderLabel" Tag="loc:nav.builder" Text="Builder" FontSize="13"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -74,11 +74,11 @@
 
                     <StackPanel x:Name="RailBottom" Spacing="4" Margin="6,0,6,10" VerticalAlignment="Bottom">
                         <Button x:Name="SettingsNav" Tag="settings" Click="Nav_Click" Background="Transparent"
-                                BorderThickness="0" Padding="0" Height="64" HorizontalAlignment="Stretch"
+                                BorderThickness="0" Padding="0" Height="72" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center">
                             <StackPanel Spacing="5">
-                                <FontIcon x:Name="SettingsIcon" Glyph="&#xE713;" FontSize="22" HorizontalAlignment="Center" />
-                                <TextBlock x:Name="SettingsLabel" Tag="loc:nav.settings" Text="Settings" FontSize="12"
+                                <FontIcon x:Name="SettingsIcon" Glyph="&#xE713;" FontSize="26" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="SettingsLabel" Tag="loc:nav.settings" Text="Settings" FontSize="13"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>

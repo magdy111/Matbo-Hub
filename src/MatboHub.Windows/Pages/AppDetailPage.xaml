@@ -54,12 +54,6 @@
             <Border x:Name="HeroPanel" CornerRadius="{StaticResource CornerRadiusCard}"
                     Background="{ThemeResource AccentFillColorDefaultBrush}">
               <Grid>
-                <!-- The app's own picture, edge to edge behind the header, with a scrim over it so
-                     the name and the button stay readable. An app with no picture keeps the
-                     accent block on its own. -->
-                <Border x:Name="HeroArtHost" CornerRadius="{StaticResource CornerRadiusCard}" />
-                <Border x:Name="HeroScrim" CornerRadius="{StaticResource CornerRadiusCard}" />
-
                 <Grid x:Name="HeaderGrid" ColumnSpacing="{StaticResource SpaceXl}" RowSpacing="{StaticResource SpaceM}"
                       Padding="{StaticResource CardPadding}">
                     <Grid.ColumnDefinitions>
@@ -76,7 +70,7 @@
                         <FontIcon Glyph="&#xE7B8;" FontSize="{StaticResource IconXl}" Foreground="#FF1B1B1B" />
                     </Border>
 
-                    <StackPanel Grid.Column="1" Spacing="{StaticResource SpaceXs}" VerticalAlignment="Top">
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource SpaceS}" VerticalAlignment="Top">
                         <TextBlock x:Name="NameText" Style="{StaticResource TextHeadlineStyle}" TextWrapping="Wrap"
                                    Foreground="White" />
                         <TextBlock x:Name="SubtitleText" Foreground="White" Opacity="0.9" TextWrapping="Wrap"
@@ -170,8 +164,9 @@
                     <StackPanel x:Name="NotesPanel" Spacing="{StaticResource SpaceS}" Visibility="Collapsed">
                         <TextBlock Tag="loc:detail.whatsnew" Text="What's new"
                                    Style="{StaticResource TextTitleStyle}" />
-                        <TextBlock x:Name="NotesText" TextWrapping="Wrap" IsTextSelectionEnabled="True" MaxHeight="260"
-                                   Style="{StaticResource TextBodyStyle}" />
+                        <!-- One block per paragraph, so an English changelog with an Arabic
+                             section under it reads correctly in both directions. -->
+                        <StackPanel x:Name="NotesHost" Spacing="{StaticResource SpaceS}" MaxHeight="260" />
                         <HyperlinkButton x:Name="NotesToggle" Click="NotesToggle_Click" Padding="0" Visibility="Collapsed" />
                     </StackPanel>
 

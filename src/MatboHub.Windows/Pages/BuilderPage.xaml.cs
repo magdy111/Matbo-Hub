@@ -55,6 +55,9 @@ public sealed partial class BuilderPage : Page
     public BuilderPage()
     {
         InitializeComponent();
+
+        // The whole page follows the language, not only its words.
+        FlowDirection = Localization.Direction;
         Loaded += (_, _) => Localization.Apply(this);
         ProjectsList.ItemsSource = _rows;
 
