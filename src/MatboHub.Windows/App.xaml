@@ -8,6 +8,16 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="Design/Tokens.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- The one primary treatment: white on the dark shell, dark ink on it. Every
+                 primary action in the app wears this, so the button that matters looks the
+                 same on every page instead of each page inventing its own. -->
+            <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="#FFFFFFFF" />
+                <Setter Property="Foreground" Value="#FF1B1B1B" />
+                <Setter Property="BorderBrush" Value="#FFFFFFFF" />
+                <Setter Property="CornerRadius" Value="8" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

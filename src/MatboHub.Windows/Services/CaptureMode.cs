@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -68,6 +69,24 @@ public static class CaptureMode
             failed += await ShotAsync(window, folder, "03-app-project-archiver",
                 () => window.CaptureOpenApp("project-archiver"));
             failed += await ShotAsync(window, folder, "04-builder", () => window.CaptureNavigate("builder"));
+
+            // The same page on a machine with no SDK, which is the only honest way to show the
+            // install button: the path is stripped of every dotnet folder, so the app really does
+            // fail to find one and takes its own no-SDK branch.
+            var pathBefore = Environment.GetEnvironmentVariable("PATH") ?? "";
+            try
+            {
+                var stripped = string.Join(';', pathBefore
+                    .Split(';', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(part => !part.Contains("dotnet", StringComparison.OrdinalIgnoreCase)));
+
+                Environment.SetEnvironmentVariable("PATH", stripped);
+                failed += await ShotAsync(window, folder, "09-builder-no-sdk", () => window.CaptureNavigate("builder"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("PATH", pathBefore);
+            }
 
             // The Updates page carries the catalog trust line: which catalog is in use, and how
             // far it can be trusted. It is a page of its own, so it gets its own picture.

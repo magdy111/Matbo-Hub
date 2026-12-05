@@ -65,7 +65,7 @@
                     <Button x:Name="PublicCheckButton" Tag="loc:public.update.check" Content="Check for an update"
                             Click="PublicCheck_Click" />
                     <Button x:Name="PublicInstallButton" Tag="loc:public.update.install" Content="Review and install"
-                            Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" Click="PublicInstall_Click" />
+                            Visibility="Collapsed" Style="{StaticResource PrimaryButtonStyle}" Click="PublicInstall_Click" />
                 </StackPanel>
                 <TextBlock x:Name="PublicUpdateText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </StackPanel>
@@ -91,7 +91,7 @@
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceM}">
-                <Button Tag="loc:settings.save" Content="Save" Style="{StaticResource AccentButtonStyle}" Click="Save_Click" />
+                <Button Tag="loc:settings.save" Content="Save" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" />
                 <Button Tag="loc:action.checknow" Content="Check now" Click="Check_Click" />
                 <Button Tag="loc:settings.opendata" Content="Open the data folder" Click="OpenData_Click" />
                 <Button Tag="loc:settings.copy" Content="Copy settings" Click="CopySettings_Click" />
