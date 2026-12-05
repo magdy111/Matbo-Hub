@@ -85,6 +85,13 @@ function InstallSilently([string]$path, [string]$displayLike) {
   } else {
     Write-Host "setup wrote no log at $setupLog"
   }
+  # The runtime is installed on this runner before the new setup runs. The setup must see it as
+  # healthy and fetch nothing: the same machine state as one that already has the runtime.
+  if ($leaf -like 'MatboHub-Setup*') {
+    $logText = if (Test-Path $setupLog) { Get-Content $setupLog -Raw } else { '' }
+    Check ($logText -match 'Windows App Runtime check result 0 ') 'the new setup finds the installed Windows App Runtime healthy' 'its log has no healthy result'
+    Check ($logText -notmatch 'WindowsAppRuntimeInstall-x64\.exe') 'the new setup does not run the runtime installer when it is already there' 'the runtime installer ran'
+  }
   Start-Sleep -Seconds 5
 }
 

@@ -12,5 +12,12 @@ const body = prep.slice(0, prep.indexOf('\nend;') + 5);
 if (!/taskkill[^\n]*\/IM MatboHub\.exe/.test(body)) problems.push('PrepareToInstall does not end a running MatboHub.exe');
 if (!/taskkill[^\n]*\/IM AppsHub\.exe/.test(body)) problems.push('PrepareToInstall no longer ends the old AppsHub.exe');
 
+// The runtime check must not go back to the name that never matched the real 2.x package, and
+// a machine that has the runtime healthy must not be sent to download it again.
+if (/Microsoft\.WindowsAppRuntime\.2\.7\*/.test(iss.replace(/\/\/[^\n]*/g, ''))) problems.push('the runtime check matches the package name Microsoft.WindowsAppRuntime.2.7*, which is not the name of the real package');
+if (!/Check: RuntimeBroken/.test(iss) || !/--quiet --force/.test(iss)) problems.push('a broken runtime is no longer repaired with --force');
+if (!/function NeedRuntime\(\): Boolean;\s*begin\s*Result := RuntimeState\(\) <> 0;/.test(iss)) problems.push('NeedRuntime is not "anything but healthy"');
+
 if (problems.length) { console.error('FAIL\n  ' + problems.join('\n  ')); process.exit(1); }
 console.log('ok: setup ends a running Hub before replacing it');
+console.log('ok: runtime check matches the real package and repairs with --force');
