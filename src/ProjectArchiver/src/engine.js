@@ -160,18 +160,28 @@ async function restore(zipFile, destDir, opts = {}) {
   if (conflicts.length && policy === 'ask') { z.close(); return { status: 'conflicts', conflicts, written: 0 }; }
   const suffix = t => { const p = path.parse(t); let k = 1, c; do { c = path.join(p.dir, `${p.name} (${k++})${p.ext}`); } while (fs.existsSync(c)); return c; };
   T(tr, { stage: 'restore-media' });
-  let written = 0, skipped = 0, i = 0; const finalPaths = new Map();
-  for (const p of plan) {
-    i++; let t = p.target;
-    if (p.state === 'same') { skipped++; finalPaths.set(p.m.original, t); progress({ phase: 'restore', index: i, total: plan.length, name: p.m.entry, skipped: true }); continue; }
-    if (p.state === 'conflict' && policy === 'keep-both') t = suffix(t);
-    await fsp.mkdir(path.dirname(t), { recursive: true });
-    const e = es.find(x => x.fileName === p.m.entry), h = crypto.createHash('sha256');
-    const s = await streamOf(z, e), part = t + '.part', w = fs.createWriteStream(part);
-    await new Promise((res, rej) => { s.on('data', d => h.update(d)); s.pipe(w); w.on('finish', res); w.on('error', rej); s.on('error', rej); });
-    if (h.digest('hex') !== p.m.sha256) { await fsp.rm(part, { force: true }); z.close(); throw Object.assign(new Error('CORRUPT'), { code: 'CORRUPT', entry: p.m.entry }); }
-    await fsp.rename(part, t); written++; finalPaths.set(p.m.original, t);
-    progress({ phase: 'restore', index: i, total: plan.length, name: p.m.entry });
+  let written = 0, skipped = 0, i = 0; const finalPaths = new Map(), parts = [];
+  try {
+    for (const p of plan) {
+      i++; let t = p.target;
+      if (p.state === 'same') { skipped++; finalPaths.set(p.m.original, t); progress({ phase: 'restore', index: i, total: plan.length, name: p.m.entry, skipped: true }); continue; }
+      if (p.state === 'conflict' && policy === 'keep-both') t = suffix(t);
+      await fsp.mkdir(path.dirname(t), { recursive: true });
+      const e = es.find(x => x.fileName === p.m.entry), h = crypto.createHash('sha256');
+      const s = await streamOf(z, e), part = t + '.part', w = fs.createWriteStream(part);
+      parts.push(part);
+      await new Promise((res, rej) => { s.on('data', d => h.update(d)); s.pipe(w); w.on('finish', res); w.on('error', rej); s.on('error', rej); });
+      if (h.digest('hex') !== p.m.sha256) { await fsp.rm(part, { force: true }); z.close(); throw Object.assign(new Error('CORRUPT'), { code: 'CORRUPT', entry: p.m.entry }); }
+      await fsp.rename(part, t); written++; finalPaths.set(p.m.original, t);
+      parts.pop();
+      progress({ phase: 'restore', index: i, total: plan.length, name: p.m.entry });
+    }
+  } catch (e) {
+    // A restore that stopped half way must not leave part files in his folder: whatever it
+    // had started writing is taken back before the error goes up.
+    for (const part of parts) { try { await fsp.unlink(part); } catch { /* never created, or already gone */ } }
+    try { z.close(); } catch { /* the archive is already closed */ }
+    throw e;
   }
   T(tr, { stage: canRelink ? 'relink' : 'write-project' });
   const pe = projectEntry;
