@@ -22,7 +22,7 @@
                 <TextBlock Tag="loc:builder.title" Text="Builder" Style="{StaticResource TextHeadlineStyle}" />
                 <TextBlock x:Name="ThisPcText" Tag="loc:builder.toolchain" Style="{StaticResource TextCaptionStyle}" Opacity="0.75"
                            Text="This PC: reading the toolchain..." TextWrapping="Wrap" />
-                <Button x:Name="SdkButton" Tag="loc:builder.sdk.install" Content="Install the .NET SDK"
+                <Button x:Name="SdkButton" Tag="loc:builder.sdk.install" Content="Install the .NET SDK" Style="{StaticResource PrimaryButtonStyle}"
                         Visibility="Collapsed" Click="InstallSdk_Click" />
             </StackPanel>
             <Button Tag="loc:builder.addproject.plus" Content="+ Add project" Style="{StaticResource PrimaryButtonStyle}"
