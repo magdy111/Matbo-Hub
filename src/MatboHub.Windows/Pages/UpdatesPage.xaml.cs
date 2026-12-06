@@ -13,6 +13,7 @@ public sealed partial class UpdatesPage : Page
 {
     private int _rowsShown;
     private bool _narrow;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _linger;
 
     public UpdatesPage()
     {
@@ -65,13 +66,9 @@ public sealed partial class UpdatesPage : Page
     private void ShowTransfer()
     {
         var state = TransferService.Current;
-        if (state is null || !state.Running)
+        if (state is null)
         {
             TransferPanel.Visibility = Visibility.Collapsed;
-
-            // A finished transfer is forgotten here, so a later visit does not show a stale
-            // bar. Clear only acts when nothing is running, so this cannot cut one short.
-            if (state is not null) TransferService.Clear();
             return;
         }
 
@@ -81,11 +78,56 @@ public sealed partial class UpdatesPage : Page
         TransferBar.IsIndeterminate = state.Stage != TransferStage.Downloading || state.Total <= 0;
         TransferBar.Value = Math.Round(state.Fraction * 100, 0);
 
+        if (!state.Running)
+        {
+            // The outcome stays for a moment before the strip goes. A bar that disappears the
+            // instant a download stops leaves a person unsure whether it stopped at all.
+            TransferCancel.Visibility = Visibility.Collapsed;
+            Linger();
+            return;
+        }
+
+        StopLinger();
         TransferCancel.Visibility = state.Cancellable ? Visibility.Visible : Visibility.Collapsed;
         TransferCancel.IsEnabled = !state.CancelRequested;
         TransferCancel.Content = state.CancelRequested
             ? Localization.T("transfer.cancelling")
             : Localization.T("transfer.cancel");
+    }
+
+    /// <summary>Forgets a finished transfer a few seconds after it finished.</summary>
+    private void Linger()
+    {
+        if (_linger is not null) return;
+
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(6);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            _linger = null;
+            timer.Stop();
+            TransferService.Clear();
+        };
+
+        _linger = timer;
+        timer.Start();
+    }
+
+    private void StopLinger()
+    {
+        _linger?.Stop();
+        _linger = null;
+    }
+
+    /// <summary>
+    /// Presses this page's own cancel, the way a click does. The capture uses it, and so does
+    /// anyone whose click lands a moment after the step became one that cannot be stopped.
+    /// </summary>
+    public void CapturePressCancel()
+    {
+        TransferCancel_Click(this, new RoutedEventArgs());
+    }
     }
 
     private void TransferCancel_Click(object sender, RoutedEventArgs e)

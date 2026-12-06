@@ -484,6 +484,14 @@ public sealed partial class MainWindow : Window
         UpdateRail();
     }
 
+    /// <summary>Presses the Updates page's own cancel, for a capture of a transfer running.</summary>
+    public bool CapturePressCancel()
+    {
+        if (ContentFrame.Content is not Pages.UpdatesPage page) return false;
+        page.CapturePressCancel();
+        return true;
+    }
+
     private void UpdateRail()
     {
         Paint(HomeNav, HomeIcon, HomeLabel, _current == "home");

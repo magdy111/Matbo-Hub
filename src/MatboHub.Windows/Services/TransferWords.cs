@@ -28,7 +28,9 @@ public static class TransferWords
             ? state.AppName
             : $"{state.AppName} {state.Version}";
 
-        return $"{Stage(state.Stage)} {what}".Trim();
+        // A finished transfer is named by what it was, not by the step it stopped on; the line
+        // underneath says how it ended.
+        return state.Running ? $"{Stage(state.Stage)} {what}".Trim() : what;
     }
 
     /// <summary>

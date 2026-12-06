@@ -43,7 +43,13 @@ public partial class App : Application
     {
         if (TransferService.Current is { Running: true } state)
         {
-            var name = string.IsNullOrWhiteSpace(state.Version) ? state.AppName : $"{state.AppName} {state.Version}";
+            // The Hub updating itself would otherwise read "MatboHub - MatboHub 0.1.41".
+            var name = string.IsNullOrWhiteSpace(state.Version)
+                ? state.AppName
+                : string.Equals(state.AppName, "MatboHub", StringComparison.OrdinalIgnoreCase)
+                    ? state.Version
+                    : $"{state.AppName} {state.Version}";
+
             return state.Stage == TransferStage.Downloading && state.Total > 0
                 ? $"MatboHub - {name} {(int)Math.Round(state.Fraction * 100)}%"
                 : $"MatboHub - {TransferWords.Title(state)}";

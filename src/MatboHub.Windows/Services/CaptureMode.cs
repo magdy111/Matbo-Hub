@@ -99,6 +99,12 @@ public static class CaptureMode
             // far it can be trusted. It is a page of its own, so it gets its own picture.
             failed += await ShotAsync(window, folder, "08-updates", () => window.CaptureNavigate("updates"));
 
+            // The same page with a transfer actually running. The bytes come from a source on
+            // this machine that serves them slowly: the app's own engine opens the sockets,
+            // plans the parts, measures the speed and works out the time left, so every number
+            // in these pictures is the shipping code's own.
+            failed += await TransferShotsAsync(window, folder);
+
             window.CaptureSize(960, 820);
             await SettleAsync(1200);
 
@@ -134,7 +140,7 @@ public static class CaptureMode
         Environment.Exit(failed == 0 ? 0 : 2);
     }
 
-    private static async Task<int> ShotAsync(MainWindow window, string folder, string name, Action go)
+    private static async Task<int> ShotAsync(MainWindow window, string folder, string name, Action go, int settle = 2200)
     {
         try
         {
@@ -142,8 +148,9 @@ public static class CaptureMode
 
             // Long enough for the page's own work: the reveal, the pictures that come off the
             // network, and the layout passes that follow them. A page caught mid-reveal would
-            // be a picture of an animation, not of the page.
-            await SettleAsync(2200);
+            // be a picture of an animation, not of the page. A transfer is timed by the clock,
+            // so its pictures settle for less.
+            await SettleAsync(settle);
 
             var bitmap = new RenderTargetBitmap();
             await bitmap.RenderAsync(window.CaptureRoot);
@@ -175,6 +182,85 @@ public static class CaptureMode
             Log.Warn($"Capture: {name} could not be written ({ex.Message})");
             return 1;
         }
+    }
+
+    /// <summary>
+    /// Four pictures of one real transfer: early, near the end, after cancel, and the moment a
+    /// cancel arrives too late to stop it. The wire is slowed here and nowhere else.
+    /// </summary>
+    private static async Task<int> TransferShotsAsync(MainWindow window, string folder)
+    {
+        var failed = 0;
+        var total = 24L * 1024 * 1024;
+
+        using var source = CaptureSource.Start(total, 2 * 1024 * 1024);
+
+        var release = new Models.ReleaseInfo { Version = "0.1.41", Tag = "matbo-hub-v0.1.41" };
+        var asset = new Models.ReleaseAsset
+        {
+            Name = "MatboHub-Setup-0.1.41.exe",
+            DownloadUrl = source.Url,
+            Size = total,
+            Digest = "sha256:" + source.Sha256
+        };
+
+        var temp = Path.Combine(Path.GetTempPath(), "matbohub-capture-transfer");
+        try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
+
+        window.CaptureNavigate("updates");
+        await SettleAsync(1200);
+
+        _ = TransferService.StartAsync("matbo-hub", "MatboHub", "0.1.41", release, asset, temp);
+
+        // Early: a few seconds in.
+        await Task.Delay(1500);
+        failed += await ShotAsync(window, folder, "10-updates-transfer", () => { }, 500);
+
+        // The tray's own words while it runs, read off the icon itself, so the text in the
+        // report is the string the app is holding rather than a description of it.
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "tray-words.txt"),
+                $"while downloading: {App.Tray?.Tooltip}{Environment.NewLine}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Capture: the tray words could not be written ({ex.Message})");
+        }
+
+        // Near the end: long enough that the time left is a handful of seconds.
+        await Task.Delay(6000);
+        failed += await ShotAsync(window, folder, "11-updates-transfer-late", () => { }, 500);
+
+        // Cancel pressed, and the outcome kept on the page.
+        window.CapturePressCancel();
+        await Task.Delay(900);
+        failed += await ShotAsync(window, folder, "12-updates-transfer-cancelled", () => { }, 400);
+
+        // A cancel that arrives after the file landed and the install began. This one runs all
+        // the way through, so the file really is downloaded when the step is named - the same
+        // step the app page names once the installer takes the file - and the cancel is refused.
+        var second = Path.Combine(Path.GetTempPath(), "matbohub-capture-transfer-2");
+        try { if (Directory.Exists(second)) Directory.Delete(second, true); } catch { }
+
+        // The cancelled transfer lets go of the machine on its own thread; until it does, a new
+        // one is refused as a second writer, so it is asked again rather than assumed.
+        for (var tries = 0; tries < 20 && TransferService.Current is not { Running: true }; tries++)
+        {
+            _ = TransferService.StartAsync("matbo-hub", "MatboHub", "0.1.41", release, asset, second);
+            if (TransferService.Current is not { Running: true }) await Task.Delay(250);
+        }
+
+        for (var waited = 0; waited < 30000 && TransferService.Current is { Running: true }; waited += 300)
+        {
+            await Task.Delay(300);
+        }
+
+        TransferService.Mark(TransferStage.Installing);
+        window.CapturePressCancel();
+        failed += await ShotAsync(window, folder, "13-updates-transfer-toolate", () => { }, 500);
+
+        return failed;
     }
 
     /// <summary>
