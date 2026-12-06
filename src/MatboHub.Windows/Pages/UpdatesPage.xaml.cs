@@ -42,12 +42,61 @@ public sealed partial class UpdatesPage : Page
         OfflineBar.Message = Localization.T("updates.offline.body");
 
         App.Updates.StateChanged += OnStateChanged;
+        TransferService.Changed += OnTransferChanged;
         Refresh();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         App.Updates.StateChanged -= OnStateChanged;
+        TransferService.Changed -= OnTransferChanged;
+    }
+
+    private void OnTransferChanged()
+    {
+        DispatcherQueue.TryEnqueue(ShowTransfer);
+    }
+
+    /// <summary>
+    /// Whatever is in flight, wherever it was started from: a Hub update taking itself, an
+    /// automatic update, or a download from an app page. Shown on this page so nobody has to
+    /// guess why a build is slow to close or why the disk is busy.
+    /// </summary>
+    private void ShowTransfer()
+    {
+        var state = TransferService.Current;
+        if (state is null)
+        {
+            TransferPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        TransferPanel.Visibility = Visibility.Visible;
+        TransferTitle.Text = TransferWords.Title(state);
+        TransferText.Text = TransferWords.Line(state);
+        TransferBar.IsIndeterminate = state.Stage != TransferStage.Downloading || state.Total <= 0;
+        TransferBar.Value = Math.Round(state.Fraction * 100, 0);
+
+        TransferCancel.Visibility = state.Cancellable ? Visibility.Visible : Visibility.Collapsed;
+        TransferCancel.IsEnabled = !state.CancelRequested;
+        TransferCancel.Content = state.CancelRequested
+            ? Localization.T("transfer.cancelling")
+            : Localization.T("transfer.cancel");
+    }
+
+    private void TransferCancel_Click(object sender, RoutedEventArgs e)
+    {
+        var state = TransferService.Current;
+        if (state is null || !state.Cancellable || !TransferService.Cancel())
+        {
+            // Past the point where stopping is honest: say what can happen instead.
+            TransferText.Text = Localization.T("transfer.toolate");
+            return;
+        }
+
+        TransferCancel.IsEnabled = false;
+        TransferCancel.Content = Localization.T("transfer.cancelling");
+        TransferText.Text = Localization.T("transfer.cancelling");
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
@@ -58,6 +107,7 @@ public sealed partial class UpdatesPage : Page
     private void Refresh()
     {
         FillRows();
+        ShowTransfer();
 
         var state = App.Updates.State;
         StatusText.Text = state == Services.CheckState.Checking

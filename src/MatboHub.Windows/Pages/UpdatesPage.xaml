@@ -36,7 +36,29 @@
                     Click="CheckButton_Click" VerticalAlignment="Center" />
         </Grid>
 
-        <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" Margin="{StaticResource MarginTopM}" Visibility="Collapsed" />
+        <StackPanel Grid.Row="1">
+            <ProgressBar x:Name="Busy" IsIndeterminate="True" Margin="{StaticResource MarginTopM}" Visibility="Collapsed" />
+
+            <!-- A transfer that started anywhere, from this page or on its own, is shown here
+                 while it runs: the same bar, speed and cancel the app page offers. -->
+            <StackPanel x:Name="TransferPanel" Margin="{StaticResource MarginTopM}" Spacing="{StaticResource SpaceXs}" Visibility="Collapsed">
+                <Grid ColumnSpacing="{StaticResource SpaceM}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="TransferTitle" Style="{StaticResource TextBodyStyle}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+
+                    <Button x:Name="TransferCancel" Grid.Column="1" Tag="loc:transfer.cancel" Content="Cancel"
+                            Click="TransferCancel_Click" Visibility="Collapsed" />
+                </Grid>
+
+                <ProgressBar x:Name="TransferBar" Minimum="0" Maximum="100" Value="0" />
+                <TextBlock x:Name="TransferText" Opacity="0.7" Style="{StaticResource TextCaptionStyle}" />
+            </StackPanel>
+        </StackPanel>
 
         <InfoBar x:Name="SourceBar" Grid.Row="2" IsOpen="False" IsClosable="False" Margin="{StaticResource MarginTopL}"
                  Severity="Warning" Title="No update source set yet"

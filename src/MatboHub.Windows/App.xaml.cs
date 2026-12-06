@@ -31,6 +31,36 @@ public partial class App : Application
     public static TrayIcon? Tray { get; private set; }
     public static UpdateService Updates { get; } = new();
 
+    /// <summary>The last thing a transfer told the tray, so a quiet transfer touches nothing.</summary>
+    private static string _lastTransferNote = "";
+
+    /// <summary>
+    /// The icon's words: what is in flight when something is, otherwise what the last check
+    /// found. A download says how far it has got, because that is the question a person asks
+    /// of an icon that is doing something.
+    /// </summary>
+    private static string TrayTooltip()
+    {
+        if (TransferService.Current is { } state)
+        {
+            var name = string.IsNullOrWhiteSpace(state.Version) ? state.AppName : $"{state.AppName} {state.Version}";
+            return state.Stage == TransferStage.Downloading && state.Total > 0
+                ? $"MatboHub - {name} {(int)Math.Round(state.Fraction * 100)}%"
+                : $"MatboHub - {TransferWords.Title(state)}";
+        }
+
+        if (Updates.IsOffline)
+        {
+            return Updates.LastGoodCheck is { } when
+                ? $"MatboHub - offline, last check {when:HH:mm}"
+                : "MatboHub - offline";
+        }
+
+        return Updates.UpdateCount > 0
+            ? $"MatboHub - {Updates.UpdateCount} update(s) available"
+            : $"MatboHub - {Updates.StatusText}";
+    }
+
     public App()
     {
         ApplyStateOverride(Environment.GetCommandLineArgs());
@@ -183,16 +213,22 @@ public partial class App : Application
 
             Updates.StateChanged += (_, _) =>
             {
-                var tooltip = Updates.IsOffline
-                    ? (Updates.LastGoodCheck is { } when
-                        ? $"MatboHub - offline, last check {when:HH:mm}"
-                        : "MatboHub - offline")
-                    : Updates.UpdateCount > 0
-                        ? $"MatboHub - {Updates.UpdateCount} update(s) available"
-                        : $"MatboHub - {Updates.StatusText}";
-
-                Tray?.SetTooltip(tooltip);
+                Tray?.SetTooltip(TrayTooltip());
                 Tray?.SetUpdateAvailable(Updates.UpdateCount > 0);
+            };
+
+            // A transfer in flight reaches the tray too. The window can be closed to the tray
+            // while the Hub updates itself, and then the icon's own words are the only sign
+            // that anything is happening. Only a change of words touches the icon.
+            TransferService.Changed += () =>
+            {
+                var note = TransferService.Current is { } live
+                    ? $"{TransferWords.Title(live)} {(int)Math.Round(live.Fraction * 100)}"
+                    : "";
+                if (note == _lastTransferNote) return;
+                _lastTransferNote = note;
+
+                Main?.DispatcherQueue?.TryEnqueue(() => Tray?.SetTooltip(TrayTooltip()));
             };
 
             Log.Info("OnLaunched: done");
