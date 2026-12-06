@@ -33,6 +33,10 @@ jobs:
         shell: bash
         run: node tests/install-order-lint/run.js
 
+      - name: The Hub's own build manifest
+        shell: bash
+        run: node tests/hub-build-manifest/run.js
+
       - name: Panel text check
         shell: bash
         run: node tests/panel-text-lint/run.js
