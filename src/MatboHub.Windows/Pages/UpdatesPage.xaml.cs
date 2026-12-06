@@ -65,9 +65,13 @@ public sealed partial class UpdatesPage : Page
     private void ShowTransfer()
     {
         var state = TransferService.Current;
-        if (state is null)
+        if (state is null || !state.Running)
         {
             TransferPanel.Visibility = Visibility.Collapsed;
+
+            // A finished transfer is forgotten here, so a later visit does not show a stale
+            // bar. Clear only acts when nothing is running, so this cannot cut one short.
+            if (state is not null) TransferService.Clear();
             return;
         }
 

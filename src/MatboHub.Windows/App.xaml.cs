@@ -41,7 +41,7 @@ public partial class App : Application
     /// </summary>
     private static string TrayTooltip()
     {
-        if (TransferService.Current is { } state)
+        if (TransferService.Current is { Running: true } state)
         {
             var name = string.IsNullOrWhiteSpace(state.Version) ? state.AppName : $"{state.AppName} {state.Version}";
             return state.Stage == TransferStage.Downloading && state.Total > 0
@@ -222,7 +222,7 @@ public partial class App : Application
             // that anything is happening. Only a change of words touches the icon.
             TransferService.Changed += () =>
             {
-                var note = TransferService.Current is { } live
+                var note = TransferService.Current is { Running: true } live
                     ? $"{TransferWords.Title(live)} {(int)Math.Round(live.Fraction * 100)}"
                     : "";
                 if (note == _lastTransferNote) return;
